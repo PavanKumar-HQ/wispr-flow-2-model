@@ -963,7 +963,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         };
         let dict_prompt = state.history.get_active_biasing_prompt(target_app_ctx.as_deref(), target_win_ctx.as_deref()).ok();
         let effective_prompt: Option<String> = if settings.language == "en-IN" || settings.language == "en" {
-            let indian_bias = "Clear conversational Indian English speech; natural phrasing, punctuation, tech terms, Kannada, Tamil, Telugu, Hindi, Bengaluru, Chennai, Hyderabad, Mumbai, Delhi, rupees, lakh, crore.";
+            let indian_bias = "Natural conversational Indian English; fast speech, casual phrasing, and software engineering terms.";
             match dict_prompt {
                 Some(ref dp) if !dp.trim().is_empty() => Some(format!("{} {}", indian_bias, dp)),
                 _ => Some(indian_bias.to_string()),

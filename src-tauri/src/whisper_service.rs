@@ -71,9 +71,12 @@ impl WhisperEngine {
             self.state.as_mut().unwrap()
         };
 
-        // Ultra-low thermal greedy decoding
-        // Avoids doubling decoder matrix forward-passes, keeping Apple Silicon cool (<30°C)
-        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        // Balanced BeamSearch (beam_size: 2) for accurate fast speech & Indian English cadence
+        // while keeping Apple Silicon Metal latency low
+        let mut params = FullParams::new(SamplingStrategy::BeamSearch {
+            beam_size: 2,
+            patience: -1.0,
+        });
         params.set_print_progress(false);
         params.set_print_special(false);
         params.set_print_realtime(false);
