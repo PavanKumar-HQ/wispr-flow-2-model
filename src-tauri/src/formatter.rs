@@ -2095,6 +2095,33 @@ fn format_spoken_lists_inner(input: &str) -> String {
             }
         }
 
+        // Pattern D: spoken ordinal cues ("first/firstly", "second/secondly", "third/thirdly", "fourth/fourthly", "fifth/fifthly")
+        let ordinal_num = match curr_clean.as_str() {
+            "first" | "firstly" => Some(1),
+            "second" | "secondly" => Some(2),
+            "third" | "thirdly" => Some(3),
+            "fourth" | "fourthly" => Some(4),
+            "fifth" | "fifthly" => Some(5),
+            _ => None,
+        };
+        if let Some(num) = ordinal_num {
+            let expected_num = match detected_markers.last() {
+                Some((_, _, ListMarkerType::Numbered(prev_n))) => prev_n + 1,
+                _ => 1,
+            };
+            let at_boundary = i == 0
+                || words[i - 1].ends_with('.')
+                || words[i - 1].ends_with(':')
+                || words[i - 1].ends_with(';')
+                || words[i - 1].ends_with(',');
+            let followed_by_pause = words[i].ends_with(',') || words[i].ends_with(':');
+            if num == expected_num && (at_boundary || followed_by_pause) {
+                detected_markers.push((i, 1, ListMarkerType::Numbered(num)));
+                i += 1;
+                continue;
+            }
+        }
+
         i += 1;
     }
 
