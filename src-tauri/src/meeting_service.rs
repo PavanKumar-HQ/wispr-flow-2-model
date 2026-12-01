@@ -120,6 +120,9 @@ impl MeetingService {
                     text,
                     is_user,
                 });
+                if !session.utterances.is_empty() {
+                    session.summary = Some(Self::synthesize_summary(session));
+                }
                 Ok(session.clone())
             }
             None => Err("No active meeting session running".to_string()),

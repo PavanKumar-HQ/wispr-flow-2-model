@@ -89,10 +89,10 @@ impl WhisperEngine {
         params.set_single_segment(false);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        // Sensitive thresholds to prevent dropping soft, conversational, or low-voice speech in between words
-        params.set_no_speech_thold(0.90);
-        params.set_logprob_thold(-2.80);
-        params.set_entropy_thold(2.80);
+        // Balanced thresholds: capture clear speech while rejecting low-volume noise/hallucinations
+        params.set_no_speech_thold(0.65);
+        params.set_logprob_thold(-1.20);
+        params.set_entropy_thold(2.40);
         params.set_temperature(0.0);
         // Allow standard temperature fallback so borderline 30s chunks aren't skipped
         params.set_temperature_inc(0.2);
