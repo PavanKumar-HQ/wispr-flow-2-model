@@ -440,8 +440,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     if (status.state !== 'idle' || showSuccessFlash || isHovered || isSleeping || isCleaning) return;
 
     const sequence: Array<'idle' | 'sit' | 'dance' | 'walk' | 'fly'> = freeRoam
-      ? ['walk', 'idle', 'fly', 'dance', 'walk', 'sit', 'fly', 'walk']
-      : ['idle', 'sit', 'dance', 'idle'];
+      ? ['idle', 'idle', 'sit', 'idle', 'walk', 'idle']
+      : ['idle', 'sit', 'idle'];
 
     const interval = setInterval(() => {
       if (document.hidden) return;
@@ -449,16 +449,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       const next = sequence[poseIdxRef.current];
       if (freeRoam && next === 'walk') {
         const dir = Math.random() > 0.5 ? 1 : -1;
-        walkVecRef.current = { vx: dir * 4.2, vy: 0 };
-      } else if (freeRoam && next === 'fly') {
-        const angle = Math.random() * Math.PI * 2;
-        walkVecRef.current = {
-          vx: Math.cos(angle) * 3.6,
-          vy: Math.sin(angle) * 2.2,
-        };
+        walkVecRef.current = { vx: dir * 1.8, vy: 0 };
       }
       setAutoPose(next);
-    }, 4500);
+    }, 14000);
 
     return () => clearInterval(interval);
   }, [status.state, showSuccessFlash, isHovered, isSleeping, isCleaning, freeRoam]);
@@ -651,7 +645,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
         {showContextMenu && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute -top-36 left-1/2 -translate-x-1/2 w-44 bg-[#141C1E]/95 backdrop-blur-md border border-[#34A89E]/40 rounded-xl p-1.5 shadow-2xl text-[11px] text-[#E6E2D3] z-50 flex flex-col gap-0.5 animate-fadeIn"
+            className="fixed inset-x-2 top-2 max-h-[calc(100vh-16px)] overflow-y-auto bg-[#141C1E]/95 backdrop-blur-md border border-[#34A89E]/40 rounded-xl p-1.5 shadow-2xl text-[11px] text-[#E6E2D3] z-50 flex flex-col gap-0.5 animate-fadeIn"
           >
             <div className="flex items-center justify-between px-2 py-1 border-b border-white/10 text-[10px] font-mono uppercase tracking-wider text-[#34A89E]">
               <span>VoxBot Menu</span>
