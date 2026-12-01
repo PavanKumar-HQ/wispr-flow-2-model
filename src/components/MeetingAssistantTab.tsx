@@ -71,8 +71,8 @@ export const MeetingAssistantTab: React.FC = () => {
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
   const [manualInput, setManualInput] = useState<string>('');
   const [activeSpeaker, setActiveSpeaker] = useState<string>('Lead Engineer');
-  const [liveSpeaker, setLiveSpeaker] = useState<string>('You');
-  const liveSpeakerRef = useRef<string>('You');
+  const [liveSpeaker, setLiveSpeaker] = useState<string>('Speaker');
+  const liveSpeakerRef = useRef<string>('Speaker');
   const transcriptContainerRef = useRef<HTMLDivElement>(null);
   const prevUtteranceCountRef = useRef<number>(0);
 
@@ -513,7 +513,7 @@ export const MeetingAssistantTab: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-darkTealElevated/70 border border-charcoal/10 dark:border-darkTealBorder text-[11px] font-mono">
             <span className="text-charcoal/60 dark:text-sage font-semibold">Speaking now:</span>
             <div className="flex flex-wrap items-center gap-1.5">
-              {['You', 'Participant', 'Speaker 2', 'Lead Engineer', 'Product Manager'].map((spk) => (
+              {['Speaker', 'You', 'Participant', 'Speaker 2', 'Lead Engineer', 'Product Manager'].map((spk) => (
                 <button
                   key={spk}
                   type="button"
@@ -563,7 +563,7 @@ export const MeetingAssistantTab: React.FC = () => {
                           : 'text-darkTeal dark:text-cream'
                       }`}
                     >
-                      {Array.from(new Set([utt.speaker, 'You', 'Participant', 'Speaker 2', 'Lead Engineer', 'Product Manager', 'Security Architect'])).map((spk) => (
+                      {Array.from(new Set([utt.speaker, 'Speaker', 'You', 'Participant', 'Speaker 2', 'Lead Engineer', 'Product Manager', 'Security Architect'])).map((spk) => (
                         <option key={spk} value={spk} className="bg-white dark:bg-darkTealSurface text-charcoal dark:text-cream">
                           {spk}{spk === 'You' ? ' (You)' : ''}
                         </option>
