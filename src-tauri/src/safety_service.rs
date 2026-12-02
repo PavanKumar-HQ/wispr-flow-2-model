@@ -598,7 +598,11 @@ impl TextInsertionProvider for NativeTextInsertionProvider {
         // 3. Activate original target application and verify it is frontmost before ANY keystroke or insertion
         #[cfg(target_os = "macos")]
         {
-            if !is_accessibility_granted() {
+            static HAS_PROMPTED_ACCESSIBILITY: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if !is_accessibility_granted()
+                && !HAS_PROMPTED_ACCESSIBILITY.swap(true, std::sync::atomic::Ordering::SeqCst)
+            {
                 request_accessibility_permission();
             }
 
