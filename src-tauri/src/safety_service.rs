@@ -641,9 +641,13 @@ impl TextInsertionProvider for NativeTextInsertionProvider {
                     let _ = std::process::Command::new("osascript").args(&["-e", &script]).output();
                 }
                 sleep(Duration::from_millis(150));
+            } else {
+                activate_and_verify_frontmost(target_name, target_bid, target_pid, 350);
+                if let Some(pid) = target_pid {
+                    let script = format!("tell application \"System Events\" to set frontmost of (first process whose unix id is {}) to true", pid);
+                    let _ = std::process::Command::new("osascript").args(&["-e", &script]).output();
+                }
             }
-            // If an external app/tab is already frontmost, paste directly into the user's current active focus
-            // instead of yanking focus back to where dictation started.
 
             // Settle window focus so the native caret is ready
             sleep(Duration::from_millis(120));
