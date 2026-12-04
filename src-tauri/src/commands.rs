@@ -1061,6 +1061,27 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         if let Some(w) = app.get_webview_window("floating-indicator") {
             let _ = w.emit("dictation-session-changed", &snap);
         }
+        let app_idle = app.clone();
+        let target_id = session_lock.session_id.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(tokio::time::Duration::from_millis(1600)).await;
+            if let Some(state) = app_idle.try_state::<AppState>() {
+                let mut sess = state.active_session.lock().unwrap();
+                if sess.session_id != target_id || sess.state.is_active() {
+                    return;
+                }
+                sess.state = SessionState::Idle;
+                sess.message = Some("Ready to dictate. Press shortcut or click pill.".to_string());
+                sess.last_transcript = None;
+                sess.sequence += 1;
+                let snap = sess.clone();
+                let _ = app_idle.emit("dictation-session-changed", &snap);
+                if let Some(w) = app_idle.get_webview_window("floating-indicator") {
+                    let _ = w.emit("dictation-session-changed", &snap);
+                }
+                state.wake_word.resume();
+            }
+        });
         return Ok(snap);
     }
 
@@ -1239,6 +1260,27 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         if let Some(w) = app.get_webview_window("floating-indicator") {
             let _ = w.emit("dictation-session-changed", &snap);
         }
+        let app_idle = app.clone();
+        let target_id = session_lock.session_id.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(tokio::time::Duration::from_millis(1600)).await;
+            if let Some(state) = app_idle.try_state::<AppState>() {
+                let mut sess = state.active_session.lock().unwrap();
+                if sess.session_id != target_id || sess.state.is_active() {
+                    return;
+                }
+                sess.state = SessionState::Idle;
+                sess.message = Some("Ready to dictate. Press shortcut or click pill.".to_string());
+                sess.last_transcript = None;
+                sess.sequence += 1;
+                let snap = sess.clone();
+                let _ = app_idle.emit("dictation-session-changed", &snap);
+                if let Some(w) = app_idle.get_webview_window("floating-indicator") {
+                    let _ = w.emit("dictation-session-changed", &snap);
+                }
+                state.wake_word.resume();
+            }
+        });
         return Ok(snap);
     }
 
