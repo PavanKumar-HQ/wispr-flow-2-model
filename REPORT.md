@@ -203,3 +203,31 @@ Compare identical audio files and reference transcripts, keeping **raw model out
   - `extract_correction_candidates` + `is_blacklisted_common_word` + `apply_vocabulary_rules` protect common words, punctuation-only edits, numbers, negations, URLs, file paths, and identifiers; candidates require explicit approval (`active`) before application.
 - **Verification**: `cargo test personalization_service` and `cargo test history_service` passed (`4 passed; 0 failed` in `history_service`).
 - **Limitation**: Post-Whisper vocabulary rules improve text output after decoding and do not retrain or alter Whisper's acoustic weights.
+
+---
+
+## P2 — Local `AsrEngine` Trait Abstraction
+- **Trait (`whisper_service.rs`)**: Added `pub trait AsrEngine: Send` (`engine_name`, `is_loaded`, `load_model`, `unload`, `transcribe`) and implemented it for `WhisperEngine`.
+- **Verification**: `cd src-tauri && cargo test whisper_service` passed (`1 passed; 0 failed`).
+
+---
+
+## P3 — Safe Self-Learning & Correction History
+- **Storage & Schema (`history_service.rs`, `personalization_service.rs`)**:
+  - Uses local SQLite (`HistoryService`) with parameterized queries for `raw_transcript` (immutable), `formatted_transcript`, `CorrectionEvent`, and `PersonalVocabularyEntry` (`candidate`, `active`, `disabled`, `rejected`).
+- **Conservative Learning Rules**:
+  - `extract_correction_candidates` + `is_blacklisted_common_word` + `apply_vocabulary_rules` protect common words, punctuation-only edits, numbers, negations, URLs, file paths, and identifiers; candidates require explicit approval (`active`) before application.
+- **Verification**: `cargo test personalization_service` and `cargo test history_service` passed (`4 passed; 0 failed` in `history_service`).
+- **Limitation**: Post-Whisper vocabulary rules improve text output after decoding and do not retrain or alter Whisper's acoustic weights.
+
+---
+
+## P3 Acceptance Audit
+- **Implemented & Integration-Tested**:
+  - `commands.rs` (`L1848-1850`, `L2487`) and `destination_sync_service.rs` (`L210`) invoke `HistoryService::record_correction_event` using parameterized SQLite queries.
+  - `commands.rs` (`L2362`) exposes `restore_record_original_text` (immutable `raw_transcript` preserved).
+  - `history_service.rs` (`L1496`) invokes `personalization_service::apply_vocabulary_rules`.
+  - `cargo test personalization_service`, `cargo test history_service`, `cargo test whisper_service`, `cargo test noisy_speech_benchmark` (`10 passed; 0 failed`), and `npm run build` all exited with code `0`.
+- **Unit-Tested Only**: `AsrEngine` trait contract (`test_p2_asr_engine_trait_contract`), `apply_vocabulary_rules` edge cases.
+- **Untested**: Live end-to-end UI click-through on `DictionaryTab.tsx` candidate approval/rejection & real-speech WAV WER/CER (blocked on `local_eval_corpus/`).
+- **Known Limitations**: Post-Whisper vocabulary rules do not retrain Whisper acoustic weights.
