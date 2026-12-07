@@ -134,6 +134,14 @@ export const ScheduleWidget: React.FC = () => {
       <div className="flex items-center justify-between gap-3 py-1 border-b border-charcoal/10 dark:border-darkTealBorder">
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] text-charcoal/60 dark:text-sage">In</span>
+          <button
+            type="button"
+            onClick={() => setSelectedDuration(Math.max(1, selectedDuration - 5))}
+            aria-label="Decrease minutes"
+            className="w-6 h-6 rounded-md bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 cursor-pointer flex items-center justify-center"
+          >
+            -
+          </button>
           <input
             type="number"
             min={1}
@@ -144,8 +152,16 @@ export const ScheduleWidget: React.FC = () => {
               setSelectedDuration(v);
             }}
             aria-label="Duration in minutes"
-            className="w-12 text-center bg-transparent text-xs font-mono font-bold text-darkTeal dark:text-cream focus:outline-none border-b border-charcoal/25 focus:border-darkTeal"
+            className="w-9 text-center bg-transparent text-xs font-mono font-bold text-darkTeal dark:text-cream focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
+          <button
+            type="button"
+            onClick={() => setSelectedDuration(Math.min(240, selectedDuration + 5))}
+            aria-label="Increase minutes"
+            className="w-6 h-6 rounded-md bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 cursor-pointer flex items-center justify-center"
+          >
+            +
+          </button>
           <span className="text-[11px] text-charcoal/60 dark:text-sage">min</span>
         </div>
 

@@ -145,18 +145,36 @@ export const FocusTimerWidget: React.FC = () => {
                 Break
               </button>
               <span className="text-charcoal/25">·</span>
-              <input
-                type="number"
-                min={1}
-                max={unit === 'sec' ? 3600 : 180}
-                value={customVal}
-                onChange={(e) => {
-                  const v = parseInt(e.target.value, 10);
-                  if (!isNaN(v)) applyDuration(v, unit, mode);
-                }}
-                aria-label="Timer value"
-                className="w-10 text-center font-mono font-bold text-[11px] bg-transparent border-b border-charcoal/25 dark:border-darkTealBorder focus:border-darkTeal focus:outline-none text-charcoal dark:text-cream"
-              />
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => applyDuration(Math.max(1, customVal - 5), unit, mode)}
+                  aria-label="Decrease timer"
+                  className="w-6 h-6 rounded-md bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 cursor-pointer flex items-center justify-center"
+                >
+                  -
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  max={unit === 'sec' ? 3600 : 180}
+                  value={customVal}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    if (!isNaN(v)) applyDuration(v, unit, mode);
+                  }}
+                  aria-label="Timer value"
+                  className="w-9 text-center font-mono font-bold text-xs bg-transparent focus:outline-none text-charcoal dark:text-cream [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyDuration(Math.min(unit === 'sec' ? 3600 : 180, customVal + 5), unit, mode)}
+                  aria-label="Increase timer"
+                  className="w-6 h-6 rounded-md bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 cursor-pointer flex items-center justify-center"
+                >
+                  +
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => applyDuration(customVal, unit === 'min' ? 'sec' : 'min', mode)}
