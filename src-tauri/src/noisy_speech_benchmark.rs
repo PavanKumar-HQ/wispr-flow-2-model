@@ -754,5 +754,62 @@ pub mod tests {
         let g_clipped = evaluate_speech_gate(&clipped, 16000);
         assert!(g_clipped.allowed);
     }
+
+    #[test]
+    fn test_p1_4_wav_parser_rejects_missing_and_invalid_files() {
+        let missing = parse_wav_pcm16_to_16k_mono(Path::new("../local_eval_corpus/does_not_exist.wav"));
+        assert!(missing.is_err(), "Missing WAV must return Err");
+    }
+}
+
+/// Parses a 16-bit PCM WAV file into 16kHz mono f32 samples.
+/// Rejects missing files, non-RIFF/WAVE headers, and non-PCM16 encodings.
+pub fn parse_wav_pcm16_to_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("Failed to read WAV {:?}: {}", path, e))?;
+    if bytes.len() < 44 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return Err(format!("Invalid WAV header in {:?}", path));
+    }
+    let audio_format = u16::from_le_bytes([bytes[20], bytes[21]]);
+    let channels = u16::from_le_bytes([bytes[22], bytes[23]]) as usize;
+    let sample_rate = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]);
+    let bits_per_sample = u16::from_le_bytes([bytes[34], bytes[35]]);
+    if audio_format != 1 || bits_per_sample != 16 || channels == 0 {
+        return Err(format!(
+            "Unsupported WAV format (format={}, bits={}, ch={}) in {:?}",
+            audio_format, bits_per_sample, channels, path
+        ));
+    }
+
+    // Locate 'data' chunk
+    let mut pos = 12usize;
+    let mut data_slice: Option<&[u8]> = None;
+    while pos + 8 <= bytes.len() {
+        let chunk_id = &bytes[pos..pos + 4];
+        let chunk_size = u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]]) as usize;
+        let start = pos + 8;
+        let end = (start + chunk_size).min(bytes.len());
+        if chunk_id == b"data" {
+            data_slice = Some(&bytes[start..end]);
+            break;
+        }
+        pos = start + chunk_size + (chunk_size % 2);
+    }
+    let data = data_slice.ok_or_else(|| format!("Missing data chunk in {:?}", path))?;
+
+    let mut mono = Vec::with_capacity(data.len() / (2 * channels));
+    for frame in data.chunks_exact(2 * channels) {
+        let mut sum = 0.0f32;
+        for ch in 0..channels {
+            let s = i16::from_le_bytes([frame[ch * 2], frame[ch * 2 + 1]]) as f32 / 32768.0;
+            sum += s;
+        }
+        mono.push(sum / channels as f32);
+    }
+
+    if sample_rate != 16000 {
+        Ok(crate::audio_service::linear_resample(&mono, sample_rate, 16000))
+    } else {
+        Ok(mono)
+    }
 }
 

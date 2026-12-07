@@ -1,0 +1,12 @@
+[
+  {
+    "wav_path": "local_eval_corpus/example_indian_english.wav",
+    "reference_text": "PLACEHOLDER: Replace with manually verified transcript for this recording",
+    "category": "indian_english"
+  },
+  {
+    "wav_path": "local_eval_corpus/example_tech_terms.wav",
+    "reference_text": "PLACEHOLDER: Check Zerodha Varsity and the REST API for 1500 rupees",
+    "category": "technical_and_ambiguity"
+  }
+]

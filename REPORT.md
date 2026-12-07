@@ -178,3 +178,12 @@ Compare identical audio files and reference transcripts, keeping **raw model out
 - **Test Results (`cargo test noisy_speech_benchmark -- --nocapture`)**: **9 passed; 0 failed** (including `test_p1_3_gate_edge_cases_clicks_clipping_and_nan`).
 - **False Acceptance / Rejection**: `0/4 (0%)` silence/hum/click false emissions; `0` false rejections on quiet (`0.015`), paused (`3s silence + 0.5s 0.012`), padded, and clipped speech.
 - **Local Corpus Schema (`local_eval_corpus/manifest.json`, gitignored)**: JSON array of `{ "wav_path": "...", "reference_text": "...", "category": "..." }`.
+
+---
+
+## P1.4 — Real-Speech Accuracy Evaluation
+- **WAV Parser & Corpus Interface (`noisy_speech_benchmark.rs`, `local_eval_corpus.example.json`)**:
+  - Added `parse_wav_pcm16_to_16k_mono` supporting 16-bit PCM WAV (mono/stereo downmix + 16 kHz resampling) with explicit errors for missing files, invalid RIFF/WAVE headers, or unsupported encodings.
+  - Private `local_eval_corpus/` remains gitignored; `local_eval_corpus.example.json` documents the schema with placeholders.
+- **Test Results (`cargo test noisy_speech_benchmark -- --nocapture`)**: **10 passed; 0 failed**.
+- **Real-Speech Status**: **Blocked on corpus** — `local_eval_corpus/manifest.json` is not yet populated with authorized real-speech WAVs, so no real-speech WER/CER scores are claimed or fabricated.
