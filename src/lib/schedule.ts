@@ -59,3 +59,4 @@ export function findScheduleConflicts(
     return candWin.start < itemWin.end && itemWin.start < candWin.end;
   });
 }
+
