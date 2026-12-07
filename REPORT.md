@@ -168,3 +168,13 @@ Compare identical audio files and reference transcripts, keeping **raw model out
 - **Calendar & Reminders (`CalendarClockWidget.tsx`)**: Removed seeded `'Sprint Review & Demo'` fallback, replaced broken `9 : 0` number inputs with native `<input type="time">`, and filtered deadlines to upcoming dates (`>= today`).
 - **Meeting Assistant (`MeetingAssistantTab.tsx`)**: Removed `Interactive Meeting Simulator` card, preset fake utterance buttons, and hardcoded fallback summaries; live chunked transcription defaults to neutral `"Speaker"` with inline speaker reassignment and full-transcript copy.
 - **Verification**: `npm run build` (`tsc && vite build`) and `cd src-tauri && cargo build` exited with code `0`; `cargo test noisy_speech_benchmark -- --nocapture` passed (`8 passed; 0 failed`).
+
+---
+
+## P1.3 — Real-World Audio Gate Validation
+- **Gate Audit & Hardening (`audio_service.rs`)**:
+  - `evaluate_speech_gate` uses `20 ms` frames (`sample_rate / 50`), computing per-frame RMS (`>= 0.0004`) and peak (`>= 0.0025`).
+  - Added non-finite (`NaN`/`Inf`) rejection (`non_finite_samples`) and required `active_frames >= 2` (`>= 40 ms` speech energy) so isolated single-frame keyboard/mouse clicks are rejected.
+- **Test Results (`cargo test noisy_speech_benchmark -- --nocapture`)**: **9 passed; 0 failed** (including `test_p1_3_gate_edge_cases_clicks_clipping_and_nan`).
+- **False Acceptance / Rejection**: `0/4 (0%)` silence/hum/click false emissions; `0` false rejections on quiet (`0.015`), paused (`3s silence + 0.5s 0.012`), padded, and clipped speech.
+- **Local Corpus Schema (`local_eval_corpus/manifest.json`, gitignored)**: JSON array of `{ "wav_path": "...", "reference_text": "...", "category": "..." }`.

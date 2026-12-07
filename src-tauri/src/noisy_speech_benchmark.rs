@@ -719,5 +719,40 @@ pub mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&raw_json).expect("Valid JSON manifest");
         assert!(parsed.is_array(), "Corpus manifest must be a JSON array of {{wav_path, reference_text, category}}");
     }
+
+    #[test]
+    fn test_p1_3_gate_edge_cases_clicks_clipping_and_nan() {
+        use crate::audio_service::evaluate_speech_gate;
+
+        // 1. Non-finite (NaN) -> safely rejected
+        let mut nan_buf = vec![0.01f32; 16000];
+        nan_buf[500] = f32::NAN;
+        let g_nan = evaluate_speech_gate(&nan_buf, 16000);
+        assert!(!g_nan.allowed);
+        assert_eq!(g_nan.reason, "non_finite_samples");
+
+        // 2. Single-frame keyboard/mouse click (10ms impulse in 1s silence) -> rejected
+        let mut click_buf = vec![0.0f32; 16000];
+        for i in 4000..4160 {
+            click_buf[i] = 0.25;
+        }
+        let g_click = evaluate_speech_gate(&click_buf, 16000);
+        assert!(!g_click.allowed);
+        assert_eq!(g_click.reason, "below_speech_floor");
+
+        // 3. Leading + trailing silence around quiet speech (0.5s) -> allowed
+        let mut padded = vec![0.0f32; 16000];
+        padded.extend((0..8000).map(|i| (i as f32 * 0.09).sin() * 0.01));
+        padded.extend(vec![0.0f32; 16000]);
+        let g_padded = evaluate_speech_gate(&padded, 16000);
+        assert!(g_padded.allowed);
+
+        // 4. Clipped speech (1.0 / -1.0) -> allowed
+        let clipped: Vec<f32> = (0..16000)
+            .map(|i| if (i / 40) % 2 == 0 { 1.0 } else { -1.0 })
+            .collect();
+        let g_clipped = evaluate_speech_gate(&clipped, 16000);
+        assert!(g_clipped.allowed);
+    }
 }
 

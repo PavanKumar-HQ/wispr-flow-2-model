@@ -369,6 +369,15 @@ pub fn evaluate_speech_gate(samples: &[f32], sample_rate: u32) -> SpeechGateResu
     let mut sum_sq = 0.0f32;
     let mut peak = 0.0f32;
     for &s in samples {
+        if !s.is_finite() {
+            return SpeechGateResult {
+                allowed: false,
+                reason: "non_finite_samples",
+                peak: 0.0,
+                rms: 0.0,
+                active_frames: 0,
+            };
+        }
         sum_sq += s * s;
         let a = s.abs();
         if a > peak {
@@ -397,7 +406,8 @@ pub fn evaluate_speech_gate(samples: &[f32], sample_rate: u32) -> SpeechGateResu
         }
     }
 
-    if active_frames == 0 {
+    // Require at least 2 active 20ms frames (40ms) to reject isolated single-frame keyboard/mouse clicks
+    if active_frames < 2 {
         return SpeechGateResult {
             allowed: false,
             reason: "below_speech_floor",
