@@ -161,3 +161,10 @@ Compare identical audio files and reference transcripts, keeping **raw model out
 - **Fix**: Added conservative `evaluate_speech_gate` (`rms >= 0.0004 || peak >= 0.0025`) in `audio_service.rs` + `whisper_service.rs`.
 - **Results**: `cargo test noisy_speech_benchmark -- --nocapture` -> **8 passed; 0 failed**; silence hallucinations reduced from **3/4 (75%)** to **0/4 (0%)**; quiet speech false rejections: **0**.
 
+
+---
+
+## P1.3 — Fake Data Removal & Calendar/Meeting UI Polish
+- **Calendar & Reminders (`CalendarClockWidget.tsx`)**: Removed seeded `'Sprint Review & Demo'` fallback, replaced broken `9 : 0` number inputs with native `<input type="time">`, and filtered deadlines to upcoming dates (`>= today`).
+- **Meeting Assistant (`MeetingAssistantTab.tsx`)**: Removed `Interactive Meeting Simulator` card, preset fake utterance buttons, and hardcoded fallback summaries; live chunked transcription defaults to neutral `"Speaker"` with inline speaker reassignment and full-transcript copy.
+- **Verification**: `npm run build` (`tsc && vite build`) and `cd src-tauri && cargo build` exited with code `0`; `cargo test noisy_speech_benchmark -- --nocapture` passed (`8 passed; 0 failed`).
