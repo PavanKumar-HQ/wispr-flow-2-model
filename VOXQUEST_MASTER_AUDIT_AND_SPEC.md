@@ -91,3 +91,42 @@ Audit of the current repository checkout (`main` branch). Features are classifie
 - **Action**: Prototype Android `InputMethodService` + `whisper.cpp` / `sherpa-onnx` (`Qwen3-ASR 0.6B`), and iOS Companion App + Keyboard Extension.
 - **Release Gate**: Verified offline dictation on physical Android and iOS devices within thermal/battery limits.
 
+
+
+---
+
+# Addendum: Engineering Corrections, Expanded Benchmark & P0–P6 Execution Rules
+
+## 1. Required Corrections Before Implementation
+- **Self-learning is NOT global find-and-replace**: Never apply blind single-correction rewrites (e.g. `"zero the" -> "Zerodha"`) to arbitrary speech. Learn approved vocabulary, use supported model hints, and apply deterministic corrections only when context is unambiguous — protecting common words, negations, numbers, and technical identifiers.
+- **Latency & Resource Gates**: Measure **median and p95 latency**, real-time factor (RTF), cold vs. warm model startup, memory, and energy over repeated runs per device tier.
+- **Separate Audio Streams != Guaranteed Speaker Identity**: On macOS, `ScreenCaptureKit` system audio + microphone can still contain acoustic leakage or routing overlap; never auto-label `"You"` and `"Others"` without validation.
+- **iOS Keyboard Feasibility**: Without Full Access, an iOS custom keyboard has no microphone access; even with Full Access, extension memory/execution limits apply. Treat iOS keyboard + companion app as a feasibility prototype.
+
+## 2. Expanded Model Benchmark Candidates
+Compare identical audio files and reference transcripts, keeping **raw model output separate from formatted output**, reporting WER, CER, technical-term accuracy, omissions, repetitions, silence hallucinations, median/p95 latency, memory, and energy:
+1. Currently installed `whisper-base-en-q5_1` quantization
+2. `Whisper Small` or `Distil-Whisper Small` (after verifying checkpoint, language support, and runtime)
+3. `Whisper Large-v3 Turbo` (measuring resource footprint before any default change)
+4. `Qwen3-ASR 0.6B` and `1.7B` (validated on target device)
+5. Compact low-memory / Android-appropriate alternative (e.g., `Moonshine` / `Whisper Tiny`)
+
+## 3. Approved Implementation Sequence (P0–P6)
+| Priority | Workstream | Completion Condition |
+| :--- | :--- | :--- |
+| **P0** | Verify current repository & test claims | Reproducible audit with source references and test output |
+| **P1** | Build recognition benchmark | Same audio, reference transcripts, and metrics for all candidates |
+| **P2** | Select local ASR abstraction | Model loading, inference, cancellation, errors, and resource reporting tested |
+| **P3** | Improve correction learning | Approved vocabulary, safe contextual application, reversibility, regression tests |
+| **P4** | Fix core dictation reliability | Exactly-once finalization and insertion, with safe recovery |
+| **P5** | Prototype meeting capture | Validated audio capture, timestamps, and diarization with explicit uncertainty |
+| **P6** | Validate other platforms | Physical-device tests and packaged builds for each supported OS |
+
+## 4. Explicit Prohibitions for Next Tasks
+- No replacing the current model before benchmark results exist.
+- No automatic correction rules that rewrite ordinary words from a single correction.
+- No simulated meeting speakers or fake accuracy statistics.
+- No claiming Android, iOS, Windows, or Linux support from shared Rust code alone.
+- No cloud inference, transcript telemetry, or silent network fallback.
+- No installer creation, DMG mounting, login-item configuration, or startup changes during this phase.
+- No broad architectural rewrite before P0 audit and P1 benchmark are complete.
