@@ -435,94 +435,38 @@ export const CalendarClockWidget: React.FC = () => {
                 </button>
               </div>
 
-              {/* Flexible Custom Time Selector: Hour, Minute, and Dedicated AM/PM Toggle */}
-              {(() => {
-                const [hStr, mStr] = (newReminderTime || '09:00').split(':');
-                const rawH = parseInt(hStr || '9', 10);
-                const currentAmPm = rawH >= 12 ? 'PM' : 'AM';
-                const currentH12 = rawH % 12 || 12;
-                const currentM = mStr || '00';
-
-                const updateTime12 = (newH12: number, newMin: string, newAmPm: 'AM' | 'PM') => {
-                  let h24 = newH12;
-                  if (newAmPm === 'PM' && h24 < 12) h24 += 12;
-                  if (newAmPm === 'AM' && h24 === 12) h24 = 0;
-                  setNewReminderTime(`${String(h24).padStart(2, '0')}:${newMin}`);
-                };
-
-                return (
-                  <div className="flex items-center justify-between gap-2 py-1 border-b border-charcoal/10">
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        min={1}
-                        max={12}
-                        value={currentH12}
-                        onChange={(e) => {
-                          const v = Math.max(1, Math.min(12, parseInt(e.target.value || '1', 10) || 1));
-                          updateTime12(v, currentM, currentAmPm);
-                        }}
-                        aria-label="Hour"
-                        className="w-8 text-center bg-transparent text-xs font-mono font-bold text-darkTeal focus:outline-none border-b border-transparent focus:border-darkTeal"
-                      />
-                      <span className="text-charcoal/40 font-bold">:</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={59}
-                        value={parseInt(currentM, 10) || 0}
-                        onChange={(e) => {
-                          const v = Math.max(0, Math.min(59, parseInt(e.target.value || '0', 10) || 0));
-                          updateTime12(currentH12, String(v).padStart(2, '0'), currentAmPm);
-                        }}
-                        aria-label="Minute"
-                        className="w-8 text-center bg-transparent text-xs font-mono font-bold text-darkTeal focus:outline-none border-b border-transparent focus:border-darkTeal"
-                      />
-                    </div>
-
-                    <div className="flex items-center gap-1 text-[11px] font-bold">
-                      <button
-                        type="button"
-                        onClick={() => updateTime12(currentH12, currentM, 'AM')}
-                        className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
-                          currentAmPm === 'AM'
-                            ? 'text-darkTeal underline decoration-2 underline-offset-4'
-                            : 'text-charcoal/45 hover:text-charcoal'
-                        }`}
-                      >
-                        AM
-                      </button>
-                      <span className="text-charcoal/20">/</span>
-                      <button
-                        type="button"
-                        onClick={() => updateTime12(currentH12, currentM, 'PM')}
-                        className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
-                          currentAmPm === 'PM'
-                            ? 'text-darkTeal underline decoration-2 underline-offset-4'
-                            : 'text-charcoal/45 hover:text-charcoal'
-                        }`}
-                      >
-                        PM
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
+              {/* Clean Native Time Picker */}
+              <div className="flex items-center justify-between gap-2 py-1 border-b border-charcoal/10">
+                <input
+                  type="time"
+                  value={newReminderTime || '09:00'}
+                  onChange={(e) => setNewReminderTime(e.target.value || '09:00')}
+                  aria-label="Reminder Time"
+                  className="px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint focus:outline-none focus:border-darkTeal"
+                />
+                <span className="text-[10px] font-mono text-charcoal/50 dark:text-sage">
+                  Local time
+                </span>
+              </div>
             </div>
           </form>
         </div>
       </div>
 
-      {/* Marked Dates List */}
-      {markedDates.length > 0 && (
+      {/* Marked Dates List (Upcoming Only) */}
+      {(() => {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const upcomingDates = markedDates.filter((item) => item.dateStr >= todayIso);
+        if (upcomingDates.length === 0) return null;
+        return (
         <div className="bg-white dark:bg-darkTealSurface rounded-2xl p-3 border border-charcoal/15 dark:border-darkTealBorder shadow-xs space-y-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage flex items-center justify-between">
-            <span>Marked Deadlines & Events ({markedDates.length})</span>
+            <span>Marked Deadlines & Events ({upcomingDates.length})</span>
             <span className="text-[9px] text-charcoal/40 dark:text-sage/70">Synced live</span>
           </div>
 
           <div className="space-y-1.5 max-h-32 overflow-y-auto no-scrollbar">
-            {markedDates.map((item) => (
+            {upcomingDates.map((item) => (
               <div
                 key={item.dateStr}
                 className="flex items-center justify-between p-2 rounded-xl bg-stone-50 dark:bg-darkTealSurface hover:bg-stone-100/80 dark:hover:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder text-xs transition-all"
@@ -555,7 +499,8 @@ export const CalendarClockWidget: React.FC = () => {
             ))}
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };
