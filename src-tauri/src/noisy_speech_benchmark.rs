@@ -540,15 +540,23 @@ pub mod tests {
             return;
         }
 
-        // Identical 2.0s silence + 3.0s synthetic speech-like tone/noise probe for latency, RTF, and silence hallucinations
+        // Identical silence conditions (1s, 2s, 5s zeros + 2s low-energy noise) and 3.0s signal
+        let silence_1s = vec![0.0f32; 16000];
         let silence_2s = vec![0.0f32; 16000 * 2];
+        let silence_5s = vec![0.0f32; 16000 * 5];
+        let low_noise_2s: Vec<f32> = (0..16000 * 2)
+            .map(|i| ((i as f32 * 1.7).sin() * 0.002))
+            .collect();
         let speech_3s: Vec<f32> = (0..16000 * 3)
             .map(|i| (i as f32 * 0.08).sin() * 0.15)
             .collect();
 
-        println!("\n=== P1 RECOGNITION BENCHMARK (INSTALLED MODELS) ===");
+        let mut json_entries: Vec<serde_json::Value> = Vec::new();
+
+        println!("\n=== P1.1 RECOGNITION BENCHMARK (INSTALLED MODELS, 10 WARM RUNS) ===");
         for model_path in &model_files {
-            let name = model_path.file_name().unwrap_or_default().to_string_lossy();
+            let name = model_path.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let disk_bytes = std::fs::metadata(model_path).map(|m| m.len()).unwrap_or(0);
             let mut engine = WhisperEngine::new();
 
             let t_cold = std::time::Instant::now();
@@ -558,9 +566,9 @@ pub mod tests {
             }
             let cold_load_ms = t_cold.elapsed().as_millis();
 
-            // Warm runs (5 iterations) for median & p95 latency + RTF
-            let mut latencies_ms = Vec::with_capacity(5);
-            for _ in 0..5 {
+            // Warm runs (10 iterations) for meaningful median & p95 latency + RTF
+            let mut latencies_ms = Vec::with_capacity(10);
+            for _ in 0..10 {
                 let t0 = std::time::Instant::now();
                 let _ = engine.transcribe(&speech_3s, Some("en"), None);
                 latencies_ms.push(t0.elapsed().as_millis());
@@ -570,15 +578,104 @@ pub mod tests {
             let p95_ms = latencies_ms[(latencies_ms.len() * 95 / 100).min(latencies_ms.len() - 1)];
             let rtf = median_ms as f64 / 3000.0;
 
-            let silence_raw = engine.transcribe(&silence_2s, Some("en"), None).unwrap_or_default();
-            let silence_hallucinations = if silence_raw.trim().is_empty() { 0 } else { 1 };
+            let silence_conditions: [(&str, &[f32]); 4] = [
+                ("silence_1s", &silence_1s),
+                ("silence_2s", &silence_2s),
+                ("silence_5s", &silence_5s),
+                ("low_noise_2s", &low_noise_2s),
+            ];
+            let mut hall_count = 0usize;
+            for (_cond, buf) in &silence_conditions {
+                let raw = engine.transcribe(buf, Some("en"), None).unwrap_or_default();
+                if !raw.trim().is_empty() {
+                    hall_count += 1;
+                }
+            }
+            let hall_rate = hall_count as f64 / silence_conditions.len() as f64;
 
             println!(
-                "Model: {:26} | ColdLoad: {:4}ms | Median: {:4}ms | P95: {:4}ms | RTF: {:.3} | SilenceHallucinations: {}",
-                name, cold_load_ms, median_ms, p95_ms, rtf, silence_hallucinations
+                "Model: {:26} | Size: {:4.1}MB | ColdLoad: {:4}ms | Median: {:4}ms | P95: {:4}ms | RTF: {:.3} | SilenceHallucinations: {}/{} ({:.0}%)",
+                name,
+                disk_bytes as f64 / (1024.0 * 1024.0),
+                cold_load_ms,
+                median_ms,
+                p95_ms,
+                rtf,
+                hall_count,
+                silence_conditions.len(),
+                hall_rate * 100.0
             );
+
+            json_entries.push(serde_json::json!({
+                "model": name,
+                "status": "measured",
+                "disk_bytes": disk_bytes,
+                "cold_load_ms": cold_load_ms,
+                "warm_runs": 10,
+                "median_latency_ms": median_ms,
+                "p95_latency_ms": p95_ms,
+                "rtf": rtf,
+                "silence_hallucinations": hall_count,
+                "silence_conditions_tested": silence_conditions.len(),
+                "silence_hallucination_rate": hall_rate
+            }));
         }
-        println!("===================================================\n");
+
+        for pending in [
+            "distil-whisper-small-en",
+            "whisper-small-en-q5_1",
+            "whisper-large-v3-turbo",
+            "qwen3-asr-0.6b",
+            "qwen3-asr-1.7b",
+        ] {
+            json_entries.push(serde_json::json!({
+                "model": pending,
+                "status": "pending_not_installed"
+            }));
+        }
+
+        let report_json = serde_json::json!({
+            "benchmark": "VoxQuest P1.1 Recognition Benchmark",
+            "hardware": "Apple M4, 16 GB RAM, macOS 27.2.1",
+            "results": json_entries
+        });
+        let _ = std::fs::write(
+            "../p1_1_benchmark_results.json",
+            serde_json::to_string_pretty(&report_json).unwrap_or_default(),
+        );
+        println!("=====================================================================\n");
+    }
+
+    #[test]
+    fn test_p1_1_regression_quiet_speech_not_rejected() {
+        // Quiet speech (~0.015 amplitude) must NOT be discarded by voice isolation
+        let quiet_speech: Vec<f32> = (0..16000 * 2)
+            .map(|i| (i as f32 * 0.09).sin() * 0.015)
+            .collect();
+        let isolated = crate::audio_service::isolate_voice_and_suppress_noise(&quiet_speech, 16000);
+        assert!(
+            !isolated.is_empty(),
+            "Quiet speech (0.015 amplitude) must not be falsely rejected"
+        );
+    }
+
+    #[test]
+    fn test_p1_1_regression_formatter_preserves_common_words_numbers_negation() {
+        use crate::formatter::{format_transcript, FormattingConfig};
+        let cfg = FormattingConfig::default();
+
+        let time_out = format_transcript("what time is it", &cfg);
+        assert!(time_out.to_lowercase().contains("time"), "Must preserve 'time': {}", time_out);
+
+        let neg_out = format_transcript("do not delete the file", &cfg);
+        assert!(neg_out.to_lowercase().contains("do not"), "Must preserve negation: {}", neg_out);
+
+        let zero_out = format_transcript("zero the balance", &cfg);
+        assert!(zero_out.to_lowercase().contains("zero the"), "Must not blindly rewrite 'zero the': {}", zero_out);
+
+        let tech_out = format_transcript("check the REST API for 1500 rupees", &cfg);
+        assert!(tech_out.contains("REST API"), "Must preserve technical acronym: {}", tech_out);
+        assert!(tech_out.contains("1500"), "Must preserve numbers: {}", tech_out);
     }
 }
 

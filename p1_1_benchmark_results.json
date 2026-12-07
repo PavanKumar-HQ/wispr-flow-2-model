@@ -1,0 +1,52 @@
+{
+  "benchmark": "VoxQuest P1.1 Recognition Benchmark",
+  "hardware": "Apple M4, 16 GB RAM, macOS 27.2.1",
+  "results": [
+    {
+      "cold_load_ms": 571,
+      "disk_bytes": 59707625,
+      "median_latency_ms": 114,
+      "model": "ggml-base-q5_1.bin",
+      "p95_latency_ms": 621,
+      "rtf": 0.038,
+      "silence_conditions_tested": 4,
+      "silence_hallucination_rate": 1.0,
+      "silence_hallucinations": 4,
+      "status": "measured",
+      "warm_runs": 10
+    },
+    {
+      "cold_load_ms": 57,
+      "disk_bytes": 59721011,
+      "median_latency_ms": 94,
+      "model": "ggml-base.en-q5_1.bin",
+      "p95_latency_ms": 99,
+      "rtf": 0.03133333333333333,
+      "silence_conditions_tested": 4,
+      "silence_hallucination_rate": 0.75,
+      "silence_hallucinations": 3,
+      "status": "measured",
+      "warm_runs": 10
+    },
+    {
+      "model": "distil-whisper-small-en",
+      "status": "pending_not_installed"
+    },
+    {
+      "model": "whisper-small-en-q5_1",
+      "status": "pending_not_installed"
+    },
+    {
+      "model": "whisper-large-v3-turbo",
+      "status": "pending_not_installed"
+    },
+    {
+      "model": "qwen3-asr-0.6b",
+      "status": "pending_not_installed"
+    },
+    {
+      "model": "qwen3-asr-1.7b",
+      "status": "pending_not_installed"
+    }
+  ]
+}
