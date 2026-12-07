@@ -6,6 +6,7 @@ pub struct WhisperEngine {
     state: Option<WhisperState>,
     current_model_path: Option<String>,
     max_threads: Option<u32>,
+    last_used_at: Option<std::time::Instant>,
 }
 
 impl WhisperEngine {
@@ -15,7 +16,25 @@ impl WhisperEngine {
             state: None,
             current_model_path: None,
             max_threads: Some(4),
+            last_used_at: None,
         }
+    }
+
+    /// Unloads the Whisper model & Metal GPU state if idle for `idle_secs` to save RAM and battery.
+    pub fn unload_if_idle(&mut self, idle_secs: u64) -> bool {
+        if self.context.is_none() && self.state.is_none() {
+            return false;
+        }
+        if let Some(last) = self.last_used_at {
+            if last.elapsed() >= std::time::Duration::from_secs(idle_secs) {
+                self.state = None;
+                self.context = None;
+                self.last_used_at = None;
+                println!("[VoxQuest Power] Unloaded idle Whisper model after {}s to save RAM/battery", idle_secs);
+                return true;
+            }
+        }
+        false
     }
 
     pub fn set_max_threads(&mut self, threads: u32) {
@@ -116,6 +135,7 @@ impl WhisperEngine {
         params.set_language(Some(lang_code));
 
         // Run local native whisper.cpp inference using persistent reusable state
+        self.last_used_at = Some(std::time::Instant::now());
         state.full(params, audio_data)
             .map_err(|e| format!("Whisper inference execution failed: {:?}", e))?;
 

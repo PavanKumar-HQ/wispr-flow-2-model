@@ -389,6 +389,32 @@ pub fn run() {
             let wake_word = Arc::clone(&app_state_arc.wake_word);
             wake_word.start(app.handle().clone(), app_state_arc);
 
+            // Idle Whisper model auto-unloader (frees RAM & Metal GPU after 5 minutes of inactivity)
+            let app_idle_unload = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(60));
+                loop {
+                    interval.tick().await;
+                    if let Some(st) = app_idle_unload.try_state::<AppState>() {
+                        let is_idle = st
+                            .active_session
+                            .lock()
+                            .map(|s| s.state == crate::session_state::SessionState::Idle)
+                            .unwrap_or(false);
+                        let wake_enabled = st
+                            .settings
+                            .lock()
+                            .map(|s| s.enable_wake_word)
+                            .unwrap_or(false);
+                        if is_idle && !wake_enabled {
+                            if let Ok(mut eng) = st.whisper.try_lock() {
+                                eng.unload_if_idle(300);
+                            }
+                        }
+                    }
+                }
+            });
+
             // Intercept close button on main window: hide instead of exiting so background hotkey stays alive
             if let Some(main_win) = app.get_webview_window("main") {
                 let win_clone = main_win.clone();
