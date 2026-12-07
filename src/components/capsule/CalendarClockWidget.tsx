@@ -42,17 +42,7 @@ export const CalendarClockWidget: React.FC = () => {
     } catch (e) {
       console.warn('Failed to load marked dates:', e);
     }
-    const tmrw = new Date();
-    tmrw.setDate(tmrw.getDate() + 1);
-    return [
-      {
-        dateStr: tmrw.toISOString().slice(0, 10),
-        label: 'Sprint Review & Demo',
-        createdAt: Date.now(),
-        timeStr: '09:00',
-        reminderEnabled: true,
-      },
-    ];
+    return [];
   });
 
   const [newNoteText, setNewNoteText] = useState<string>('');

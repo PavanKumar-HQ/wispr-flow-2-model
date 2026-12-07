@@ -69,8 +69,6 @@ export const MeetingAssistantTab: React.FC = () => {
   const [currentSession, setCurrentSession] = useState<MeetingSession | null>(null);
   const [activeTab, setActiveTab] = useState<'summary' | 'actions' | 'email'>('summary');
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
-  const [manualInput, setManualInput] = useState<string>('');
-  const [activeSpeaker, setActiveSpeaker] = useState<string>('Lead Engineer');
   const [liveSpeaker, setLiveSpeaker] = useState<string>('Speaker');
   const liveSpeakerRef = useRef<string>('Speaker');
   const transcriptContainerRef = useRef<HTMLDivElement>(null);
@@ -185,42 +183,6 @@ export const MeetingAssistantTab: React.FC = () => {
         setCurrentSession({ ...currentSession, is_recording: false });
       }
     }
-  };
-
-  const handleSimulateUtterance = async (speaker: string, text: string, isUser: boolean) => {
-    if (!currentSession) return;
-    try {
-      const res = await safeInvoke<MeetingSession>('add_meeting_utterance_cmd', {
-        speaker,
-        text,
-        isUser,
-      });
-      if (res) {
-        setCurrentSession(res);
-      }
-    } catch (err) {
-      const newUtt: MeetingUtterance = {
-        id: `utt_${Date.now()}`,
-        speaker,
-        timestamp_offset_secs: durationSecs,
-        text,
-        is_user: isUser,
-      };
-      setCurrentSession((prev) =>
-        prev
-          ? {
-              ...prev,
-              utterances: [...prev.utterances, newUtt],
-            }
-          : null
-      );
-    }
-  };
-
-  const handleManualAdd = () => {
-    if (!manualInput.trim()) return;
-    handleSimulateUtterance(activeSpeaker, manualInput.trim(), activeSpeaker === 'You');
-    setManualInput('');
   };
 
   const handleCopy = (text: string, label: string) => {
@@ -480,7 +442,7 @@ export const MeetingAssistantTab: React.FC = () => {
                   No meeting audio recorded yet.
                 </p>
                 <p className="text-[11px] text-charcoal/40 dark:text-sage/60 max-w-sm">
-                  Click &ldquo;Start Capture&rdquo; or use the simulator seeds below to test real-time speaker diarization and meeting minutes.
+                  Click &ldquo;Start Capture&rdquo; to begin real-time meeting transcription and minutes.
                 </p>
               </div>
             ) : (
@@ -523,74 +485,6 @@ export const MeetingAssistantTab: React.FC = () => {
             )}
           </div>
 
-          {/* Quick Simulation / Injection Controls */}
-          <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage">
-                Interactive Meeting Simulator
-              </span>
-              <div className="flex items-center gap-1.5 text-[10px] font-mono">
-                <span className="text-charcoal/50 dark:text-sage">Speaker:</span>
-                <select
-                  value={activeSpeaker}
-                  onChange={(e) => setActiveSpeaker(e.target.value)}
-                  className="bg-white dark:bg-darkTealSurface px-2 py-0.5 rounded border border-charcoal/20 dark:border-darkTealBorder text-xs text-charcoal dark:text-cream"
-                >
-                  <option value="You">You</option>
-                  <option value="Lead Engineer">Lead Engineer</option>
-                  <option value="Product Manager">Product Manager</option>
-                  <option value="Security Architect">Security Architect</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={manualInput}
-                onChange={(e) => setManualInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleManualAdd()}
-                placeholder="Type or speak a phrase (e.g. 'Deploy Android floating pill by Friday')..."
-                className="flex-1 text-xs px-3 py-2 rounded-lg bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder text-charcoal dark:text-cream focus:outline-hidden"
-              />
-              <button
-                type="button"
-                onClick={handleManualAdd}
-                className="px-3.5 py-2 rounded-lg bg-darkTeal hover:bg-[#0D6E67] text-white text-xs font-mono font-bold transition-all cursor-pointer"
-              >
-                Add
-              </button>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  handleSimulateUtterance(
-                    'Product Manager',
-                    'How are we handling the mobile trigger without physical keyboard keys?',
-                    false
-                  )
-                }
-                className="text-[10px] font-mono px-2.5 py-1 rounded-md bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder text-charcoal/70 dark:text-sage hover:border-darkTeal transition-colors cursor-pointer"
-              >
-                + Mobile Trigger Query
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  handleSimulateUtterance(
-                    'You',
-                    'We are deploying an Android AccessibilityService floating edge bubble and custom voice IME.',
-                    true
-                  )
-                }
-                className="text-[10px] font-mono px-2.5 py-1 rounded-md bg-amber/15 border border-amber/30 text-charcoal dark:text-amber hover:bg-amber/25 transition-colors cursor-pointer font-bold"
-              >
-                + Your Response
-              </button>
-            </div>
-          </div>
         </div>
 
         {/* Right Column: AI Meeting Synthesis & Action Items (5 cols) */}
