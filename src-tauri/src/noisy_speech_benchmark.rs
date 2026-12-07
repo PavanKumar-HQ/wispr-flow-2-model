@@ -522,5 +522,63 @@ pub mod tests {
         }
         println!("========================================================\n");
     }
+
+    #[test]
+    fn test_p1_recognition_benchmark_installed_models() {
+        let models_dir = crate::model_manager::get_voxquest_models_dir();
+        let mut model_files: Vec<std::path::PathBuf> = std::fs::read_dir(&models_dir)
+            .ok()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.ok().map(|entry| entry.path()))
+            .filter(|p| p.extension().and_then(|ext| ext.to_str()) == Some("bin"))
+            .collect();
+        model_files.sort();
+
+        if model_files.is_empty() {
+            println!("No .bin models found in {:?}", models_dir);
+            return;
+        }
+
+        // Identical 2.0s silence + 3.0s synthetic speech-like tone/noise probe for latency, RTF, and silence hallucinations
+        let silence_2s = vec![0.0f32; 16000 * 2];
+        let speech_3s: Vec<f32> = (0..16000 * 3)
+            .map(|i| (i as f32 * 0.08).sin() * 0.15)
+            .collect();
+
+        println!("\n=== P1 RECOGNITION BENCHMARK (INSTALLED MODELS) ===");
+        for model_path in &model_files {
+            let name = model_path.file_name().unwrap_or_default().to_string_lossy();
+            let mut engine = WhisperEngine::new();
+
+            let t_cold = std::time::Instant::now();
+            if engine.load_model(model_path).is_err() {
+                println!("Model: {} | FAILED TO LOAD", name);
+                continue;
+            }
+            let cold_load_ms = t_cold.elapsed().as_millis();
+
+            // Warm runs (5 iterations) for median & p95 latency + RTF
+            let mut latencies_ms = Vec::with_capacity(5);
+            for _ in 0..5 {
+                let t0 = std::time::Instant::now();
+                let _ = engine.transcribe(&speech_3s, Some("en"), None);
+                latencies_ms.push(t0.elapsed().as_millis());
+            }
+            latencies_ms.sort_unstable();
+            let median_ms = latencies_ms[latencies_ms.len() / 2];
+            let p95_ms = latencies_ms[(latencies_ms.len() * 95 / 100).min(latencies_ms.len() - 1)];
+            let rtf = median_ms as f64 / 3000.0;
+
+            let silence_raw = engine.transcribe(&silence_2s, Some("en"), None).unwrap_or_default();
+            let silence_hallucinations = if silence_raw.trim().is_empty() { 0 } else { 1 };
+
+            println!(
+                "Model: {:26} | ColdLoad: {:4}ms | Median: {:4}ms | P95: {:4}ms | RTF: {:.3} | SilenceHallucinations: {}",
+                name, cold_load_ms, median_ms, p95_ms, rtf, silence_hallucinations
+            );
+        }
+        println!("===================================================\n");
+    }
 }
 
