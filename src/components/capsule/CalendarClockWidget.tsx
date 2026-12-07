@@ -395,7 +395,7 @@ export const CalendarClockWidget: React.FC = () => {
 
             {/* Notification Reminder Time Settings */}
             <div className="pt-2 border-t border-charcoal/10 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-darkTeal shrink-0" />
                 <span className="text-[11px] text-charcoal/80 font-bold">Time:</span>
                 <input
@@ -403,8 +403,30 @@ export const CalendarClockWidget: React.FC = () => {
                   value={newReminderTime || '09:00'}
                   onChange={(e) => setNewReminderTime(e.target.value || '09:00')}
                   aria-label="Reminder Time"
-                  className="px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint focus:outline-none focus:border-darkTeal"
+                  title="Click to set or type reminder time"
+                  className="px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint cursor-pointer hover:border-darkTeal focus:outline-none focus:border-darkTeal"
                 />
+                <div className="flex items-center gap-1 text-[10px] font-mono">
+                  {[
+                    { label: '9a', val: '09:00' },
+                    { label: '12p', val: '12:00' },
+                    { label: '3p', val: '15:00' },
+                    { label: '6p', val: '18:00' },
+                  ].map((p) => (
+                    <button
+                      key={p.val}
+                      type="button"
+                      onClick={() => setNewReminderTime(p.val)}
+                      className={`px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
+                        newReminderTime === p.val
+                          ? 'bg-darkTeal text-white border-darkTeal font-bold'
+                          : 'bg-white dark:bg-darkTealCanvas text-charcoal/60 dark:text-sage border-charcoal/15 hover:border-darkTeal'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <button

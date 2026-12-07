@@ -207,9 +207,6 @@ export const FocusTimerWidget: React.FC = () => {
           { val: 15, u: 'min' as const, label: '15m' },
           { val: 25, u: 'min' as const, label: '25m' },
           { val: 45, u: 'min' as const, label: '45m' },
-          { val: 5, u: 'min' as const, label: '5m' },
-          { val: 15, u: 'min' as const, label: '15m' },
-          { val: 25, u: 'min' as const, label: '25m' },
         ].map((item) => (
           <button
             key={item.label}
