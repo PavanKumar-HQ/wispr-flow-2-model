@@ -150,7 +150,7 @@ export const ScheduleWidget: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 text-[11px] font-medium">
-          {[8, 17, 30, 45].map((dur) => (
+          {[15, 30, 45, 60].map((dur) => (
             <button
               key={dur}
               type="button"
