@@ -193,3 +193,13 @@ Compare identical audio files and reference transcripts, keeping **raw model out
 ## P2 — Local `AsrEngine` Trait Abstraction
 - **Trait (`whisper_service.rs`)**: Added `pub trait AsrEngine: Send` (`engine_name`, `is_loaded`, `load_model`, `unload`, `transcribe`) and implemented it for `WhisperEngine`.
 - **Verification**: `cd src-tauri && cargo test whisper_service` passed (`1 passed; 0 failed`).
+
+---
+
+## P3 — Safe Self-Learning & Correction History
+- **Storage & Schema (`history_service.rs`, `personalization_service.rs`)**:
+  - Uses local SQLite (`HistoryService`) with parameterized queries for `raw_transcript` (immutable), `formatted_transcript`, `CorrectionEvent`, and `PersonalVocabularyEntry` (`candidate`, `active`, `disabled`, `rejected`).
+- **Conservative Learning Rules**:
+  - `extract_correction_candidates` + `is_blacklisted_common_word` + `apply_vocabulary_rules` protect common words, punctuation-only edits, numbers, negations, URLs, file paths, and identifiers; candidates require explicit approval (`active`) before application.
+- **Verification**: `cargo test personalization_service` and `cargo test history_service` passed (`4 passed; 0 failed` in `history_service`).
+- **Limitation**: Post-Whisper vocabulary rules improve text output after decoding and do not retrain or alter Whisper's acoustic weights.
