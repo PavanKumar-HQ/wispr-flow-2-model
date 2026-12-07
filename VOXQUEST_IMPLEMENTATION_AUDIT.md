@@ -16,3 +16,4 @@ Audit of the current repository checkout (`main` branch). Features are classifie
 | **Meetings** | Automatic "You" vs "Other Speakers" separation | **Missing** | `src-tauri/src/audio_service.rs`, `src/components/MeetingAssistantTab.tsx` | Single mic stream only; requires macOS ScreenCaptureKit audio loopback |
 | **Product Quality** | Gimmick/mock cleanup | **Verified Working** | `src/App.tsx`, `src/components/MeetingAssistantTab.tsx` | Removed `Quests & Badges` tab and hardcoded meeting fallback summaries |
 | **Mobile** | Android IME & iOS Keyboard Extension | **Missing** | `src/components/MobileModeTab.tsx` | UI/sandbox only; native Android/iOS targets not yet built |
+

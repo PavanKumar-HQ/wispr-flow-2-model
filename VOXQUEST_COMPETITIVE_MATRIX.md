@@ -14,3 +14,4 @@ VoxQuest will not compete on a longer feature checklist. It will differentiate o
 2. **Correction-driven personalization** (safe self-learning that never breaks common words).
 3. **Developer & technical precision** (preserving identifiers, filenames, and terminal commands).
 4. **Transparent local context & meeting workflows**.
+

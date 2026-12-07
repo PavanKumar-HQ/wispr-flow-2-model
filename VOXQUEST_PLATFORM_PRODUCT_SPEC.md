@@ -19,3 +19,4 @@
 ## 3. Shared Core vs. Platform Adapters
 - **Shared Core (Rust)**: `session_state.rs`, `formatter.rs`, `history_service.rs` (SQLite), `settings_service.rs`, `personalization_service.rs`, `meeting_service.rs`, and an `AsrEngine` trait.
 - **Platform Adapters**: Audio capture (`cpal` / ScreenCaptureKit / Android AudioRecord / AVAudioEngine), hardware acceleration (Metal / Vulkan / NNAPI / CoreML), and text insertion (AX/CGEvent / IME / Keyboard Extension).
+

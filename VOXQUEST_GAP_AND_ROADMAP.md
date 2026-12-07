@@ -23,3 +23,4 @@
 - **Gap**: No native mobile builds yet.
 - **Action**: Prototype Android `InputMethodService` + `whisper.cpp` / `sherpa-onnx` (`Qwen3-ASR 0.6B`), and iOS Companion App + Keyboard Extension.
 - **Release Gate**: Verified offline dictation on physical Android and iOS devices within thermal/battery limits.
+
