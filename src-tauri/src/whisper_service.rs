@@ -1,6 +1,21 @@
 use std::path::Path;
 use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState, FullParams, SamplingStrategy};
 
+/// Shared local ASR engine abstraction (P2) so multiple runtimes (whisper.cpp, sherpa-onnx, etc.)
+/// can plug into the same session, gate, and correction-learning pipeline.
+pub trait AsrEngine: Send {
+    fn engine_name(&self) -> &'static str;
+    fn is_loaded(&self) -> bool;
+    fn load_model(&mut self, model_path: &Path) -> Result<(), String>;
+    fn unload(&mut self);
+    fn transcribe(
+        &mut self,
+        audio_data: &[f32],
+        language: Option<&str>,
+        initial_prompt: Option<&str>,
+    ) -> Result<String, String>;
+}
+
 pub struct WhisperEngine {
     context: Option<WhisperContext>,
     state: Option<WhisperState>,
@@ -179,5 +194,51 @@ impl WhisperEngine {
         }
 
         Ok(transcript.trim().to_string())
+    }
+}
+
+impl AsrEngine for WhisperEngine {
+    fn engine_name(&self) -> &'static str {
+        "whisper.cpp"
+    }
+
+    fn is_loaded(&self) -> bool {
+        WhisperEngine::is_loaded(self)
+    }
+
+    fn load_model(&mut self, model_path: &Path) -> Result<(), String> {
+        WhisperEngine::load_model(self, model_path)
+    }
+
+    fn unload(&mut self) {
+        self.state = None;
+        self.context = None;
+        self.last_used_at = None;
+    }
+
+    fn transcribe(
+        &mut self,
+        audio_data: &[f32],
+        language: Option<&str>,
+        initial_prompt: Option<&str>,
+    ) -> Result<String, String> {
+        WhisperEngine::transcribe(self, audio_data, language, initial_prompt)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_p2_asr_engine_trait_contract() {
+        let mut engine = WhisperEngine::new();
+        let dyn_engine: &mut dyn AsrEngine = &mut engine;
+        assert_eq!(dyn_engine.engine_name(), "whisper.cpp");
+        assert!(!dyn_engine.is_loaded());
+        let err = dyn_engine.transcribe(&[0.0f32; 1600], Some("en"), None);
+        assert!(err.is_err(), "Unloaded engine must return Err");
+        dyn_engine.unload();
+        assert!(!dyn_engine.is_loaded());
     }
 }

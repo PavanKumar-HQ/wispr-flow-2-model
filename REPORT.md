@@ -187,3 +187,9 @@ Compare identical audio files and reference transcripts, keeping **raw model out
   - Private `local_eval_corpus/` remains gitignored; `local_eval_corpus.example.json` documents the schema with placeholders.
 - **Test Results (`cargo test noisy_speech_benchmark -- --nocapture`)**: **10 passed; 0 failed**.
 - **Real-Speech Status**: **Blocked on corpus** — `local_eval_corpus/manifest.json` is not yet populated with authorized real-speech WAVs, so no real-speech WER/CER scores are claimed or fabricated.
+
+---
+
+## P2 — Local `AsrEngine` Trait Abstraction
+- **Trait (`whisper_service.rs`)**: Added `pub trait AsrEngine: Send` (`engine_name`, `is_loaded`, `load_model`, `unload`, `transcribe`) and implemented it for `WhisperEngine`.
+- **Verification**: `cd src-tauri && cargo test whisper_service` passed (`1 passed; 0 failed`).
