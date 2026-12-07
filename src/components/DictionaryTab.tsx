@@ -397,7 +397,7 @@ export const DictionaryTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveSubTab('snippets')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all border flex items-center gap-1.5 ${
               activeSubTab === 'snippets'
                 ? 'bg-darkTeal dark:bg-darkTealAccent text-white border-darkTeal dark:border-mint/40 shadow-xs font-bold'
                 : 'bg-white dark:bg-darkTealSurface hover:bg-[#F6F6F2] dark:hover:bg-darkTealElevated text-charcoal dark:text-cream border-charcoal/15 dark:border-darkTealBorder shadow-xs'
@@ -409,7 +409,7 @@ export const DictionaryTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveSubTab('capsules')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all border flex items-center gap-1.5 ${
               activeSubTab === 'capsules'
                 ? 'bg-darkTeal dark:bg-darkTealAccent text-white border-darkTeal dark:border-mint/40 shadow-xs font-bold'
                 : 'bg-white dark:bg-darkTealSurface hover:bg-[#F6F6F2] dark:hover:bg-darkTealElevated text-charcoal dark:text-cream border-charcoal/15 dark:border-darkTealBorder shadow-xs'
