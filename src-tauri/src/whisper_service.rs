@@ -79,6 +79,15 @@ impl WhisperEngine {
             return Err("Speech engine not initialized. Please install/load a model first.".to_string());
         }
 
+        let gate = crate::audio_service::evaluate_speech_gate(audio_data, 16000);
+        if !gate.allowed {
+            println!(
+                "[VoxQuest Gate] Rejected audio before inference (reason={}, rms={:.5}, peak={:.5}, active_frames={})",
+                gate.reason, gate.rms, gate.peak, gate.active_frames
+            );
+            return Ok(String::new());
+        }
+
         // Reuse persistent state to keep Metal GPU shaders and buffers warm across sessions
         let state = if let Some(ref mut s) = self.state {
             s

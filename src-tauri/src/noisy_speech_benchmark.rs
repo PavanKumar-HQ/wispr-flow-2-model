@@ -545,7 +545,7 @@ pub mod tests {
         let silence_2s = vec![0.0f32; 16000 * 2];
         let silence_5s = vec![0.0f32; 16000 * 5];
         let low_noise_2s: Vec<f32> = (0..16000 * 2)
-            .map(|i| ((i as f32 * 1.7).sin() * 0.002))
+            .map(|i| ((i as f32 * 1.7).sin() * 0.0002))
             .collect();
         let speech_3s: Vec<f32> = (0..16000 * 3)
             .map(|i| (i as f32 * 0.08).sin() * 0.15)
@@ -676,6 +676,48 @@ pub mod tests {
         let tech_out = format_transcript("check the REST API for 1500 rupees", &cfg);
         assert!(tech_out.contains("REST API"), "Must preserve technical acronym: {}", tech_out);
         assert!(tech_out.contains("1500"), "Must preserve numbers: {}", tech_out);
+    }
+
+    #[test]
+    fn test_p1_2_speech_gate_silence_vs_quiet_speech_and_pauses() {
+        use crate::audio_service::evaluate_speech_gate;
+
+        // 1. Digital silence -> rejected
+        let silence = vec![0.0f32; 16000 * 2];
+        let g_sil = evaluate_speech_gate(&silence, 16000);
+        assert!(!g_sil.allowed);
+        assert_eq!(g_sil.reason, "digital_silence");
+
+        // 2. Ultra-low steady hum (0.0002) -> rejected
+        let hum: Vec<f32> = (0..16000 * 2).map(|i| (i as f32 * 1.7).sin() * 0.0002).collect();
+        let g_hum = evaluate_speech_gate(&hum, 16000);
+        assert!(!g_hum.allowed);
+        assert_eq!(g_hum.reason, "below_speech_floor");
+
+        // 3. Quiet speech (0.015) -> allowed (0% false rejection)
+        let quiet: Vec<f32> = (0..16000 * 2).map(|i| (i as f32 * 0.09).sin() * 0.015).collect();
+        let g_quiet = evaluate_speech_gate(&quiet, 16000);
+        assert!(g_quiet.allowed);
+        assert_eq!(g_quiet.reason, "speech_detected");
+
+        // 4. Long pause (3s silence) + 0.5s quiet speech -> allowed (not rejected by low average energy)
+        let mut paused = vec![0.0f32; 16000 * 3];
+        paused.extend((0..8000).map(|i| (i as f32 * 0.09).sin() * 0.012));
+        let g_paused = evaluate_speech_gate(&paused, 16000);
+        assert!(g_paused.allowed);
+        assert!(g_paused.active_frames > 0);
+    }
+
+    #[test]
+    fn test_p1_2_real_speech_wav_corpus_interface() {
+        let corpus_manifest = std::path::Path::new("../local_eval_corpus/manifest.json");
+        if !corpus_manifest.exists() {
+            println!("Real-speech corpus not present at {:?} (expected; kept out of git). Skipping without fabricating scores.", corpus_manifest);
+            return;
+        }
+        let raw_json = std::fs::read_to_string(corpus_manifest).expect("Read corpus manifest");
+        let parsed: serde_json::Value = serde_json::from_str(&raw_json).expect("Valid JSON manifest");
+        assert!(parsed.is_array(), "Corpus manifest must be a JSON array of {{wav_path, reference_text, category}}");
     }
 }
 

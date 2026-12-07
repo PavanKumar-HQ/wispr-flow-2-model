@@ -29,3 +29,6 @@ out
 *.njsproj
 *.sln
 *.sw?
+
+# Private local real-speech evaluation corpus
+local_eval_corpus/

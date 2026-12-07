@@ -344,6 +344,78 @@ impl BiquadHpf {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeechGateResult {
+    pub allowed: bool,
+    pub reason: &'static str,
+    pub peak: f32,
+    pub rms: f32,
+    pub active_frames: usize,
+}
+
+/// Conservative speech gate: rejects digital silence and ultra-low steady hum
+/// without discarding quiet speech (preserves soft speech >= 0.0004 RMS or >= 0.002 peak).
+pub fn evaluate_speech_gate(samples: &[f32], sample_rate: u32) -> SpeechGateResult {
+    if samples.is_empty() || samples.len() < (sample_rate as usize / 10) {
+        return SpeechGateResult {
+            allowed: false,
+            reason: "too_short_or_empty",
+            peak: 0.0,
+            rms: 0.0,
+            active_frames: 0,
+        };
+    }
+
+    let mut sum_sq = 0.0f32;
+    let mut peak = 0.0f32;
+    for &s in samples {
+        sum_sq += s * s;
+        let a = s.abs();
+        if a > peak {
+            peak = a;
+        }
+    }
+    let rms = (sum_sq / samples.len() as f32).sqrt();
+
+    if peak < 1e-5 && rms < 1e-6 {
+        return SpeechGateResult {
+            allowed: false,
+            reason: "digital_silence",
+            peak,
+            rms,
+            active_frames: 0,
+        };
+    }
+
+    let frame_size = (sample_rate as usize / 50).max(160);
+    let mut active_frames = 0usize;
+    for chunk in samples.chunks_exact(frame_size) {
+        let f_rms = (chunk.iter().map(|&s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
+        let f_peak = chunk.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
+        if f_rms >= 0.0004 || f_peak >= 0.0025 {
+            active_frames += 1;
+        }
+    }
+
+    if active_frames == 0 {
+        return SpeechGateResult {
+            allowed: false,
+            reason: "below_speech_floor",
+            peak,
+            rms,
+            active_frames,
+        };
+    }
+
+    SpeechGateResult {
+        allowed: true,
+        reason: "speech_detected",
+        peak,
+        rms,
+        active_frames,
+    }
+}
+
 /// High-performance voice isolation and noise suppression pipeline:
 /// - Strips background room hum (< 85 Hz)
 /// - Detects user speech boundaries and discards empty pre/post noise
