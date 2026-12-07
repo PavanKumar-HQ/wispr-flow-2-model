@@ -393,40 +393,11 @@ export const CalendarClockWidget: React.FC = () => {
               </button>
             </div>
 
-            {/* Notification Reminder Time Settings with Flexible AM/PM Selector */}
-            <div className="pt-1 border-t border-charcoal/10 space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-darkTeal shrink-0" />
-                  <span className="text-[11px] text-charcoal/80 font-bold">Reminder Time:</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setReminderEnabled(!reminderEnabled)}
-                  className={`flex items-center gap-1 px-2.5 py-0.5 rounded-xl text-[10px] font-bold border transition-all cursor-pointer ${
-                    reminderEnabled
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                      : 'bg-stone-50 text-charcoal/50 border-charcoal/20'
-                  }`}
-                  title={reminderEnabled ? 'Reminder notifications are active' : 'Reminder notifications are off'}
-                >
-                  {reminderEnabled ? (
-                    <>
-                      <Bell className="w-3 h-3 text-emerald-600" />
-                      <span>Active</span>
-                    </>
-                  ) : (
-                    <>
-                      <BellOff className="w-3 h-3 text-charcoal/40" />
-                      <span>Off</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {/* Clean Native Time Picker */}
-              <div className="flex items-center justify-between gap-2 py-1 border-b border-charcoal/10">
+            {/* Notification Reminder Time Settings */}
+            <div className="pt-2 border-t border-charcoal/10 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-darkTeal shrink-0" />
+                <span className="text-[11px] text-charcoal/80 font-bold">Time:</span>
                 <input
                   type="time"
                   value={newReminderTime || '09:00'}
@@ -434,10 +405,30 @@ export const CalendarClockWidget: React.FC = () => {
                   aria-label="Reminder Time"
                   className="px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint focus:outline-none focus:border-darkTeal"
                 />
-                <span className="text-[10px] font-mono text-charcoal/50 dark:text-sage">
-                  Local time
-                </span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setReminderEnabled(!reminderEnabled)}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-all cursor-pointer ${
+                  reminderEnabled
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-stone-50 text-charcoal/50 border-charcoal/20'
+                }`}
+                title={reminderEnabled ? 'Reminder notifications are active' : 'Reminder notifications are off'}
+              >
+                {reminderEnabled ? (
+                  <>
+                    <Bell className="w-3 h-3 text-emerald-600" />
+                    <span>Active</span>
+                  </>
+                ) : (
+                  <>
+                    <BellOff className="w-3 h-3 text-charcoal/40" />
+                    <span>Off</span>
+                  </>
+                )}
+              </button>
             </div>
           </form>
         </div>

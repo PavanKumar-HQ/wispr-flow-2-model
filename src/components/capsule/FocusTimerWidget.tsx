@@ -203,8 +203,10 @@ export const FocusTimerWidget: React.FC = () => {
       {/* Subtle Quick-Time Shortcuts (Seconds & Minutes) */}
       <div className="flex items-center gap-3 text-[10px] text-charcoal/55 dark:text-sage">
         {[
-          { val: 10, u: 'sec' as const, label: '10s' },
-          { val: 20, u: 'sec' as const, label: '20s' },
+          { val: 5, u: 'min' as const, label: '5m' },
+          { val: 15, u: 'min' as const, label: '15m' },
+          { val: 25, u: 'min' as const, label: '25m' },
+          { val: 45, u: 'min' as const, label: '45m' },
           { val: 5, u: 'min' as const, label: '5m' },
           { val: 15, u: 'min' as const, label: '15m' },
           { val: 25, u: 'min' as const, label: '25m' },
