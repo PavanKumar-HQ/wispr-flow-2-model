@@ -231,3 +231,11 @@ Compare identical audio files and reference transcripts, keeping **raw model out
 - **Unit-Tested Only**: `AsrEngine` trait contract (`test_p2_asr_engine_trait_contract`), `apply_vocabulary_rules` edge cases.
 - **Untested**: Live end-to-end UI click-through on `DictionaryTab.tsx` candidate approval/rejection & real-speech WAV WER/CER (blocked on `local_eval_corpus/`).
 - **Known Limitations**: Post-Whisper vocabulary rules do not retrain Whisper acoustic weights.
+
+---
+
+## P4 — Core Dictation Reliability
+- **Verified Mechanisms**:
+  - **Exactly-once finalization & insertion**: `SessionState` lifecycle + `should_watchdog_auto_stop` + `safety_service.rs` `original_destination` focus restoration + recovery records in `HistoryService`.
+  - **Verification**: `npm run build` (`tsc && vite build`), `cargo test correctness_verification_tests`, `cargo test smoke_tests`, and `cargo build` all exited with code `0`.
+  - **Remaining Parallel Gate**: Populate `local_eval_corpus/` with authorized real-speech WAVs + `manifest.json` to measure real-world Indian English WER/CER.
