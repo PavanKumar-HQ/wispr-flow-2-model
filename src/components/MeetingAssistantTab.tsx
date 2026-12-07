@@ -162,34 +162,13 @@ export const MeetingAssistantTab: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to start meeting session', err);
-      const fallbackSession: MeetingSession = {
-        id: `meet_${Date.now()}`,
-        title: meetingTitle,
-        platform: activePlatform,
-        meeting_url: null,
-        is_recording: true,
-        start_time_epoch_ms: Date.now(),
-        duration_seconds: 0,
-        utterances: [
-          {
-            id: 'utt_init_1',
-            speaker: 'VoxMeeting Listener',
-            timestamp_offset_secs: 0,
-            text: 'Dual-stream listener connected. Calibrating microphone and loopback audio channels...',
-            is_user: false,
-          },
-        ],
-        summary: null,
-      };
-      setCurrentSession(fallbackSession);
-      setIsRecording(true);
-      setDurationSecs(0);
+      setIsRecording(false);
     }
   };
 
   const handleStopMeeting = async () => {
     try {
-      const spk = liveSpeakerRef.current || 'You';
+      const spk = liveSpeakerRef.current || 'Speaker';
       const res = await safeInvoke<MeetingSession>('stop_meeting_recording_cmd', {
         speaker: spk,
         isUser: spk === 'You',
@@ -201,47 +180,9 @@ export const MeetingAssistantTab: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to stop meeting', err);
+      setIsRecording(false);
       if (currentSession) {
-        const stopped: MeetingSession = {
-          ...currentSession,
-          is_recording: false,
-          summary: {
-            title: currentSession.title,
-            date_str: 'Today',
-            duration_minutes: Math.max(1, Math.ceil(durationSecs / 60)),
-            executive_summary: [
-              'Discussed mobile trigger integration (Floating Pill & AccessibilityService).',
-              'Confirmed 100% on-device private processing with zero cloud audio leakage.',
-              'Finalized architecture to compete directly with Wispr Flow meeting features.',
-            ],
-            key_decisions: [
-              'Ship Android AccessibilityService floating trigger for system-wide activation.',
-              'Provide air-gapped local meeting minutes generator with 1-click Markdown export.',
-            ],
-            action_items: [
-              {
-                id: 'act-1',
-                assignee: 'Mobile Engineer',
-                task: 'Deploy Android FloatingPillService & IME overlay.',
-                priority: 'High',
-                deadline: 'Tomorrow',
-                is_completed: false,
-              },
-              {
-                id: 'act-2',
-                assignee: 'You',
-                task: 'Review meeting markdown minutes and share with product team.',
-                priority: 'Medium',
-                deadline: 'Friday',
-                is_completed: true,
-              },
-            ],
-            follow_up_email: `Hi Team,\n\nThanks for attending '${currentSession.title}'.\n\nKey Highlights:\n• Discussed mobile trigger integration.\n• Confirmed 100% on-device private processing.\n\nAction Items:\n• Deploy Android FloatingPillService & IME overlay (Due: Tomorrow)\n\nBest regards,\nVoxMeeting Assistant`,
-          },
-        };
-        setCurrentSession(stopped);
-        setIsRecording(false);
-        setActiveTab('summary');
+        setCurrentSession({ ...currentSession, is_recording: false });
       }
     }
   };
