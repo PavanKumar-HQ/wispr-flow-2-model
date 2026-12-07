@@ -398,35 +398,53 @@ export const CalendarClockWidget: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-darkTeal shrink-0" />
                 <span className="text-[11px] text-charcoal/80 font-bold">Time:</span>
-                <input
-                  type="time"
-                  value={newReminderTime || '09:00'}
-                  onChange={(e) => setNewReminderTime(e.target.value || '09:00')}
-                  aria-label="Reminder Time"
-                  title="Click to set or type reminder time"
-                  className="px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint cursor-pointer hover:border-darkTeal focus:outline-none focus:border-darkTeal"
-                />
-                <div className="flex items-center gap-1 text-[10px] font-mono">
-                  {[
-                    { label: '9a', val: '09:00' },
-                    { label: '12p', val: '12:00' },
-                    { label: '3p', val: '15:00' },
-                    { label: '6p', val: '18:00' },
-                  ].map((p) => (
-                    <button
-                      key={p.val}
-                      type="button"
-                      onClick={() => setNewReminderTime(p.val)}
-                      className={`px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
-                        newReminderTime === p.val
-                          ? 'bg-darkTeal text-white border-darkTeal font-bold'
-                          : 'bg-white dark:bg-darkTealCanvas text-charcoal/60 dark:text-sage border-charcoal/15 hover:border-darkTeal'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                {(() => {
+                  const [hStr, mStr] = (newReminderTime || '09:00').split(':');
+                  const rawH = parseInt(hStr || '9', 10);
+                  const ampm = rawH >= 12 ? 'PM' : 'AM';
+                  const h12 = rawH % 12 || 12;
+                  const minRounded = Math.floor((parseInt(mStr || '0', 10) || 0) / 5) * 5;
+                  const update = (nh12: number, nmin: number, nampm: 'AM' | 'PM') => {
+                    let h24 = nh12;
+                    if (nampm === 'PM' && h24 < 12) h24 += 12;
+                    if (nampm === 'AM' && h24 === 12) h24 = 0;
+                    setNewReminderTime(`${String(h24).padStart(2, '0')}:${String(nmin).padStart(2, '0')}`);
+                  };
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        aria-label="Hour"
+                        value={h12}
+                        onChange={(e) => update(parseInt(e.target.value, 10), minRounded, ampm)}
+                        className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint cursor-pointer"
+                      >
+                        {[1,2,3,4,5,6,7,8,9,10,11,12].map((h) => (
+                          <option key={h} value={h}>{String(h).padStart(2, '0')}</option>
+                        ))}
+                      </select>
+                      <span className="font-bold text-charcoal/40">:</span>
+                      <select
+                        aria-label="Minute"
+                        value={minRounded}
+                        onChange={(e) => update(h12, parseInt(e.target.value, 10), ampm)}
+                        className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint cursor-pointer"
+                      >
+                        {[0,5,10,15,20,25,30,35,40,45,50,55].map((m) => (
+                          <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="AM or PM"
+                        value={ampm}
+                        onChange={(e) => update(h12, minRounded, e.target.value as 'AM' | 'PM')}
+                        className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-mint cursor-pointer"
+                      >
+                        <option value="AM">AM</option>
+                        <option value="PM">PM</option>
+                      </select>
+                    </div>
+                  );
+                })()}
               </div>
 
               <button
