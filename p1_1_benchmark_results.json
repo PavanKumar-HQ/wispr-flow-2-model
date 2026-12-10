@@ -3,12 +3,12 @@
   "hardware": "Apple M4, 16 GB RAM, macOS 27.2.1",
   "results": [
     {
-      "cold_load_ms": 549,
+      "cold_load_ms": 443,
       "disk_bytes": 59707625,
-      "median_latency_ms": 118,
+      "median_latency_ms": 111,
       "model": "ggml-base-q5_1.bin",
-      "p95_latency_ms": 837,
-      "rtf": 0.03933333333333333,
+      "p95_latency_ms": 612,
+      "rtf": 0.037,
       "silence_conditions_tested": 4,
       "silence_hallucination_rate": 0.0,
       "silence_hallucinations": 0,
@@ -16,12 +16,12 @@
       "warm_runs": 10
     },
     {
-      "cold_load_ms": 59,
+      "cold_load_ms": 46,
       "disk_bytes": 59721011,
-      "median_latency_ms": 100,
+      "median_latency_ms": 96,
       "model": "ggml-base.en-q5_1.bin",
-      "p95_latency_ms": 103,
-      "rtf": 0.03333333333333333,
+      "p95_latency_ms": 101,
+      "rtf": 0.032,
       "silence_conditions_tested": 4,
       "silence_hallucination_rate": 0.0,
       "silence_hallucinations": 0,

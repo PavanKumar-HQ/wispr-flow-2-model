@@ -2109,13 +2109,9 @@ fn format_spoken_lists_inner(input: &str) -> String {
                 Some((_, _, ListMarkerType::Numbered(prev_n))) => prev_n + 1,
                 _ => 1,
             };
-            let at_boundary = i == 0
-                || words[i - 1].ends_with('.')
-                || words[i - 1].ends_with(':')
-                || words[i - 1].ends_with(';')
-                || words[i - 1].ends_with(',');
+            let is_ly_ordinal = curr_clean.ends_with("ly");
             let followed_by_pause = words[i].ends_with(',') || words[i].ends_with(':');
-            if num == expected_num && (at_boundary || followed_by_pause) {
+            if num == expected_num && (followed_by_pause || is_ly_ordinal) {
                 detected_markers.push((i, 1, ListMarkerType::Numbered(num)));
                 i += 1;
                 continue;

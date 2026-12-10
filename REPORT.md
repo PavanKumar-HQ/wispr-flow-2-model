@@ -239,3 +239,14 @@ Compare identical audio files and reference transcripts, keeping **raw model out
   - **Exactly-once finalization & insertion**: `SessionState` lifecycle + `should_watchdog_auto_stop` + `safety_service.rs` `original_destination` focus restoration + recovery records in `HistoryService`.
   - **Verification**: `npm run build` (`tsc && vite build`), `cargo test correctness_verification_tests`, `cargo test smoke_tests`, and `cargo build` all exited with code `0`.
   - **Remaining Parallel Gate**: Populate `local_eval_corpus/` with authorized real-speech WAVs + `manifest.json` to measure real-world Indian English WER/CER.
+
+---
+
+## Full-Project Audit & Remediation Summary
+- **Baseline Regression Fixed (`formatter.rs`)**: `format_spoken_lists_inner` Pattern D previously matched `"First sentence. Second sentence"`; tightened to require `,` / `:` pause or `-ly` ordinal (`firstly`, `secondly`, etc.).
+- **Full Test Suite (`cd src-tauri && cargo test --lib`)**: **129 passed; 0 failed** (`1 ignored`), exit code `0`.
+- **Frontend Build (`npm run build`)**: `tsc && vite build` passed, exit code `0`.
+- **Remaining Blockers**:
+  - Real-speech Indian English & technical-term WER/CER (`local_eval_corpus/manifest.json` not yet populated).
+  - macOS `ScreenCaptureKit` dual-stream meeting loopback (currently single-mic).
+  - Native Android IME / iOS Keyboard Extension targets (desktop-only today).
