@@ -6,9 +6,9 @@ import { SmartDownloadSection } from '@/components/SmartDownloadSection';
 import { ShieldCheck, Zap, Laptop, Lock } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Download VoxQuest — Native Desktop Client for Mac, Windows & Linux',
+  title: 'Download VoxQuest — Native Client for Mac, Windows, Linux & Mobile',
   description:
-    'Download the official native client of VoxQuest. Available for Apple Silicon (M1/M2/M3/M4 DMG), Intel Mac, Windows 10/11 (setup.exe), and Linux (AppImage). Free, open-source, and 100% offline.',
+    'Download the official client of VoxQuest. Available for Apple Silicon (M1/M2/M3/M4 DMG), Intel Mac, Windows 10/11 (setup.exe), Linux (AppImage), and Mobile Companion. Free, open-source, and 100% offline.',
   keywords: [
     'download voxquest',
     'voxquest mac installer',

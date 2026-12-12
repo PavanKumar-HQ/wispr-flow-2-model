@@ -12,13 +12,13 @@ import {
   X 
 } from 'lucide-react';
 
-export type PlatformKey = 'mac-arm' | 'mac-intel' | 'windows' | 'linux';
+export type PlatformKey = 'mac-arm' | 'mac-intel' | 'windows' | 'linux' | 'mobile';
 
 export interface PlatformInfo {
   id: PlatformKey;
   name: string;
   badge: string;
-  osFamily: 'mac' | 'windows' | 'linux';
+  osFamily: 'mac' | 'windows' | 'linux' | 'mobile';
   architecture: string;
   format: string;
   recommendedFilename: string;
@@ -28,7 +28,7 @@ export interface PlatformInfo {
   instructions: string[];
 }
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+const GITHUB_RELEASES_LATEST = 'https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases/latest';
 
 const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
   'mac-arm': {
@@ -37,14 +37,14 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     badge: 'APPLE SILICON',
     osFamily: 'mac',
     architecture: 'Apple Silicon (aarch64)',
-    format: '.dmg installer (6.0 MB)',
-    recommendedFilename: 'VoxQuest_0.1.0_aarch64.dmg',
-    downloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_aarch64.dmg`,
-    directDownloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_aarch64.dmg`,
-    checksum: 'Verified Native Binary &bull; 6.0 MB',
+    format: '.dmg installer (GitHub Release)',
+    recommendedFilename: 'VoxQuest_aarch64.dmg',
+    downloadUrl: GITHUB_RELEASES_LATEST,
+    directDownloadUrl: GITHUB_RELEASES_LATEST,
+    checksum: 'GitHub Releases • macOS arm64',
     instructions: [
-      'Open the downloaded VoxQuest_0.1.0_aarch64.dmg file.',
-      'Drag VoxQuest to your Applications folder.',
+      'Download the aarch64 .dmg installer from the GitHub Releases page.',
+      'Open the .dmg and drag VoxQuest to your Applications folder.',
       'Open VoxQuest and grant Accessibility & Microphone permissions when prompted.',
       'Press shortcut or click the floating pill to dictate anywhere!'
     ],
@@ -55,14 +55,14 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     badge: 'INTEL MAC',
     osFamily: 'mac',
     architecture: 'Intel (x86_64)',
-    format: '.dmg installer (6.0 MB)',
-    recommendedFilename: 'VoxQuest_0.1.0_x64.dmg',
-    downloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_x64.dmg`,
-    directDownloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_x64.dmg`,
-    checksum: 'Verified Native Binary &bull; 6.0 MB',
+    format: '.dmg installer (GitHub Release)',
+    recommendedFilename: 'VoxQuest_x64.dmg',
+    downloadUrl: GITHUB_RELEASES_LATEST,
+    directDownloadUrl: GITHUB_RELEASES_LATEST,
+    checksum: 'GitHub Releases • macOS x64',
     instructions: [
-      'Open the downloaded VoxQuest_0.1.0_x64.dmg file.',
-      'Drag VoxQuest to your Applications folder.',
+      'Download the x64 .dmg installer from the GitHub Releases page.',
+      'Open the .dmg and drag VoxQuest to your Applications folder.',
       'Open VoxQuest and grant Accessibility & Microphone permissions.',
       'Press shortcut or click the floating pill to dictate anywhere!'
     ],
@@ -73,14 +73,14 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     badge: 'WINDOWS 64-BIT',
     osFamily: 'windows',
     architecture: 'x64 (AMD64)',
-    format: '.exe installer',
-    recommendedFilename: 'VoxQuest_0.1.0_x64-setup.exe',
-    downloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_x64-setup.exe`,
-    directDownloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_x64-setup.exe`,
-    checksum: 'Direct Native Installer (NSIS)',
+    format: '.exe / .msi installer (GitHub Release)',
+    recommendedFilename: 'VoxQuest_x64-setup.exe',
+    downloadUrl: GITHUB_RELEASES_LATEST,
+    directDownloadUrl: GITHUB_RELEASES_LATEST,
+    checksum: 'GitHub Releases • Windows NSIS/MSI',
     instructions: [
-      'Run the VoxQuest_0.1.0_x64-setup.exe installer.',
-      'Follow the setup wizard to install VoxQuest into your user programs directory.',
+      'Download the Windows setup .exe or .msi from the GitHub Releases page.',
+      'Run the setup wizard to install VoxQuest into your user programs directory.',
       'Launch VoxQuest from your Desktop or Start Menu.',
       'Dictate into Notepad, VS Code, Slack, or any Windows application!'
     ],
@@ -88,18 +88,37 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
   'linux': {
     id: 'linux',
     name: 'Linux (Debian / Ubuntu / Fedora / Arch)',
-    badge: 'UNIVERSAL APPIMAGE',
+    badge: 'APPIMAGE & DEB',
     osFamily: 'linux',
     architecture: 'x86_64',
-    format: '.AppImage',
-    recommendedFilename: 'VoxQuest_0.1.0_amd64.AppImage',
-    downloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_amd64.AppImage`,
-    directDownloadUrl: `${basePath}/downloads/VoxQuest_0.1.0_amd64.AppImage`,
-    checksum: 'Direct Native Package',
+    format: '.AppImage / .deb (GitHub Release)',
+    recommendedFilename: 'VoxQuest_amd64.AppImage',
+    downloadUrl: GITHUB_RELEASES_LATEST,
+    directDownloadUrl: GITHUB_RELEASES_LATEST,
+    checksum: 'GitHub Releases • Linux x64',
     instructions: [
-      'Make the package executable: chmod +x VoxQuest*.AppImage',
+      'Download the .AppImage or .deb package from the GitHub Releases page.',
+      'For AppImage: chmod +x VoxQuest*.AppImage && ./VoxQuest*.AppImage',
       'Launch VoxQuest from application launcher or terminal.',
       'Ensure audio input and accessibility permissions are active.'
+    ],
+  },
+  'mobile': {
+    id: 'mobile',
+    name: 'Mobile (Android Companion & Web App)',
+    badge: 'ANDROID / MOBILE',
+    osFamily: 'mobile',
+    architecture: 'ARM64 / Mobile',
+    format: 'Android Companion / GitHub Releases',
+    recommendedFilename: 'VoxQuest-Mobile-Companion',
+    downloadUrl: GITHUB_RELEASES_LATEST,
+    directDownloadUrl: GITHUB_RELEASES_LATEST,
+    checksum: 'GitHub Releases • Mobile & Companion',
+    instructions: [
+      'Open the GitHub Releases & Repository mobile/android folder for the Android Companion trigger architecture.',
+      'Enable Accessibility Service & Floating Bubble overlay permission on Android.',
+      'Use the Floating Bubble, Custom Voice Keyboard, or Quick Settings Tile to dictate anywhere.',
+      'Or add the VoxQuest Web Portal to your iOS/Android Home Screen for instant access.'
     ],
   },
 };
@@ -130,7 +149,9 @@ export function SmartDownloadSection() {
 
     let detected: PlatformKey = 'mac-arm';
 
-    if (ua.includes('mac') || platform.includes('mac')) {
+    if (isMobile) {
+      detected = 'mobile';
+    } else if (ua.includes('mac') || platform.includes('mac')) {
       const isAppleSilicon = 
         navigator.maxTouchPoints > 2 || 
         ua.includes('arm64') || 
@@ -146,19 +167,9 @@ export function SmartDownloadSection() {
     setDetectedKey(detected);
   }, []);
 
-  // 2. Initiate Direct Binary Download
+  // 2. Initiate Release Download
   const handleDownload = (platform: PlatformInfo) => {
-    let directUrl = platform.directDownloadUrl || platform.downloadUrl;
-    
-    if (typeof window !== 'undefined') {
-      const pathname = window.location.pathname;
-      const isSubpath = pathname.startsWith('/wispr-flow-2-model');
-      if (isSubpath && !directUrl.startsWith('/wispr-flow-2-model')) {
-        directUrl = `/wispr-flow-2-model${directUrl.startsWith('/') ? '' : '/'}${directUrl}`;
-      } else if (!isSubpath && directUrl.startsWith('/wispr-flow-2-model')) {
-        directUrl = directUrl.replace(/^\/wispr-flow-2-model/, '') || '/';
-      }
-    }
+    const directUrl = platform.directDownloadUrl || platform.downloadUrl;
 
     setDownloadModal({
       isOpen: true,
@@ -169,12 +180,13 @@ export function SmartDownloadSection() {
     try {
       const a = document.createElement('a');
       a.href = directUrl;
-      a.download = platform.recommendedFilename;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
     } catch {
-      window.location.href = directUrl;
+      window.open(directUrl, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -276,6 +288,7 @@ export function SmartDownloadSection() {
                       {p.osFamily === 'mac' && <Apple className="w-4 h-4 sm:w-5 sm:h-5 text-[#DDA44D]" />}
                       {p.osFamily === 'windows' && <Monitor className="w-4 h-4 sm:w-5 sm:h-5 text-blue-400" />}
                       {p.osFamily === 'linux' && <Terminal className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />}
+                      {p.osFamily === 'mobile' && <Smartphone className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />}
                       <span className="font-pixel text-[11px] sm:text-xs text-white">{p.name}</span>
                     </div>
                     {isSelected && (
@@ -345,10 +358,11 @@ export function SmartDownloadSection() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs pt-1">
               <a
                 href={downloadModal.platform.directDownloadUrl}
-                download={downloadModal.platform.recommendedFilename}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="text-[#DDA44D] hover:underline font-mono text-center sm:text-left"
               >
-                Download didn't start? Click here &rarr;
+                Open GitHub Releases &rarr;
               </a>
               <button
                 onClick={() => setDownloadModal((prev) => ({ ...prev, isOpen: false }))}

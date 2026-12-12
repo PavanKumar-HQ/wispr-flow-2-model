@@ -21,6 +21,7 @@ import { ClipboardHistoryWidget } from './capsule/ClipboardHistoryWidget';
 import { ScheduleWidget } from './capsule/ScheduleWidget';
 import { ToneRewriterWidget } from './capsule/ToneRewriterWidget';
 import { VoicePaintWidget } from './capsule/VoicePaintWidget';
+import { TodoWidget } from './capsule/TodoWidget';
 import { SessionSnapshot } from '../types';
 import { safeInvoke } from '../lib/ipc';
 
@@ -407,6 +408,15 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
             <span>Voice Paint Canvas</span>
           </div>
           <VoicePaintWidget />
+        </div>
+
+        {/* Tool 6: Saral Tasks & To-Do (integrated from PavanKumar-HQ/to-do-list) */}
+        <div className="space-y-2">
+          <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">
+            <span className="w-2 h-2 rounded-full bg-darkTeal" />
+            <span>Saral Tasks &amp; To-Do</span>
+          </div>
+          <TodoWidget />
         </div>
 
         {/* Tool 5: AI Multi-Tone & Voice Rewriter */}

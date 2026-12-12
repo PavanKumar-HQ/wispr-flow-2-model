@@ -32,3 +32,8 @@ out
 
 # Private local real-speech evaluation corpus
 local_eval_corpus/
+
+# Reference repos cloned locally for integration
+yogurt-ref/
+todo-ref/
+src-tauri/bin/yogurt-audio
