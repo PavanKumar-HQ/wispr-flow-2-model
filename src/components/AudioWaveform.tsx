@@ -25,7 +25,7 @@ export const AudioWaveform: React.FC<AudioWaveformProps> = ({
   const animFrameRef = useRef<number | null>(null);
   const timeRef = useRef<number>(0);
   const liveLevelRef = useRef<number>(liveLevel);
-  const heightsRef = useRef<number[]>(weights.slice(0, count).map((w) => 4 + w * 6));
+  const heightsRef = useRef<number[]>(weights.map((w) => 4 + w * 6));
   const smoothedLevelRef = useRef<number>(0.15);
 
   // Directly listen to audio-level IPC without causing parent React component re-renders

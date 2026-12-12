@@ -613,6 +613,142 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* 5. Home Bento Row: Vocabulary & Learning + Dictation Modes + Upcoming */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Vocabulary & Learning */}
+        <div className="arcade-panel p-4 space-y-2.5 border-t-2 border-t-darkTeal">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+              </div>
+              <span className="text-xs font-extrabold text-charcoal dark:text-cream">Vocabulary &amp; Learning</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('dictionary')}
+              className="text-[11px] font-bold text-darkTeal dark:text-amber inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Manage</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+          <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-charcoal dark:text-cream">Tech &amp; Finance Bias</span>
+              <span className="px-2 py-0.5 rounded-full bg-darkTeal/10 text-darkTeal text-[10px] font-bold">Active</span>
+            </div>
+            <p className="text-[10px] text-charcoal/55 dark:text-sage mt-0.5">VS Code, Terminal, Zerodha &amp; Kite</p>
+          </div>
+          <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder flex items-center justify-between">
+            <span className="text-xs font-bold text-charcoal dark:text-cream">Personalization Active</span>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('train')}
+              className="px-2 py-0.5 rounded-lg bg-darkTeal text-white text-[10px] font-bold cursor-pointer"
+            >
+              Train
+            </button>
+          </div>
+        </div>
+
+        {/* Dictation Modes */}
+        <div className="arcade-panel p-4 space-y-2 border-t-2 border-t-amber">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-amber/15 flex items-center justify-center">
+                <Sliders className="w-4 h-4 text-amber" />
+              </div>
+              <span className="text-xs font-extrabold text-charcoal dark:text-cream">Dictation Modes</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('models')}
+              className="text-[11px] font-bold text-darkTeal dark:text-amber inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => onToggleDictation()}
+            className="w-full flex items-center justify-between p-2 rounded-xl bg-stone-50 dark:bg-darkTealElevated hover:bg-darkTeal/5 border border-charcoal/10 dark:border-darkTealBorder text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <Mic className="w-3.5 h-3.5 text-darkTeal dark:text-amber shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-charcoal dark:text-cream">General Dictation</div>
+                <div className="text-[10px] text-charcoal/55 dark:text-sage">Fast &amp; Accurate</div>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-charcoal/40" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('meetings')}
+            className="w-full flex items-center justify-between p-2 rounded-xl bg-stone-50 dark:bg-darkTealElevated hover:bg-darkTeal/5 border border-charcoal/10 dark:border-darkTealBorder text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <Video className="w-3.5 h-3.5 text-darkTeal dark:text-amber shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-charcoal dark:text-cream">Meeting Mode</div>
+                <div className="text-[10px] text-charcoal/55 dark:text-sage">Speaker Detection &amp; Notes</div>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-charcoal/40" />
+          </button>
+        </div>
+
+        {/* Upcoming & Reminders */}
+        <div className="arcade-panel p-4 space-y-2 border-t-2 border-t-terracotta">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-terracotta/10 flex items-center justify-center">
+                <Clock className="w-4 h-4 text-terracotta" />
+              </div>
+              <span className="text-xs font-extrabold text-charcoal dark:text-cream">Upcoming &amp; Reminders</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('utilities')}
+              className="text-[11px] font-bold text-darkTeal dark:text-amber inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('utilities')}
+            className="w-full flex items-center justify-between p-2 rounded-xl bg-stone-50 dark:bg-darkTealElevated hover:bg-darkTeal/5 border border-charcoal/10 dark:border-darkTealBorder text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <Clock className="w-3.5 h-3.5 text-darkTeal dark:text-amber shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-charcoal dark:text-cream">Time &amp; Reminder</div>
+                <div className="text-[10px] text-charcoal/55 dark:text-sage">Focus Timer &amp; Alerts</div>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-charcoal/40" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('utilities')}
+            className="w-full flex items-center justify-between p-2 rounded-xl bg-stone-50 dark:bg-darkTealElevated hover:bg-darkTeal/5 border border-charcoal/10 dark:border-darkTealBorder text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-darkTeal dark:text-amber shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-charcoal dark:text-cream">File Transcriber</div>
+                <div className="text-[10px] text-charcoal/55 dark:text-sage">Audio &amp; Video Files</div>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-charcoal/40" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 };

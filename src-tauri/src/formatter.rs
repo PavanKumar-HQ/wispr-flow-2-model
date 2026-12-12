@@ -2709,7 +2709,12 @@ pub fn normalize_contraction_casing(input: &str) -> String {
 
     let mut words: Vec<String> = Vec::new();
     for token in input.split(' ') {
-        words.push(normalize_single_word_contraction(token));
+        let fixed = token.replace("'Ss", "'s ").replace("’Ss", "’s ");
+        for sub in fixed.split(' ') {
+            if !sub.is_empty() {
+                words.push(normalize_single_word_contraction(sub));
+            }
+        }
     }
     words.join(" ")
 }

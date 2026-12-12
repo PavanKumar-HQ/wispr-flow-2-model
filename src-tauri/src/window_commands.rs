@@ -31,7 +31,7 @@ pub fn clamp_pill_position_internal(w: &tauri::WebviewWindow) {
             // Bottom: MUST stay comfortably above the macOS Dock with clean air gap (max y: screen_h - 165.0)
             // Sides: keep on screen with at least 10px margin
             let min_y = 44.0;
-            let max_y = (screen_h - 165.0).max(min_y);
+            let max_y = (screen_h - 56.0).max(min_y);
             let min_x = 10.0;
             let max_x = (screen_w - win_w - 10.0).max(min_x);
 

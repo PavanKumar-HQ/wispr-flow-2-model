@@ -424,9 +424,17 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
         }
         if lower_clean.starts_with("start ")
             || lower_clean.starts_with("set ")
+            || lower_clean.starts_with("settle ")
+            || lower_clean.starts_with("sector ")
+            || lower_clean.starts_with("show ")
+            || lower_clean.starts_with("schedule ")
             || lower_clean.starts_with("run ")
             || lower_clean.starts_with("timer ")
             || lower_clean.starts_with("countdown ")
+            || lower_clean.contains("set a timer")
+            || lower_clean.contains("set timer")
+            || lower_clean.contains("start a timer")
+            || lower_clean.contains("schedule a timer")
         {
             let words: Vec<&str> = lower_clean.split_whitespace().collect();
             let mut parsed_secs: Option<u32> = None;

@@ -46,7 +46,9 @@ impl Default for AppSettings {
             .map(|d| d.join("VoxQuest").join("models"))
             .unwrap_or_else(|| PathBuf::from("."));
 
-        let initial_model = if installed.join("ggml-base.en-q5_1.bin").exists() {
+        let initial_model = if installed.join("ggml-distil-small.en.bin").exists() {
+            "distil-whisper-small-en".to_string()
+        } else if installed.join("ggml-base.en-q5_1.bin").exists() {
             "whisper-base-en-q5_1".to_string()
         } else if installed.join("ggml-base-q5_1.bin").exists() {
             "whisper-base-q5_1".to_string()

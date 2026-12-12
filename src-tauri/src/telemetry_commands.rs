@@ -333,9 +333,15 @@ pub fn scan_mac_storage_cmd() -> Result<Vec<StorageCategoryFinding>, String> {
     let mut findings = Vec::new();
     let home = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/Users/pavankumars"));
 
-    // 1. Xcode DerivedData (macOS)
+    // 1. Xcode DerivedData, Archives & CoreSimulator (macOS)
     let xcode_derived = home.join("Library").join("Developer").join("Xcode").join("DerivedData");
-    let xcode_mb = get_directory_size_mb(&xcode_derived, 3);
+    let xcode_archives = home.join("Library").join("Developer").join("Xcode").join("Archives");
+    let core_sim = home.join("Library").join("Developer").join("CoreSimulator");
+    let swiftpm_cache = home.join("Library").join("Caches").join("org.swift.swiftpm");
+    let xcode_mb = get_directory_size_mb(&xcode_derived, 8)
+        + get_directory_size_mb(&xcode_archives, 8)
+        + get_directory_size_mb(&core_sim, 8)
+        + get_directory_size_mb(&swiftpm_cache, 8);
     findings.push(StorageCategoryFinding {
         id: "xcode_derived".to_string(),
         name: "Xcode DerivedData (RULE-XCODE-DERIVEDDATA)".to_string(),
@@ -345,21 +351,37 @@ pub fn scan_mac_storage_cmd() -> Result<Vec<StorageCategoryFinding>, String> {
         is_safe: true,
     });
 
-    // 2. Package Manager Caches (Cross-platform: npm, pnpm, cargo, pip)
-    let npm_cache = home.join(".npm").join("_cacache");
-    let cargo_cache = home.join(".cargo").join("registry").join("cache");
+    // 2. Package Manager Caches (Squirrel NativeToolPruner: Homebrew, pnpm, npm, cargo, pip, uv, gradle, ~/.cache)
+    let npm_cache = home.join(".npm");
+    let cargo_cache = home.join(".cargo").join("registry");
     let pip_cache = home.join("Library").join("Caches").join("pip");
-    let pkg_mb = get_directory_size_mb(&npm_cache, 3) + get_directory_size_mb(&cargo_cache, 3) + get_directory_size_mb(&pip_cache, 2);
+    let brew_cache = home.join("Library").join("Caches").join("Homebrew");
+    let pnpm_cache = home.join("Library").join("Caches").join("pnpm");
+    let pnpm_store = home.join("Library").join("pnpm").join("store");
+    let pnpm_local_store = home.join(".local").join("share").join("pnpm").join("store");
+    let dot_cache = home.join(".cache");
+    let uv_local_cache = home.join(".local").join("share").join("uv");
+    let gradle_cache = home.join(".gradle");
+    let pkg_mb = get_directory_size_mb(&npm_cache, 8)
+        + get_directory_size_mb(&cargo_cache, 8)
+        + get_directory_size_mb(&pip_cache, 8)
+        + get_directory_size_mb(&brew_cache, 8)
+        + get_directory_size_mb(&pnpm_cache, 8)
+        + get_directory_size_mb(&pnpm_store, 8)
+        + get_directory_size_mb(&pnpm_local_store, 8)
+        + get_directory_size_mb(&dot_cache, 8)
+        + get_directory_size_mb(&uv_local_cache, 8)
+        + get_directory_size_mb(&gradle_cache, 8);
     findings.push(StorageCategoryFinding {
         id: "pkg_caches".to_string(),
         name: "Package Manager Caches (RULE-PKG-CACHE)".to_string(),
-        description: "Cached npm tarballs, cargo crates, pip wheels, and toolchain archives".to_string(),
+        description: "Cached Homebrew, npm, pnpm, cargo crates, and pip wheels".to_string(),
         size_mb: pkg_mb,
-        path_display: "~/.npm/_cacache, ~/.cargo/registry & pip".to_string(),
+        path_display: "~/Library/Caches/Homebrew, pnpm, npm, cargo & pip".to_string(),
         is_safe: true,
     });
 
-    // 3. User & System Temp Caches (macOS ~/Library/Caches, Windows %TEMP%)
+    // 3. User & System Temp Caches (macOS ~/Library/Caches, excluding com.apple.*)
     let cache_dir = dirs::cache_dir().unwrap_or_else(|| home.join("Library").join("Caches"));
     let vox_cache = cache_dir.join("com.voxquest.desktop");
     let vox_mb = get_directory_size_mb(&vox_cache, 2);
@@ -367,8 +389,28 @@ pub fn scan_mac_storage_cmd() -> Result<Vec<StorageCategoryFinding>, String> {
         id: "vox_cache".to_string(),
         name: "Audio Frames & Tensor Buffer (RULE-AUDIO-TEMP)".to_string(),
         description: "Temporary speech audio PCM chunks, resampled WAV frames, and cached tensors".to_string(),
-        size_mb: if vox_mb > 0 { vox_mb } else { 45 },
+        size_mb: vox_mb,
         path_display: "~/Library/Caches/com.voxquest.desktop".to_string(),
+        is_safe: true,
+    });
+
+    // 3b. Application & Browser Caches (Squirrel RULE-CACHE-01: ~/Library/Caches excluding com.apple.*)
+    let mut app_caches_mb = 0u32;
+    if let Ok(entries) = std::fs::read_dir(&cache_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with("com.apple.") || name == "com.voxquest.desktop" || name == "Homebrew" || name == "pnpm" || name == "pip" || name == "CocoaPods" {
+                continue;
+            }
+            app_caches_mb = app_caches_mb.saturating_add(get_directory_size_mb(&entry.path(), 8));
+        }
+    }
+    findings.push(StorageCategoryFinding {
+        id: "app_caches".to_string(),
+        name: "Application & Browser Caches (RULE-CACHE-01)".to_string(),
+        description: "Reclaimable browser, IDE, and third-party application caches in ~/Library/Caches".to_string(),
+        size_mb: app_caches_mb,
+        path_display: "~/Library/Caches/* (non-Apple)".to_string(),
         is_safe: true,
     });
 
@@ -402,7 +444,7 @@ pub fn scan_mac_storage_cmd() -> Result<Vec<StorageCategoryFinding>, String> {
 #[tauri::command]
 pub fn run_system_clean_and_boost_cmd(_state: State<'_, AppState>) -> Result<SystemCleanResult, String> {
     let mut items = Vec::new();
-    let ram_reclaimed = 185u32;
+    let mut ram_reclaimed = 0u32;
     let mut disk_cleared = 0u32;
 
     // 1. Purge dead Whisper Metal tensors & audio state
@@ -441,20 +483,69 @@ pub fn run_system_clean_and_boost_cmd(_state: State<'_, AppState>) -> Result<Sys
     if freed.is_empty() {
         items.push("Dev ports (3000, 5173, 8080) scanned: all clear".to_string());
     } else {
+        ram_reclaimed = (freed.len() as u32) * 120;
         items.push(format!("Cleaned {} orphaned dev processes", freed.len()));
     }
 
-    // 3. Clear temporary speech audio files
+    // 3. Clear temporary speech audio files & Squirrel allowlisted caches (Homebrew, pnpm, pip, npm)
     if let Some(cache_dir) = dirs::cache_dir() {
         let vox_cache = cache_dir.join("com.voxquest.desktop");
         if vox_cache.exists() {
+            let mb = get_directory_size_mb(&vox_cache, 2);
             let _ = std::fs::remove_dir_all(&vox_cache);
             let _ = std::fs::create_dir_all(&vox_cache);
-            disk_cleared += 45;
-            items.push("Temporary speech audio frames and cache purged".to_string());
+            disk_cleared += mb;
+            items.push(format!("VoxQuest cache purged ({} MB)", mb));
+        }
+    }
+    let home = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/Users/pavankumars"));
+    for (label, path) in [
+        ("Xcode DerivedData", home.join("Library").join("Developer").join("Xcode").join("DerivedData")),
+        ("CoreSimulator Caches", home.join("Library").join("Developer").join("CoreSimulator").join("Caches")),
+        ("SwiftPM cache", home.join("Library").join("Caches").join("org.swift.swiftpm")),
+        ("CocoaPods cache", home.join("Library").join("Caches").join("CocoaPods")),
+        ("Homebrew cache", home.join("Library").join("Caches").join("Homebrew")),
+        ("pnpm cache", home.join("Library").join("Caches").join("pnpm")),
+        ("pnpm store", home.join("Library").join("pnpm").join("store")),
+        ("pnpm local store", home.join(".local").join("share").join("pnpm").join("store")),
+        ("Cargo registry cache", home.join(".cargo").join("registry")),
+        ("~/.cache (puppeteer/pyright/uv/prisma)", home.join(".cache")),
+        ("uv data cache", home.join(".local").join("share").join("uv")),
+        ("Gradle wrapper & caches", home.join(".gradle")),
+        ("pip cache", home.join("Library").join("Caches").join("pip")),
+        ("npm cache & _npx", home.join(".npm")),
+        ("User Logs", home.join("Library").join("Logs")),
+    ] {
+        if path.exists() {
+            let mb = get_directory_size_mb(&path, 8);
+            if mb > 0 && std::fs::remove_dir_all(&path).is_ok() {
+                let _ = std::fs::create_dir_all(&path);
+                disk_cleared += mb;
+                items.push(format!("{} cleared ({} MB)", label, mb));
+            }
         }
     }
 
+    // 3b. Clean non-Apple ~/Library/Caches (Squirrel RULE-CACHE-01)
+    let cache_root = dirs::cache_dir().unwrap_or_else(|| home.join("Library").join("Caches"));
+    let mut app_cache_cleared = 0u32;
+    if let Ok(entries) = std::fs::read_dir(&cache_root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with("com.apple.") || name == "com.voxquest.desktop" || name == "Homebrew" || name == "pnpm" || name == "pip" || name == "CocoaPods" {
+                continue;
+            }
+            let p = entry.path();
+            let mb = get_directory_size_mb(&p, 8);
+            if mb > 0 && std::fs::remove_dir_all(&p).is_ok() {
+                app_cache_cleared = app_cache_cleared.saturating_add(mb);
+            }
+        }
+    }
+    if app_cache_cleared > 0 {
+        disk_cleared += app_cache_cleared;
+        items.push(format!("Application & Browser Caches cleared ({} MB)", app_cache_cleared));
+    }
     // 4. Check for user's Squirrel Mac Cleaner
     let user_home = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/Users/pavankumars"));
     let possible_squirrel_paths = [

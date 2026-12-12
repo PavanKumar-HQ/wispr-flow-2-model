@@ -601,6 +601,8 @@ pub fn run() {
             commands::import_bundled_lexicon_pack_cmd,
             commands::launch_app_or_url_cmd,
             commands::hide_pill_window,
+            commands::transcribe_audio_file_cmd,
+            commands::pick_audio_file_cmd,
             commands::show_main_window,
             commands::show_companion_window,
             commands::hide_companion_window,

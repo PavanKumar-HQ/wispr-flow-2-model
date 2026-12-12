@@ -62,6 +62,9 @@ const PLATFORMS = [
 ];
 
 export const MeetingAssistantTab: React.FC = () => {
+  const [copied, setCopied] = useState(false);
+  const [fileTranscript, setFileTranscript] = useState<string | null>(null);
+  const [isTranscribingFile, setIsTranscribingFile] = useState(false);
   const [activePlatform, setActivePlatform] = useState<string>('google_meet');
   const [meetingTitle, setMeetingTitle] = useState<string>('Product & Engineering Sync');
   const [isRecording, setIsRecording] = useState<boolean>(false);
@@ -335,14 +338,37 @@ export const MeetingAssistantTab: React.FC = () => {
 
           <div className="md:col-span-4">
             {!isRecording ? (
-              <button
-                type="button"
-                onClick={handleStartMeeting}
-                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-darkTeal hover:bg-[#0D6E67] text-white font-mono text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-white" />
-                <span>Start Meeting Capture</span>
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={handleStartMeeting}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-darkTeal hover:bg-[#0D6E67] text-white font-mono text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-white" />
+                  <span>Start Meeting</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isTranscribingFile}
+                  onClick={async () => {
+                    const path = window.prompt('Enter full path to audio/video file (.wav, .mp3, .m4a, .mp4):');
+                    if (!path || !path.trim()) return;
+                    setIsTranscribingFile(true);
+                    try {
+                      const text = await safeInvoke<string>('transcribe_audio_file_cmd', { filePath: path.trim() });
+                      setFileTranscript(text);
+                    } catch (err) {
+                      alert(`File transcription failed: ${err}`);
+                    } finally {
+                      setIsTranscribingFile(false);
+                    }
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-charcoal dark:text-cream font-mono text-xs font-bold border border-charcoal/15 dark:border-darkTealBorder transition-all cursor-pointer disabled:opacity-50"
+                  title="Transcribe an existing audio or video file locally"
+                >
+                  <span>{isTranscribingFile ? 'Transcribing...' : 'File'}</span>
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -357,6 +383,34 @@ export const MeetingAssistantTab: React.FC = () => {
         </div>
 
         {/* Bottom Audio Channels Status & Mechanism Explanation */}
+        {fileTranscript && (
+          <div className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold text-darkTeal dark:text-amber">File Transcript</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(fileTranscript);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  }}
+                  className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-darkTeal text-white cursor-pointer"
+                >
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFileTranscript(null)}
+                  className="text-[11px] font-mono text-charcoal/60 dark:text-sage cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <p className="text-xs text-charcoal dark:text-cream whitespace-pre-wrap select-text">{fileTranscript}</p>
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-charcoal/10 dark:border-darkTealBorder text-xs text-charcoal/70 dark:text-sage">
           <div className="flex items-center gap-2">
             <Radio className="w-3.5 h-3.5 text-amber shrink-0" />
@@ -471,15 +525,32 @@ export const MeetingAssistantTab: React.FC = () => {
               </h3>
             </div>
             {currentSession && (
-              <button
-                type="button"
-                onClick={handleExportMarkdown}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-[11px] font-mono font-bold text-charcoal dark:text-cream transition-all cursor-pointer"
-                title="Export minutes to Markdown"
-              >
-                <Download className="w-3.5 h-3.5 text-darkTeal dark:text-amber" />
-                <span>Export .md</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = currentSession.utterances
+                      .map((u) => `${u.speaker}: ${u.text}`)
+                      .join('\n');
+                    navigator.clipboard.writeText(text);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-[11px] font-mono font-bold text-charcoal dark:text-cream transition-all cursor-pointer"
+                  title="Copy full transcript"
+                >
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportMarkdown}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-[11px] font-mono font-bold text-charcoal dark:text-cream transition-all cursor-pointer"
+                  title="Export minutes to Markdown"
+                >
+                  <Download className="w-3.5 h-3.5 text-darkTeal dark:text-amber" />
+                  <span>Export .md</span>
+                </button>
+              </div>
             )}
           </div>
 

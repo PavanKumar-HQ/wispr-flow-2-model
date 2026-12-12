@@ -1001,7 +1001,14 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     }
     let t_whisper_done = Instant::now();
 
-    let mut cleaned_transcript = clean_whisper_transcript(&raw_transcript);
+    let mut cleaned_transcript = apply_tone_preset(&clean_whisper_transcript(&raw_transcript), &frontmost);
+    if !cleaned_transcript.trim().is_empty() {
+        let tail: Vec<&str> = cleaned_transcript.split_whitespace().rev().take(12).collect();
+        let tail_str: String = tail.into_iter().rev().collect::<Vec<_>>().join(" ");
+        if let Ok(mut guard) = LAST_DICTATION_TAIL.lock() {
+            *guard = Some(tail_str);
+        }
+    }
 
     // Assistant Persona Wake Word Processor:
     // If the user says their wake word (e.g. "Hey Vox", "Hey Google", "Hey Jarvis"):
@@ -2685,6 +2692,9 @@ pub fn try_execute_voice_action(_raw_transcript: &str) -> Option<VoiceActionResu
     None
 }
 
+static YOGURT_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+static YOGURT_THEM_SAMPLES: std::sync::Mutex<Vec<f32>> = std::sync::Mutex::new(Vec::new());
+
 #[tauri::command]
 pub fn start_meeting_recording_cmd(
     state: State<'_, AppState>,
@@ -2693,6 +2703,64 @@ pub fn start_meeting_recording_cmd(
     meeting_url: Option<String>,
 ) -> Result<crate::meeting_service::MeetingSession, String> {
     let session = state.meeting.start_meeting(title, platform, meeting_url)?;
+    if let Ok(mut buf) = YOGURT_THEM_SAMPLES.lock() {
+        buf.clear();
+    }
+    // Launch Yogurt dual-stream native recorder (me.m4a + them.m4a + live PCM stdout)
+    let yogurt_bin = std::path::PathBuf::from("bin/yogurt-audio");
+    let yogurt_alt = std::path::PathBuf::from("src-tauri/bin/yogurt-audio");
+    let bin_path = if yogurt_bin.exists() {
+        Some(yogurt_bin)
+    } else if yogurt_alt.exists() {
+        Some(yogurt_alt)
+    } else {
+        None
+    };
+    if let Some(bin) = bin_path {
+        let out_dir = dirs::data_local_dir()
+            .unwrap_or_else(std::env::temp_dir)
+            .join("VoxQuest")
+            .join("meetings")
+            .join(&session.id);
+        let _ = std::fs::create_dir_all(&out_dir);
+        if let Ok(mut child) = std::process::Command::new(bin)
+            .args(["record", "--dir", &out_dir.to_string_lossy()])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        {
+            if let Some(stdout) = child.stdout.take() {
+                std::thread::spawn(move || {
+                    use std::io::{BufRead, BufReader, Read};
+                    let mut reader = BufReader::new(stdout);
+                    let mut line = String::new();
+                    while reader.read_line(&mut line).unwrap_or(0) > 0 {
+                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(line.trim()) {
+                            if val.get("t").and_then(|v| v.as_str()) == Some("pcm") {
+                                let n = val.get("n").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                                let track = val.get("track").and_then(|v| v.as_str()).unwrap_or("");
+                                if n > 0 && n < 16000 * 60 {
+                                    let mut raw_bytes = vec![0u8; n * 4];
+                                    if reader.read_exact(&mut raw_bytes).is_ok() && track == "them" {
+                                        if let Ok(mut guard) = YOGURT_THEM_SAMPLES.lock() {
+                                            for chunk in raw_bytes.chunks_exact(4) {
+                                                guard.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        line.clear();
+                    }
+                });
+            }
+            if let Ok(mut guard) = YOGURT_CHILD.lock() {
+                *guard = Some(child);
+            }
+        }
+    }
     let device_opt = {
         let settings = state.settings.lock().unwrap();
         settings.selected_microphone.clone()
@@ -2709,6 +2777,73 @@ pub fn start_meeting_recording_cmd(
         }
     }
     Ok(session)
+}
+
+fn apply_tone_preset(text: &str, app_name: &str) -> String {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let lower_app = app_name.to_lowercase();
+    if lower_app.contains("slack")
+        || lower_app.contains("discord")
+        || lower_app.contains("whatsapp")
+        || lower_app.contains("messages")
+    {
+        // Casual: strip trailing period on single short sentences for natural chat feel
+        if !trimmed.contains('\n') && trimmed.matches('.').count() == 1 && trimmed.ends_with('.') && trimmed.len() < 80 {
+            return trimmed.trim_end_matches('.').to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+static LAST_DICTATION_TAIL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn build_domain_context_prompt(app_name: &str) -> &'static str {
+    let lower = app_name.to_lowercase();
+    if lower.contains("code")
+        || lower.contains("cursor")
+        || lower.contains("xcode")
+        || lower.contains("terminal")
+        || lower.contains("iterm")
+        || lower.contains("warp")
+        || lower.contains("zed")
+    {
+        "Claude, ChatGPT, API, TypeScript, Rust, Tauri, GitHub."
+    } else if lower.contains("kite")
+        || lower.contains("zerodha")
+        || lower.contains("tradingview")
+        || lower.contains("groww")
+        || lower.contains("excel")
+        || lower.contains("numbers")
+        || lower.contains("bloomberg")
+    {
+        "Zerodha, Kite, Nifty, Sensex, SEBI, Demat, SIP."
+    } else {
+        "Claude, ChatGPT, Zerodha, Kite, VoxQuest."
+    }
+}
+
+fn detect_speaker_name_from_text(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    for prefix in ["my name is ", "i am ", "i'm ", "this is "] {
+        if let Some(idx) = lower.find(prefix) {
+            let rest = text[idx + prefix.len()..].trim_start();
+            let candidate = rest
+                .split(|c: char| !c.is_alphabetic())
+                .next()
+                .unwrap_or("")
+                .trim();
+            if candidate.len() >= 2
+                && candidate.len() <= 24
+                && candidate.chars().next().map(|c| c.is_uppercase()).unwrap_or(false)
+            {
+                return Some(candidate.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn transcribe_meeting_samples(
@@ -2759,11 +2894,22 @@ fn transcribe_meeting_samples(
                 let cleaned = clean_whisper_transcript(&raw);
                 let cleaned_trim = cleaned.trim();
                 if !cleaned_trim.is_empty() {
+                    let detected_speaker = detect_speaker_name_from_text(cleaned_trim)
+                        .unwrap_or_else(|| speaker.to_string());
+                    let detected_is_user = if detected_speaker != speaker {
+                        false
+                    } else {
+                        is_user
+                    };
                     // Split multi-sentence meeting speech into individual transcript utterances
                     for part in cleaned_trim.split_inclusive(['.', '!', '?']) {
                         let p = part.trim();
                         if !p.is_empty() {
-                            let _ = state.meeting.add_utterance(speaker.to_string(), p.to_string(), is_user);
+                            let _ = state.meeting.add_utterance(
+                                detected_speaker.clone(),
+                                p.to_string(),
+                                detected_is_user,
+                            );
                         }
                     }
                 }
@@ -2782,6 +2928,13 @@ pub fn transcribe_live_meeting_chunk_cmd(
         let audio = state.audio.lock().unwrap();
         audio.drain_live_16k_chunk()
     };
+    let them_samples = {
+        if let Ok(mut guard) = YOGURT_THEM_SAMPLES.lock() {
+            std::mem::take(&mut *guard)
+        } else {
+            Vec::new()
+        }
+    };
     let spk = speaker
         .as_deref()
         .map(str::trim)
@@ -2789,6 +2942,9 @@ pub fn transcribe_live_meeting_chunk_cmd(
         .unwrap_or("You");
     let user_flag = is_user.unwrap_or_else(|| spk == "You");
     transcribe_meeting_samples(&state, &samples, spk, user_flag);
+    if !them_samples.is_empty() {
+        transcribe_meeting_samples(&state, &them_samples, "Attendee", false);
+    }
     state.meeting.get_active_meeting()
 }
 
@@ -2798,6 +2954,15 @@ pub fn stop_meeting_recording_cmd(
     speaker: Option<String>,
     is_user: Option<bool>,
 ) -> Result<crate::meeting_service::MeetingSession, String> {
+    if let Ok(mut guard) = YOGURT_CHILD.lock() {
+        if let Some(mut child) = guard.take() {
+            if let Some(mut stdin) = child.stdin.take() {
+                use std::io::Write;
+                let _ = stdin.write_all(b"stop\n");
+            }
+            let _ = child.wait();
+        }
+    }
     let samples = {
         let mut audio = state.audio.lock().unwrap();
         if audio.is_recording() {
@@ -2863,3 +3028,109 @@ pub fn export_meeting_notes_cmd(
     state.meeting.export_notes_markdown(&session_id)
 }
 
+
+
+#[tauri::command]
+pub fn transcribe_audio_file_cmd(
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<String, String> {
+    let input = std::path::PathBuf::from(&file_path);
+    if !input.exists() {
+        return Err(format!("File not found: {}", file_path));
+    }
+    let tmp_wav = std::env::temp_dir().join(format!(
+        "voxquest_file_{}.wav",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    ));
+
+    let af_status = std::process::Command::new("afconvert")
+        .args([
+            "-f", "WAVE",
+            "-d", "LEI16@16000",
+            "-c", "1",
+            &file_path,
+            &tmp_wav.to_string_lossy(),
+        ])
+        .status();
+
+    let converted = match af_status {
+        Ok(s) if s.success() && tmp_wav.exists() => true,
+        _ => {
+            let ff_status = std::process::Command::new("ffmpeg")
+                .args([
+                    "-y", "-i", &file_path,
+                    "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+                    &tmp_wav.to_string_lossy(),
+                ])
+                .status();
+            matches!(ff_status, Ok(s) if s.success() && tmp_wav.exists())
+        }
+    };
+
+    if !converted {
+        return Err("Could not decode audio/video file. Supported formats: .wav, .mp3, .m4a, .aac (or .mp4 with ffmpeg).".to_string());
+    }
+
+    let reader = hound::WavReader::open(&tmp_wav)
+        .map_err(|e| format!("Failed to open converted WAV: {}", e))?;
+    let samples: Vec<f32> = reader
+        .into_samples::<i16>()
+        .filter_map(|s| s.ok())
+        .map(|s| s as f32 / 32768.0)
+        .collect();
+    let _ = std::fs::remove_file(&tmp_wav);
+
+    if samples.is_empty() {
+        return Err("Audio file contains no samples.".to_string());
+    }
+
+    let settings = state.settings.lock().unwrap().clone();
+    let models_dir = model_manager::get_voxquest_models_dir();
+    let manifest = model_manifest::get_official_manifest();
+    let model_info = manifest
+        .iter()
+        .find(|m| m.id == settings.default_model_id && models_dir.join(&m.filename).exists())
+        .or_else(|| {
+            ["distil-whisper-small-en", "whisper-base-en-q5_1", "whisper-base-q5_1", "whisper-tiny-q5_1"]
+                .iter()
+                .filter_map(|id| manifest.iter().find(|m| &m.id == id))
+                .find(|m| models_dir.join(&m.filename).exists())
+        })
+        .cloned()
+        .ok_or_else(|| "No Whisper model installed.".to_string())?;
+
+    let model_path = models_dir.join(&model_info.filename);
+    let mut engine = state.whisper.lock().unwrap();
+    let path_str = model_path.to_string_lossy().to_string();
+    if !engine.is_loaded() || engine.current_model_path() != Some(&path_str) {
+        engine.load_model(&model_path)?;
+    }
+    engine.set_max_threads(settings.max_cpu_threads.clamp(2, 4));
+    let lang = if settings.language == "auto" { None } else { Some(settings.language.as_str()) };
+    let raw = engine.transcribe(&samples, lang, None)?;
+    Ok(clean_whisper_transcript(&raw))
+}
+
+#[tauri::command]
+pub fn pick_audio_file_cmd() -> Result<Option<String>, String> {
+    let output = std::process::Command::new("osascript")
+        .args([
+            "-e",
+            "POSIX path of (choose file with prompt \"Select an audio or video file to transcribe\")",
+        ])
+        .output()
+        .map_err(|e| format!("Failed to open file picker: {}", e))?;
+    if !output.status.success() {
+        return Ok(None); // User cancelled
+    }
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if path.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(path))
+    }
+}

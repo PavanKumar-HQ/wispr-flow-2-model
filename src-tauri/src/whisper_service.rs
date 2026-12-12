@@ -103,6 +103,17 @@ impl WhisperEngine {
             return Ok(String::new());
         }
 
+        // Gentle AGC for low-tone / quiet speech: normalize weak speech up toward 0.65 peak
+        // (only after speech gate has confirmed real speech, so silence is never amplified)
+        let normalized_buf: Vec<f32>;
+        let audio_input: &[f32] = if gate.peak > 0.015 && gate.peak < 0.35 {
+            let gain = (0.65 / gate.peak).min(6.0);
+            normalized_buf = audio_data.iter().map(|&s| (s * gain).clamp(-1.0, 1.0)).collect();
+            &normalized_buf
+        } else {
+            audio_data
+        };
+
         // Reuse persistent state to keep Metal GPU shaders and buffers warm across sessions
         let state = if let Some(ref mut s) = self.state {
             s
@@ -160,7 +171,7 @@ impl WhisperEngine {
 
         // Run local native whisper.cpp inference using persistent reusable state
         self.last_used_at = Some(std::time::Instant::now());
-        state.full(params, audio_data)
+        state.full(params, audio_input)
             .map_err(|e| format!("Whisper inference execution failed: {:?}", e))?;
 
         let num_segments = state.full_n_segments();

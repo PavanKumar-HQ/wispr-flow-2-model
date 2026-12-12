@@ -20,6 +20,7 @@ import { MediaWidget } from './capsule/MediaWidget';
 import { ClipboardHistoryWidget } from './capsule/ClipboardHistoryWidget';
 import { ScheduleWidget } from './capsule/ScheduleWidget';
 import { ToneRewriterWidget } from './capsule/ToneRewriterWidget';
+import { VoicePaintWidget } from './capsule/VoicePaintWidget';
 import { SessionSnapshot } from '../types';
 import { safeInvoke } from '../lib/ipc';
 
@@ -151,6 +152,17 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
       </div>
 
       {/* System Boost & Mac Cleaner */}
+      {isCleaning && (
+        <div className="p-3 rounded-xl bg-darkTeal/5 border border-darkTeal/20 space-y-1.5 animate-pulse">
+          <div className="flex items-center justify-between text-xs font-mono font-bold text-darkTeal dark:text-amber">
+            <span>Cleaning Homebrew, pnpm, npm, Cargo &amp; DerivedData caches...</span>
+            <span>Running</span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-darkTeal/15 overflow-hidden">
+            <div className="h-full w-2/3 bg-darkTeal dark:bg-amber rounded-full animate-pulse" />
+          </div>
+        </div>
+      )}
       <div className="p-4 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -386,6 +398,15 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
             <span>Voice Clipboard History</span>
           </div>
           <ClipboardHistoryWidget lastTranscript={session.last_transcript} onCopy={onCopy} />
+        </div>
+
+        {/* Tool 5: Voice Paint Canvas */}
+        <div className="space-y-2">
+          <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">
+            <span className="w-2 h-2 rounded-full bg-darkTeal" />
+            <span>Voice Paint Canvas</span>
+          </div>
+          <VoicePaintWidget />
         </div>
 
         {/* Tool 5: AI Multi-Tone & Voice Rewriter */}

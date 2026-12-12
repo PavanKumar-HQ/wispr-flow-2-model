@@ -378,6 +378,14 @@ export const Mascot: React.FC<MascotProps> = ({
             <line x1="90" y1="53" x2="78" y2="52" stroke="#212121" strokeWidth="2" strokeLinecap="round" />
           </g>
         )}
+        {/* Mini Laptop Companion Prop */}
+        <g transform="translate(30, 74)">
+          <rect x="2" y="0" width="36" height="16" rx="2" fill="#212121" stroke="#34A89E" strokeWidth="1.2" />
+          <rect x="5" y="2.5" width="30" height="11" rx="1" fill="#07514C" />
+          <line x1="9" y1="6" x2="25" y2="6" stroke="#DDA44D" strokeWidth="1.2" strokeLinecap="round" />
+          <line x1="9" y1="9.5" x2="20" y2="9.5" stroke="#DFDFD4" strokeWidth="1" strokeLinecap="round" />
+          <path d="M0 17 L40 17 L43 20 L-3 20 Z" fill="#4A5568" />
+        </g>
       </svg>
     </div>
   );

@@ -102,7 +102,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
     status.state === 'inserting' ||
     status.state === 'stopping';
   const hasTranscript = Boolean(status.last_transcript && status.last_transcript.trim().length > 0);
-  const isDone = (status.state === 'completed' || status.state === 'recovery_required') && hasTranscript;
+  const isDone = status.state === 'recovery_required' && hasTranscript;
 
   const [transcribeSecs, setTranscribeSecs] = useState<number>(0);
   useEffect(() => {
@@ -242,16 +242,14 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
       <div
         data-tauri-drag-region
         onMouseDown={handleMouseDown}
-        className={`voxquest-pill-capsule flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-full border-2 transition-all duration-300 ease-out cursor-grab active:cursor-grabbing ${
+        className={`voxquest-pill-capsule flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-full border-2 transition-all duration-200 ease-out cursor-grab active:cursor-grabbing ${
             isRecording
-              ? 'w-[316px] bg-cream dark:bg-darkTealSurface border-terracotta dark:border-[#FF7A59] shadow-lg dark:shadow-[0_0_16px_rgba(255,122,89,0.4)]'
+              ? 'w-fit bg-cream dark:bg-darkTealSurface border-terracotta dark:border-[#FF7A59] shadow-lg dark:shadow-[0_0_16px_rgba(255,122,89,0.4)]'
               : isTranscribing
-              ? 'w-[316px] bg-cream dark:bg-darkTealSurface border-darkTeal dark:border-amber shadow-lg dark:shadow-[0_0_16px_rgba(221,164,77,0.4)]'
+              ? 'w-fit bg-cream dark:bg-darkTealSurface border-darkTeal dark:border-amber shadow-lg dark:shadow-[0_0_16px_rgba(221,164,77,0.4)]'
               : isDone && !isDismissed
-              ? status.state === 'recovery_required'
-                ? 'w-[316px] bg-cream dark:bg-darkTealSurface border-amber dark:border-amber shadow-lg'
-                : 'w-[316px] bg-cream dark:bg-darkTealSurface border-darkTeal dark:border-[#34A89E] shadow-lg'
-              : 'w-[316px] bg-cream dark:bg-darkTealSurface border-charcoal/40 hover:border-darkTeal dark:border-[#3A4350] dark:hover:border-[#34A89E] shadow-md'
+              ? 'w-fit bg-cream dark:bg-darkTealSurface border-amber dark:border-amber shadow-lg'
+              : 'w-fit bg-cream dark:bg-darkTealSurface border-charcoal/40 hover:border-darkTeal dark:border-[#3A4350] dark:hover:border-[#34A89E] shadow-md'
           } h-[44px]`}
         >
           {isRecording ? (
@@ -275,6 +273,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 className="shrink-0 flex items-center justify-center pointer-events-none px-1"
               >
                 <AudioWaveform
+                  key="rec"
                   isRecording={true}
                   isTranscribing={false}
                   barCount={10}
@@ -304,11 +303,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
               <div className="shrink-0 flex items-center gap-2 font-sans pl-1">
                 <span className="w-3.5 h-3.5 border-2 border-darkTeal dark:border-amber border-t-transparent rounded-full animate-spin shrink-0" />
                 <span className="text-[11px] font-bold tracking-wide text-darkTeal dark:text-[#DFDFD4] transcribing-shimmer shrink-0">
-                  {status.state === 'formatting'
-                    ? 'Formatting...'
-                    : status.state === 'inserting'
-                    ? 'Pasting...'
-                    : transcribeSecs > 0
+                  {transcribeSecs > 0
                     ? `Transcribing ${transcribeSecs}s...`
                     : 'Transcribing...'}
                 </span>
@@ -316,16 +311,16 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
               {/* Center: Transcribing Soundwave */}
               <div
                 data-tauri-drag-region
-                className="shrink-0 flex items-center justify-center pointer-events-none px-1"
+                className="shrink-0 flex items-center justify-center pointer-events-none px-0.5"
               >
                 <AudioWaveform
+                  key="trans"
                   isRecording={false}
                   isTranscribing={true}
-                  barCount={8}
+                  barCount={5}
                   theme={isDark ? 'dark' : 'light'}
                 />
               </div>
-              <div className="w-7 shrink-0" />
             </>
           ) : isDone && !isDismissed ? (
             <>
@@ -354,9 +349,10 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
               className="shrink-0 flex items-center justify-center pointer-events-none px-1"
             >
               <AudioWaveform
+                key="idle"
                 isRecording={false}
                 isTranscribing={false}
-                barCount={8}
+                barCount={5}
                 theme={isDark ? 'dark' : 'light'}
               />
             </div>
@@ -559,9 +555,10 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
               className="shrink-0 flex items-center justify-center pointer-events-none px-1"
             >
               <AudioWaveform
+                key="idle"
                 isRecording={false}
                 isTranscribing={false}
-                barCount={8}
+                barCount={5}
                 theme={isDark ? 'dark' : 'light'}
               />
             </div>
