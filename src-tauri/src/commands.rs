@@ -27,6 +27,13 @@ pub use crate::media_commands::*;
 pub use crate::telemetry_commands::*;
 pub use crate::window_commands::*;
 
+pub(crate) fn lock_or_recover<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| {
+        eprintln!("[VoxQuest] Recovered from poisoned mutex");
+        poisoned.into_inner()
+    })
+}
+
 pub fn clean_whisper_transcript(raw: &str) -> String {
     let lower = raw.trim().to_lowercase();
     let is_only_annotations = lower.is_empty()
@@ -357,7 +364,7 @@ pub fn request_accessibility_permission() -> bool {
 
 #[tauri::command]
 pub fn get_capabilities(state: State<'_, AppState>) -> SystemCapabilities {
-    let s = state.settings.lock().unwrap();
+    let s = lock_or_recover(&state.settings);
     let devices = AudioCaptureService::list_input_devices().unwrap_or_default();
     let has_acc = crate::safety_service::is_accessibility_granted();
 
@@ -381,7 +388,7 @@ pub fn get_capabilities(state: State<'_, AppState>) -> SystemCapabilities {
 
 #[tauri::command]
 pub fn get_dictation_status(state: State<'_, AppState>) -> SessionSnapshot {
-    let session_lock = state.active_session.lock().unwrap();
+    let session_lock = lock_or_recover(&state.active_session);
     session_lock.clone()
 }
 
@@ -426,7 +433,7 @@ pub fn download_model(app: AppHandle, model_id: String) -> Result<String, String
 
 #[tauri::command]
 pub fn get_session_snapshot(state: State<'_, AppState>) -> SessionSnapshot {
-    let session_lock = state.active_session.lock().unwrap();
+    let session_lock = lock_or_recover(&state.active_session);
     session_lock.clone()
 }
 
@@ -439,7 +446,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
     // Automatically pause any background music/YouTube so mic audio is crystal clear
     pause_media_for_dictation();
 
-    let mut session_lock = state.active_session.lock().unwrap();
+    let mut session_lock = lock_or_recover(&state.active_session);
     if session_lock.state.is_active() {
         return Err("A dictation session is already active".to_string());
     }
@@ -455,7 +462,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
 
     // Store target snapshot
     {
-        let mut target_lock = state.active_target.lock().unwrap();
+        let mut target_lock = lock_or_recover(&state.active_target);
         *target_lock = Some(snapshot);
     }
 
@@ -466,10 +473,10 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
     // Start physical audio recording using selected microphone device
     {
         let chosen_mic = {
-            let s = state.settings.lock().unwrap();
+            let s = lock_or_recover(&state.settings);
             s.selected_microphone.clone()
         };
-        let mut audio = state.audio.lock().unwrap();
+        let mut audio = lock_or_recover(&state.audio);
         if let Err(e) = audio.start_recording(Some(&chosen_mic)) {
             session_lock.state = SessionState::Failed;
             session_lock.sequence += 1;
@@ -486,7 +493,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
     state.destination_sync.stop_observing();
 
     {
-        let mut start_lock = state.recording_start.lock().unwrap();
+        let mut start_lock = lock_or_recover(&state.recording_start);
         *start_lock = Some(Instant::now());
     }
 
@@ -496,7 +503,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
     });
 
     let initial_model_name = {
-        let settings = state.settings.lock().unwrap();
+        let settings = lock_or_recover(&state.settings);
         let manifest = model_manifest::get_official_manifest();
         manifest.iter()
             .find(|m| m.id == settings.default_model_id)
@@ -548,7 +555,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
     });
 
     let mode = {
-        let s = state.settings.lock().unwrap();
+        let s = lock_or_recover(&state.settings);
         s.interaction_mode.clone()
     };
 
@@ -571,14 +578,14 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
             loop {
                 interval.tick().await;
                 let is_rec = {
-                    let s = active_session_ref.lock().unwrap();
+                    let s = lock_or_recover(&active_session_ref);
                     s.session_id == session_check && s.state == SessionState::Recording
                 };
                 if !is_rec {
                     break;
                 }
                 let level = {
-                    let audio = state_audio.lock().unwrap();
+                    let audio = lock_or_recover(&state_audio);
                     audio.get_current_audio_level()
                 };
                 let _ = app_level_emitter.emit("audio-level", level);
@@ -599,18 +606,18 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
                             peek_attempts += 1;
                             if let Some(state_w) = app_level_emitter.try_state::<AppState>() {
                                 let peek_samples = {
-                                    let audio = state_w.audio.lock().unwrap();
+                                    let audio = lock_or_recover(&state_w.audio);
                                     audio.snapshot_16k_for_peek()
                                 };
                                 // Only peek command-sized audio (0.4s to 8s)
                                 if peek_samples.len() >= 6400 && peek_samples.len() <= 16000 * 8 {
                                     let lang_setting = {
-                                        let s = state_w.settings.lock().unwrap();
+                                        let s = lock_or_recover(&state_w.settings);
                                         s.language.clone()
                                     };
                                     let lang = if lang_setting == "auto" { None } else { Some(lang_setting.as_str()) };
                                     let is_cmd = {
-                                        let mut engine = state_w.whisper.lock().unwrap();
+                                        let mut engine = lock_or_recover(&state_w.whisper);
                                         if engine.is_loaded() {
                                             if let Ok(raw) = engine.transcribe(&peek_samples, lang, None) {
                                                 let cleaned = clean_whisper_transcript(&raw);
@@ -640,7 +647,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
 
     // Watchdog for max_duration_secs safety cutoff
     let max_secs = {
-        let s = state.settings.lock().unwrap();
+        let s = lock_or_recover(&state.settings);
         s.max_duration_secs
     };
     if max_secs > 0 {
@@ -650,7 +657,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
             tokio::time::sleep(tokio::time::Duration::from_secs(max_secs as u64)).await;
             if let Some(state) = app_auto_stop.try_state::<AppState>() {
                 let should_stop = {
-                    let sess = state.active_session.lock().unwrap();
+                    let sess = lock_or_recover(&state.active_session);
                     sess.session_id == session_id_check && sess.state == SessionState::Recording
                 };
                 if should_stop {
@@ -667,7 +674,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
         let app_release_watcher = app.clone();
         let sess_release_check = session_id.clone();
         let shortcut_str = {
-            let s = state.settings.lock().unwrap();
+            let s = lock_or_recover(&state.settings);
             s.shortcut.clone()
         };
         tauri::async_runtime::spawn(async move {
@@ -681,7 +688,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
 
                 if let Some(state_w) = app_release_watcher.try_state::<AppState>() {
                     let sess_state = {
-                        let sess = state_w.active_session.lock().unwrap();
+                        let sess = lock_or_recover(&state_w.active_session);
                         if sess.session_id != sess_release_check {
                             break;
                         }
@@ -712,7 +719,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
     }
 
     let shortcut_str = {
-        let s = state.settings.lock().unwrap();
+        let s = lock_or_recover(&state.settings);
         s.shortcut.clone()
     };
     if mode == "push_to_talk" && crate::is_session_started_by_hotkey() && !crate::is_shortcut_physically_held(&shortcut_str) {
@@ -733,7 +740,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     let t_stop_requested = Instant::now();
 
     let session_id = {
-        let mut session_lock = state.active_session.lock().unwrap();
+        let mut session_lock = lock_or_recover(&state.active_session);
         if !session_lock.state.can_transition_to(SessionState::Transcribing) {
             return Err(format!("Cannot stop: session in state {} cannot transition to transcribing", session_lock.state));
         }
@@ -751,11 +758,11 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     };
 
     let audio_samples = {
-        let mut audio = state.audio.lock().unwrap();
+        let mut audio = lock_or_recover(&state.audio);
         match audio.stop_recording() {
             Ok(samples) => samples,
             Err(e) => {
-                let mut session_lock = state.active_session.lock().unwrap();
+                let mut session_lock = lock_or_recover(&state.active_session);
                 session_lock.state = SessionState::Failed;
                 session_lock.sequence += 1;
                 session_lock.timestamp_ms = std::time::SystemTime::now()
@@ -773,7 +780,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     // If the captured audio has zero speech frames, is under 200ms, or is pure background room silence,
     // immediately complete session and bypass model resolution, disk I/O, SQLite biasing queries, and neural compute.
     if audio_samples.is_empty() || crate::audio_service::is_audio_silent_or_too_short(&audio_samples) {
-        let mut session_lock = state.active_session.lock().unwrap();
+        let mut session_lock = lock_or_recover(&state.active_session);
         session_lock.sequence += 1;
         session_lock.timestamp_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
@@ -790,7 +797,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(tokio::time::Duration::from_millis(1500)).await;
             if let Some(state) = app_idle.try_state::<AppState>() {
-                let mut sess = state.active_session.lock().unwrap();
+                let mut sess = lock_or_recover(&state.active_session);
                 if sess.session_id != target_id || sess.state.is_active() {
                     return;
                 }
@@ -813,12 +820,12 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     let audio_reliability = crate::audio_service::analyze_speech_reliability(&audio_samples, 16000);
 
     let duration_sec = {
-        let start_lock = state.recording_start.lock().unwrap();
+        let start_lock = lock_or_recover(&state.recording_start);
         start_lock.map(|s| s.elapsed().as_secs_f32()).unwrap_or(0.0)
     };
 
     let settings = {
-        let s = state.settings.lock().unwrap();
+        let s = lock_or_recover(&state.settings);
         s.clone()
     };
 
@@ -829,7 +836,8 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     // When enable_auto_model_routing is true or default_model_id is "auto", VoxQuest dynamically inspects the active application
     // and speech duration/cadence to route between Instant/Everyday and Pro/Ultra models automatically.
     let frontmost = crate::safety_service::get_frontmost_app_name().unwrap_or_default().to_lowercase();
-    let is_dev_app = frontmost.contains("code")
+    let is_dev_app = frontmost.contains("antigravity")
+        || frontmost.contains("code")
         || frontmost.contains("cursor")
         || frontmost.contains("terminal")
         || frontmost.contains("iterm")
@@ -847,13 +855,18 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     let had_recent_tech = LAST_TECHNICAL_JARGON_TIME.lock().ok().and_then(|t| *t).map(|t| t.elapsed().as_secs() < 600).unwrap_or(false);
 
     let needs_multilingual = !matches!(settings.language.as_str(), "en" | "en-IN" | "en-US");
+    let is_long_dictation = audio_samples.len() > 16000 * 20;
 
     let current_info = if settings.enable_auto_model_routing || settings.default_model_id == "auto" {
-        let candidate_ids = if needs_multilingual {
+        let candidate_ids: &[&str] = if needs_multilingual {
             // Multilingual / Indic: prefer multilingual models first before .en fallback
-            ["whisper-base-q5_1", "whisper-tiny-q5_1", "whisper-base-en-q5_1"]
+            &["whisper-base-q5_1", "whisper-tiny-q5_1", "whisper-small-en-q5_1", "whisper-base-en-q5_1"]
+        } else if is_dev_app || had_recent_tech || is_long_dictation {
+            // Developer IDEs, technical context, or long dictations: full 12-layer Whisper Small first
+            &["whisper-small-en-q5_1", "whisper-base-en-q5_1", "distil-whisper-small-en", "distil-whisper-medium-en", "whisper-base-q5_1"]
         } else {
-            ["whisper-base-en-q5_1", "whisper-base-q5_1", "whisper-tiny-q5_1"]
+            // Chat, browser, Notes: prefer Small Q5_1 for fast speech accuracy, falling back to Base EN
+            &["whisper-small-en-q5_1", "whisper-base-en-q5_1", "whisper-tiny-q5_1"]
         };
         candidate_ids
             .iter()
@@ -884,7 +897,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
 
     // Robust fallback: If selected model file is not downloaded, safely fallback to highest-tier downloaded model
     let current_info = if !models_dir.join(&current_info.filename).exists() {
-        let fallback_candidates = ["whisper-base-en-q5_1", "whisper-base-q5_1", "whisper-tiny-q5_1"];
+        let fallback_candidates = ["whisper-small-en-q5_1", "whisper-base-en-q5_1", "whisper-base-q5_1", "whisper-tiny-q5_1"];
         fallback_candidates
             .iter()
             .filter_map(|id| manifest.iter().find(|m| &m.id == id))
@@ -915,7 +928,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
             },
         };
         let (target_app_ctx, target_win_ctx) = {
-            let sess = state.active_session.lock().unwrap();
+            let sess = lock_or_recover(&state.active_session);
             (sess.target_app.clone(), sess.target_window.clone())
         };
         let lang = if settings.language == "auto" { None } else { Some(settings.language.as_str()) };
@@ -935,7 +948,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     if !use_cloud || cloud_attempt_failed {
         let model_path = models_dir.join(&current_info.filename);
         if !model_path.exists() {
-            let mut session_lock = state.active_session.lock().unwrap();
+            let mut session_lock = lock_or_recover(&state.active_session);
             session_lock.state = SessionState::Failed;
             session_lock.sequence += 1;
             session_lock.active_model_name = Some(current_info.name.clone());
@@ -949,7 +962,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         }
 
         {
-            let mut engine = state.whisper.lock().unwrap();
+            let mut engine = lock_or_recover(&state.whisper);
             let path_str = model_path.to_string_lossy().to_string();
             if !engine.is_loaded() || engine.current_model_path() != Some(&path_str) {
                 engine.load_model(&model_path)?;
@@ -958,16 +971,12 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         }
 
         let (target_app_ctx, target_win_ctx) = {
-            let sess = state.active_session.lock().unwrap();
+            let sess = lock_or_recover(&state.active_session);
             (sess.target_app.clone(), sess.target_window.clone())
         };
         let dict_prompt = state.history.get_active_biasing_prompt(target_app_ctx.as_deref(), target_win_ctx.as_deref()).ok();
         let effective_prompt: Option<String> = if settings.language == "en-IN" || settings.language == "en" {
-            let indian_bias = "Natural conversational Indian English; fast speech, casual phrasing, and software engineering terms.";
-            match dict_prompt {
-                Some(ref dp) if !dp.trim().is_empty() => Some(format!("{} {}", indian_bias, dp)),
-                _ => Some(indian_bias.to_string()),
-            }
+            dict_prompt.filter(|dp| !dp.trim().is_empty())
         } else if settings.language == "kn" {
             let kn_bias = "ನಮಸ್ಕಾರ, ಕನ್ನಡ ಭಾಷೆ, ಬೆಂಗಳೂರು, ಕರ್ನಾಟಕ.";
             match dict_prompt {
@@ -996,8 +1005,13 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
             dict_prompt
         };
         let lang = if settings.language == "auto" { None } else { Some(settings.language.as_str()) };
-        let mut engine = state.whisper.lock().unwrap();
-        raw_transcript = engine.transcribe(&trimmed_samples, lang, effective_prompt.as_deref())?;
+        let prompt_for_model = if current_info.id.starts_with("distil-") {
+            None
+        } else {
+            effective_prompt.as_deref()
+        };
+        let mut engine = lock_or_recover(&state.whisper);
+        raw_transcript = engine.transcribe(&trimmed_samples, lang, prompt_for_model)?;
     }
     let t_whisper_done = Instant::now();
 
@@ -1023,7 +1037,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
                 } else {
                     "I'm at your service! Listening...".to_string()
                 };
-                let mut session_lock = state.active_session.lock().unwrap();
+                let mut session_lock = lock_or_recover(&state.active_session);
                 session_lock.state = SessionState::Completed;
                 session_lock.sequence += 1;
                 session_lock.active_model_name = Some(current_info.name.clone());
@@ -1053,48 +1067,9 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         }
     }
 
-    // Native Voice Action Intent Router (e.g. "open YouTube", "open WhatsApp", "open Brave", "play music")
-    if let Some(action) = try_execute_voice_action(&cleaned_transcript) {
-        let mut session_lock = state.active_session.lock().unwrap();
-        session_lock.state = SessionState::Completed;
-        session_lock.sequence += 1;
-        session_lock.active_model_name = Some(current_info.name.clone());
-        session_lock.last_transcript = Some(action.description.clone());
-        session_lock.message = Some(format!("Action executed: {}", action.description));
-        session_lock.timestamp_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-        let snap = session_lock.clone();
-        let _ = app.emit("dictation-session-changed", &snap);
-        if let Some(w) = app.get_webview_window("floating-indicator") {
-            let _ = w.emit("dictation-session-changed", &snap);
-        }
-        let app_idle = app.clone();
-        let target_id = session_lock.session_id.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(tokio::time::Duration::from_millis(1600)).await;
-            if let Some(state) = app_idle.try_state::<AppState>() {
-                let mut sess = state.active_session.lock().unwrap();
-                if sess.session_id != target_id || sess.state.is_active() {
-                    return;
-                }
-                sess.state = SessionState::Idle;
-                sess.message = Some("Ready to dictate. Press shortcut or click pill.".to_string());
-                sess.last_transcript = None;
-                sess.sequence += 1;
-                let snap = sess.clone();
-                let _ = app_idle.emit("dictation-session-changed", &snap);
-                if let Some(w) = app_idle.get_webview_window("floating-indicator") {
-                    let _ = w.emit("dictation-session-changed", &snap);
-                }
-                state.wake_word.resume();
-            }
-        });
-        return Ok(snap);
-    }
-
     // If audio was silence, ambient noise, or whisper non-speech token ([BLANK_AUDIO])
     if cleaned_transcript.is_empty() {
-        let mut session_lock = state.active_session.lock().unwrap();
+        let mut session_lock = lock_or_recover(&state.active_session);
         session_lock.sequence += 1;
         session_lock.active_model_name = Some(current_info.name.clone());
         session_lock.technical_suggestion = None;
@@ -1114,7 +1089,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(tokio::time::Duration::from_millis(1500)).await;
             if let Some(state) = app_idle.try_state::<AppState>() {
-                let mut sess = state.active_session.lock().unwrap();
+                let mut sess = lock_or_recover(&state.active_session);
                 if sess.session_id != target_id || sess.state.is_active() {
                     return;
                 }
@@ -1135,7 +1110,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
 
     // Transition to Formatting state
     {
-        let mut session_lock = state.active_session.lock().unwrap();
+        let mut session_lock = lock_or_recover(&state.active_session);
         if session_lock.session_id == session_id && session_lock.state != SessionState::Cancelled {
             session_lock.state = SessionState::Formatting;
             session_lock.sequence += 1;
@@ -1157,9 +1132,9 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     let formatted_transcript = format_transcript(&deduped_raw, &fmt_cfg);
     let (mut formatted_transcript, _applied_vocab) = state.history.apply_personalization_pipeline(&formatted_transcript);
     formatted_transcript = crate::formatter::normalize_contraction_casing(&formatted_transcript);
-    // Strip any stray leading comma/semicolon/colon left behind by filler removal or Whisper punctuation
+    // Strip any stray leading punctuation left behind by filler removal or Whisper punctuation
     formatted_transcript = formatted_transcript
-        .trim_start_matches(|c: char| matches!(c, ',' | ';' | ':' | ' '))
+        .trim_start_matches(|c: char| matches!(c, '.' | ',' | ';' | ':' | ' '))
         .to_string();
     if settings.auto_capitalization {
         let mut chars = formatted_transcript.chars();
@@ -1172,11 +1147,21 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     if formatted_transcript.trim().is_empty() && !cleaned_transcript.trim().is_empty() {
         formatted_transcript = cleaned_transcript.trim().to_string();
     }
+    let (active_app_ctx, active_win_ctx) = {
+        let sess = lock_or_recover(&state.active_session);
+        (sess.target_app.clone(), sess.target_window.clone())
+    };
+    let active_platform_ctx = active_app_ctx.as_deref().unwrap_or(&frontmost);
+    formatted_transcript = apply_platform_context_formatting(
+        &formatted_transcript,
+        active_platform_ctx,
+        active_win_ctx.as_deref(),
+    );
     let t_format_done = Instant::now();
 
     // Transition to ValidatingTarget state
     {
-        let mut session_lock = state.active_session.lock().unwrap();
+        let mut session_lock = lock_or_recover(&state.active_session);
         if session_lock.session_id == session_id && session_lock.state != SessionState::Cancelled {
             session_lock.state = SessionState::ValidatingTarget;
             session_lock.sequence += 1;
@@ -1189,7 +1174,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     }
 
     let target_snapshot = {
-        let mut t = state.active_target.lock().unwrap();
+        let mut t = lock_or_recover(&state.active_target);
         t.take()
     };
 
@@ -1213,7 +1198,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
 
     // Destination Anchor Selection:
     // Respect user's configured insertion_policy ("original_destination" vs "active_at_stop")
-    let target_anchor: Option<TargetSnapshot> = if settings.insertion_policy == "active_at_stop" && curr_is_external && !current_snap.is_secure_input {
+    let mut target_anchor: Option<TargetSnapshot> = if settings.insertion_policy == "active_at_stop" && curr_is_external && !current_snap.is_secure_input {
         // Mode 2: Insert into active cursor at stop
         Some(current_snap.clone())
     } else if orig_is_external {
@@ -1233,13 +1218,13 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     let mut insertion_method = "none".to_string();
     let mut insertion_status_str = "not_attempted".to_string();
 
-    let mut session_lock = state.active_session.lock().unwrap();
+    let mut session_lock = lock_or_recover(&state.active_session);
     if session_lock.session_id != session_id || session_lock.state == SessionState::Cancelled {
         return Err("Session was cancelled or superceded".to_string());
     }
 
     let is_calibration = {
-        let lock = state.calibration_mode.lock().unwrap();
+        let lock = lock_or_recover(&state.calibration_mode);
         *lock
     };
 
@@ -1272,7 +1257,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(tokio::time::Duration::from_millis(1600)).await;
             if let Some(state) = app_idle.try_state::<AppState>() {
-                let mut sess = state.active_session.lock().unwrap();
+                let mut sess = lock_or_recover(&state.active_session);
                 if sess.session_id != target_id || sess.state.is_active() {
                     return;
                 }
@@ -1301,6 +1286,11 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     let voice_action = crate::action_engine::detect_voice_action(&formatted_transcript);
 
     if let Some(ref act) = voice_action {
+        if act.action_type == "system_open_and_type" {
+            // Allow newly launched app window to acquire focus before pasting text
+            std::thread::sleep(std::time::Duration::from_millis(650));
+            target_anchor = Some(crate::safety_service::TargetSnapshot::capture_for_session(&session_id));
+        }
         if let Some(ref payload) = act.utility_payload {
             let _ = app.emit("voxquest-voice-utility", payload);
             for label in ["main", "floating-indicator", "desktop-companion"] {
@@ -1339,7 +1329,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(tokio::time::Duration::from_millis(1600)).await;
                 if let Some(state) = app_idle.try_state::<AppState>() {
-                    let mut sess = state.active_session.lock().unwrap();
+                    let mut sess = lock_or_recover(&state.active_session);
                     if sess.session_id != target_id || sess.state.is_active() {
                         return;
                     }
@@ -1655,7 +1645,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
             if current_info.id != target_dev_model.id {
                 // Auto-shift settings to highest downloaded precision model
                 {
-                    let mut settings_lock = state.settings.lock().unwrap();
+                    let mut settings_lock = lock_or_recover(&state.settings);
                     settings_lock.default_model_id = target_dev_model.id.clone();
                     let _ = crate::settings_service::save_settings(&settings_lock);
                     let _ = app.emit("settings-updated", &*settings_lock);
@@ -1729,7 +1719,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
 
             // Transition cleanly to Idle state (ambient performance wave mode, never hide window)
             if let Some(state) = app_pill.try_state::<AppState>() {
-                let mut sess = state.active_session.lock().unwrap();
+                let mut sess = lock_or_recover(&state.active_session);
                 if sess.session_id != target_id || sess.state.is_active() {
                     return;
                 }
@@ -1754,17 +1744,17 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
 pub fn cancel_dictation(state: State<'_, AppState>, app: AppHandle) -> Result<SessionSnapshot, String> {
     crate::reset_shortcut_held();
     resume_media_after_dictation();
-    let mut session_lock = state.active_session.lock().unwrap();
+    let mut session_lock = lock_or_recover(&state.active_session);
     if session_lock.state == SessionState::Recording || session_lock.state == SessionState::Starting || session_lock.state == SessionState::Transcribing || session_lock.state == SessionState::Formatting {
         let _ = {
-            let mut audio = state.audio.lock().unwrap();
+            let mut audio = lock_or_recover(&state.audio);
             if audio.is_recording() {
                 let _ = audio.stop_recording();
             }
         };
 
         {
-            let mut target_lock = state.active_target.lock().unwrap();
+            let mut target_lock = lock_or_recover(&state.active_target);
             *target_lock = None;
         }
 
@@ -1782,7 +1772,7 @@ pub fn cancel_dictation(state: State<'_, AppState>, app: AppHandle) -> Result<Se
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(tokio::time::Duration::from_millis(1500)).await;
             if let Some(state) = app_idle.try_state::<AppState>() {
-                let mut sess = state.active_session.lock().unwrap();
+                let mut sess = lock_or_recover(&state.active_session);
                 if sess.session_id != target_id || sess.state.is_active() {
                     return;
                 }
@@ -1828,7 +1818,7 @@ pub fn retry_insertion(state: State<'_, AppState>, app: AppHandle, history_id: i
     match res.status {
         crate::safety_service::InsertionStatus::InsertedConfirmed | crate::safety_service::InsertionStatus::InsertedUnconfirmed => {
             let _ = state.history.update_status(history_id, "inserted");
-            let mut session_lock = state.active_session.lock().unwrap();
+            let mut session_lock = lock_or_recover(&state.active_session);
             session_lock.state = SessionState::Completed;
             session_lock.sequence += 1;
             session_lock.timestamp_ms = std::time::SystemTime::now()
@@ -1859,7 +1849,7 @@ pub fn update_recovery_text(app: AppHandle, state: State<'_, AppState>, id: i64,
 
         // Student cohort dataset harvester: pair raw whisper speech + student correction with audio
         let (dataset_enabled, speaker_id) = {
-            let s = state.settings.lock().unwrap();
+            let s = lock_or_recover(&state.settings);
             (s.enable_student_dataset_mode, s.student_speaker_id.clone())
         };
         if dataset_enabled {
@@ -1947,7 +1937,7 @@ pub fn insert_into_selected_field(state: State<'_, AppState>, app: AppHandle, id
                 let _ = state.history.update_status_and_target(r.id, "inserted", Some(&app_name), None);
             }
 
-            let mut session_lock = state.active_session.lock().unwrap();
+            let mut session_lock = lock_or_recover(&state.active_session);
             session_lock.state = SessionState::Completed;
             session_lock.sequence += 1;
             session_lock.timestamp_ms = std::time::SystemTime::now()
@@ -1960,7 +1950,7 @@ pub fn insert_into_selected_field(state: State<'_, AppState>, app: AppHandle, id
 
             // Start observation for subsequent edits in the destination app
             let enable_sync = {
-                let settings = state.settings.lock().unwrap();
+                let settings = lock_or_recover(&state.settings);
                 settings.enable_destination_sync
             };
             if enable_sync {
@@ -2006,7 +1996,7 @@ pub fn insert_into_selected_field(state: State<'_, AppState>, app: AppHandle, id
 #[tauri::command]
 pub fn toggle_dictation(state: State<'_, AppState>, app: AppHandle) -> Result<SessionSnapshot, String> {
     let current_state = {
-        let session_lock = state.active_session.lock().unwrap();
+        let session_lock = lock_or_recover(&state.active_session);
         session_lock.state
     };
 
@@ -2014,12 +2004,12 @@ pub fn toggle_dictation(state: State<'_, AppState>, app: AppHandle) -> Result<Se
         SessionState::Recording => {
             // Guard against accidental double-press / key-repeat stopping immediately (< 200ms)
             let elapsed_ms = {
-                let start_lock = state.recording_start.lock().unwrap();
+                let start_lock = lock_or_recover(&state.recording_start);
                 start_lock.map(|s| s.elapsed().as_millis()).unwrap_or(1000)
             };
             if elapsed_ms < 200 {
                 // Ignore stop request if recording started less than 200ms ago
-                let session_lock = state.active_session.lock().unwrap();
+                let session_lock = lock_or_recover(&state.active_session);
                 return Ok(session_lock.clone());
             }
             stop_dictation(state, app)
@@ -2032,18 +2022,18 @@ pub fn toggle_dictation(state: State<'_, AppState>, app: AppHandle) -> Result<Se
             for _ in 0..6 {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 let s = {
-                    let lock = state.active_session.lock().unwrap();
+                    let lock = lock_or_recover(&state.active_session);
                     lock.state
                 };
                 if s == SessionState::Recording {
                     return stop_dictation(state, app);
                 }
             }
-            let session_lock = state.active_session.lock().unwrap();
+            let session_lock = lock_or_recover(&state.active_session);
             Ok(session_lock.clone())
         }
         SessionState::Stopping | SessionState::Transcribing | SessionState::Formatting | SessionState::ValidatingTarget | SessionState::Inserting => {
-            let session_lock = state.active_session.lock().unwrap();
+            let session_lock = lock_or_recover(&state.active_session);
             Ok(session_lock.clone())
         }
     }
@@ -2051,7 +2041,7 @@ pub fn toggle_dictation(state: State<'_, AppState>, app: AppHandle) -> Result<Se
 
 #[tauri::command]
 pub fn set_calibration_mode(state: State<'_, AppState>, enabled: bool) -> Result<bool, String> {
-    let mut lock = state.calibration_mode.lock().unwrap();
+    let mut lock = lock_or_recover(&state.calibration_mode);
     *lock = enabled;
     Ok(*lock)
 }
@@ -2073,15 +2063,19 @@ pub fn delete_history_item(state: State<'_, AppState>, id: i64) -> Result<(), St
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> AppSettings {
-    let s = state.settings.lock().unwrap();
-    s.clone()
+    let s = lock_or_recover(&state.settings);
+    crate::settings_service::sanitize_settings_for_frontend(&s)
 }
 
 #[tauri::command]
-pub fn save_settings_cmd(state: State<'_, AppState>, app: AppHandle, new_settings: AppSettings) -> Result<(), String> {
+pub fn save_settings_cmd(state: State<'_, AppState>, app: AppHandle, mut new_settings: AppSettings) -> Result<(), String> {
+    if new_settings.cloud_api_key == crate::settings_service::MASKED_SECRET_SENTINEL {
+        let existing = lock_or_recover(&state.settings);
+        new_settings.cloud_api_key = existing.cloud_api_key.clone();
+    }
     save_settings(&new_settings)?;
     let old_shortcut = {
-        let mut s = state.settings.lock().unwrap();
+        let mut s = lock_or_recover(&state.settings);
         let old = s.shortcut.clone();
         *s = new_settings.clone();
         old
@@ -2090,7 +2084,7 @@ pub fn save_settings_cmd(state: State<'_, AppState>, app: AppHandle, new_setting
     // Update active model name in session state to reflect setting immediately
     let manifest = crate::model_manifest::get_official_manifest();
     if let Some(target_info) = manifest.iter().find(|m| m.id == new_settings.default_model_id) {
-        let mut session_lock = state.active_session.lock().unwrap();
+        let mut session_lock = lock_or_recover(&state.active_session);
         session_lock.active_model_name = Some(target_info.name.clone());
         session_lock.sequence += 1;
         session_lock.timestamp_ms = std::time::SystemTime::now()
@@ -2134,7 +2128,7 @@ pub fn smoke_test_transcription(state: State<'_, AppState>, model_id: String) ->
     }
 
     let start = Instant::now();
-    let mut engine = state.whisper.lock().unwrap();
+    let mut engine = lock_or_recover(&state.whisper);
     engine.load_model(&model_path)?;
 
     let sample_rate = 16000;
@@ -2175,7 +2169,7 @@ pub fn delete_dictionary_entry(state: State<'_, AppState>, app: AppHandle, id: i
 
 #[tauri::command]
 pub fn get_audio_level(state: State<'_, AppState>) -> f32 {
-    let audio = state.audio.lock().unwrap();
+    let audio = lock_or_recover(&state.audio);
     audio.get_current_audio_level()
 }
 
@@ -2198,7 +2192,7 @@ pub fn polish_transcript_cmd(
     crate::safety_service::set_nspasteboard_text(&personalized);
 
     {
-        let mut sess = state.active_session.lock().unwrap();
+        let mut sess = lock_or_recover(&state.active_session);
         sess.last_transcript = Some(personalized.clone());
         sess.message = Some("Polished text pasted into active app.".to_string());
         let snap = sess.clone();
@@ -2244,7 +2238,7 @@ pub fn enhance_prompt_cmd(
     crate::safety_service::set_nspasteboard_text(&enhanced);
 
     {
-        let mut sess = state.active_session.lock().unwrap();
+        let mut sess = lock_or_recover(&state.active_session);
         sess.last_transcript = Some(enhanced.clone());
         sess.message = Some("Prompt enhanced & pasted into active app!".to_string());
         let snap = sess.clone();
@@ -2300,7 +2294,7 @@ pub fn enhance_text_cmd(
         let _ = crate::safety_service::replace_last_paste(&response.enhanced_text);
 
         {
-            let mut sess = state.active_session.lock().unwrap();
+            let mut sess = lock_or_recover(&state.active_session);
             sess.last_transcript = Some(response.enhanced_text.clone());
             sess.message = Some(format!("Enhanced & Pasted ({})", response.mode));
             let snap = sess.clone();
@@ -2314,7 +2308,7 @@ pub fn enhance_text_cmd(
         }
     } else {
         // Update session snapshot message without modifying last_transcript until accepted
-        let mut sess = state.active_session.lock().unwrap();
+        let mut sess = lock_or_recover(&state.active_session);
         sess.message = Some(format!("Enhancement ready ({})", response.mode));
         let snap = sess.clone();
         let _ = app.emit("dictation-session-changed", &snap);
@@ -2337,7 +2331,7 @@ pub fn accept_enhancement_session_cmd(
 
     let _ = crate::safety_service::replace_last_paste(&enhanced_text);
 
-    let mut sess = state.active_session.lock().unwrap();
+    let mut sess = lock_or_recover(&state.active_session);
     sess.last_transcript = Some(enhanced_text.clone());
     sess.message = Some("Enhanced text accepted and placed".to_string());
     let snap = sess.clone();
@@ -2541,14 +2535,14 @@ pub fn switch_speech_profile(
         .unwrap_or_else(|| manifest[0].clone());
 
     {
-        let mut settings = state.settings.lock().unwrap();
+        let mut settings = lock_or_recover(&state.settings);
         settings.default_model_id = target_info.id.clone();
         crate::settings_service::save_settings(&settings)?;
         let _ = app.emit("settings-updated", &*settings);
     }
 
     {
-        let mut session_lock = state.active_session.lock().unwrap();
+        let mut session_lock = lock_or_recover(&state.active_session);
         session_lock.active_model_name = Some(target_info.name.clone());
         session_lock.technical_suggestion = None;
         session_lock.sequence += 1;
@@ -2568,7 +2562,7 @@ pub fn dismiss_technical_suggestion(
     state: State<'_, AppState>,
     app: AppHandle,
 ) -> Result<(), String> {
-    let mut session_lock = state.active_session.lock().unwrap();
+    let mut session_lock = lock_or_recover(&state.active_session);
     session_lock.technical_suggestion = None;
     session_lock.sequence += 1;
     session_lock.timestamp_ms = std::time::SystemTime::now()
@@ -2679,19 +2673,6 @@ pub fn ingest_project_context_capsule_cmd(
     })
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct VoiceActionResult {
-    pub is_action: bool,
-    pub action_type: String,
-    pub description: String,
-}
-
-pub fn try_execute_voice_action(_raw_transcript: &str) -> Option<VoiceActionResult> {
-    // Disabled browser hijack: Spoken text is strictly treated as user dictation,
-    // preventing awkward unexpected YouTube or search tabs from opening in public.
-    None
-}
-
 static YOGURT_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
 static YOGURT_THEM_SAMPLES: std::sync::Mutex<Vec<f32>> = std::sync::Mutex::new(Vec::new());
 
@@ -2707,15 +2688,18 @@ pub fn start_meeting_recording_cmd(
         buf.clear();
     }
     // Launch Yogurt dual-stream native recorder (me.m4a + them.m4a + live PCM stdout)
-    let yogurt_bin = std::path::PathBuf::from("bin/yogurt-audio");
-    let yogurt_alt = std::path::PathBuf::from("src-tauri/bin/yogurt-audio");
-    let bin_path = if yogurt_bin.exists() {
-        Some(yogurt_bin)
-    } else if yogurt_alt.exists() {
-        Some(yogurt_alt)
-    } else {
-        None
-    };
+    let mut candidate_bins = vec![
+        std::path::PathBuf::from("bin/yogurt-audio"),
+        std::path::PathBuf::from("src-tauri/bin/yogurt-audio"),
+    ];
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            candidate_bins.push(exe_dir.join("yogurt-audio"));
+            candidate_bins.push(exe_dir.join("bin/yogurt-audio"));
+            candidate_bins.push(exe_dir.join("../Resources/bin/yogurt-audio"));
+        }
+    }
+    let bin_path = candidate_bins.into_iter().find(|p| p.exists());
     if let Some(bin) = bin_path {
         let out_dir = dirs::data_local_dir()
             .unwrap_or_else(std::env::temp_dir)
@@ -2762,11 +2746,11 @@ pub fn start_meeting_recording_cmd(
         }
     }
     let device_opt = {
-        let settings = state.settings.lock().unwrap();
+        let settings = lock_or_recover(&state.settings);
         settings.selected_microphone.clone()
     };
     {
-        let mut audio = state.audio.lock().unwrap();
+        let mut audio = lock_or_recover(&state.audio);
         if !audio.is_recording() {
             let dev_ref = if device_opt.trim().is_empty() || device_opt == "default" {
                 None
@@ -2776,7 +2760,111 @@ pub fn start_meeting_recording_cmd(
             let _ = audio.start_recording(dev_ref);
         }
     }
+    let _ = persist_meeting_session(&state.store, &session, "recording");
     Ok(session)
+}
+
+fn apply_platform_context_formatting(text: &str, app_name: &str, window_title: Option<&str>) -> String {
+    let mut out = text.trim().to_string();
+    if out.is_empty() {
+        return out;
+    }
+    let ctx = format!(
+        "{} {}",
+        app_name.to_lowercase(),
+        window_title.unwrap_or_default().to_lowercase()
+    );
+
+    let is_ide_or_markdown = ctx.contains("antigravity")
+        || ctx.contains("cursor")
+        || ctx.contains("code")
+        || ctx.contains("terminal")
+        || ctx.contains("iterm")
+        || ctx.contains("warp")
+        || ctx.contains("xcode")
+        || ctx.contains("zed")
+        || ctx.contains("notion")
+        || ctx.contains("obsidian")
+        || ctx.contains("github");
+
+    let is_email = ctx.contains("mail")
+        || ctx.contains("gmail")
+        || ctx.contains("outlook")
+        || ctx.contains("superhuman");
+
+    let is_chat = ctx.contains("whatsapp")
+        || ctx.contains("slack")
+        || ctx.contains("discord")
+        || ctx.contains("messages")
+        || ctx.contains("telegram");
+
+    // Convert spoken ordinal cues ("firstly ... secondly ... thirdly ...") into structured bullets
+    // when dictating into IDEs, Notes/Docs, or Email.
+    if (is_ide_or_markdown || is_email || ctx.contains("notes") || ctx.contains("docs"))
+        && !out.contains('\n')
+        && !out.contains("• ")
+    {
+        let lower = out.to_lowercase();
+        let has_firstly = lower.contains("firstly,") || lower.contains("firstly ");
+        let has_secondly = lower.contains("secondly,") || lower.contains("secondly ");
+        if has_firstly && has_secondly {
+            for cue in [
+                "Firstly, ", "firstly, ", "Firstly ", "firstly ",
+                "Secondly, ", "secondly, ", "Secondly ", "secondly ",
+                "Thirdly, ", "thirdly, ", "Thirdly ", "thirdly ",
+                "Fourthly, ", "fourthly, ", "Fourthly ", "fourthly ",
+            ] {
+                out = out.replace(cue, "\n- ");
+            }
+            out = out
+                .lines()
+                .map(|l| l.trim())
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n");
+        }
+    }
+
+    // Markdown-friendly "- " bullets in IDEs, Markdown editors, and Email
+    if is_ide_or_markdown || is_email {
+        out = out
+            .lines()
+            .map(|line| {
+                let t = line.trim_start();
+                if let Some(rest) = t.strip_prefix("• ") {
+                    format!("- {}", rest)
+                } else {
+                    line.to_string()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+
+    // Email greeting & sign-off paragraph spacing
+    if is_email && !out.contains('\n') {
+        for greeting in ["Hi ", "Hello ", "Dear "] {
+            if out.starts_with(greeting) {
+                if let Some(comma_idx) = out.find(',') {
+                    if comma_idx < 32 {
+                        let (head, tail) = out.split_at(comma_idx + 1);
+                        let rest = tail.trim_start();
+                        if !rest.is_empty() {
+                            out = format!("{}\n\n{}", head, rest);
+                        }
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    // Chat apps: keep single-sentence short messages conversational
+    if is_chat && !out.contains('\n') && out.matches('.').count() == 1 && out.ends_with('.') && out.len() < 80 {
+        out = out.trim_end_matches('.').to_string();
+    }
+
+    out
 }
 
 fn apply_tone_preset(text: &str, app_name: &str) -> String {
@@ -2799,31 +2887,6 @@ fn apply_tone_preset(text: &str, app_name: &str) -> String {
 }
 
 static LAST_DICTATION_TAIL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-
-fn build_domain_context_prompt(app_name: &str) -> &'static str {
-    let lower = app_name.to_lowercase();
-    if lower.contains("code")
-        || lower.contains("cursor")
-        || lower.contains("xcode")
-        || lower.contains("terminal")
-        || lower.contains("iterm")
-        || lower.contains("warp")
-        || lower.contains("zed")
-    {
-        "Claude, ChatGPT, API, TypeScript, Rust, Tauri, GitHub."
-    } else if lower.contains("kite")
-        || lower.contains("zerodha")
-        || lower.contains("tradingview")
-        || lower.contains("groww")
-        || lower.contains("excel")
-        || lower.contains("numbers")
-        || lower.contains("bloomberg")
-    {
-        "Zerodha, Kite, Nifty, Sensex, SEBI, Demat, SIP."
-    } else {
-        "Claude, ChatGPT, Zerodha, Kite, VoxQuest."
-    }
-}
 
 fn detect_speaker_name_from_text(text: &str) -> Option<String> {
     let lower = text.to_lowercase();
@@ -2859,7 +2922,7 @@ fn transcribe_meeting_samples(
     if trimmed.is_empty() {
         return;
     }
-    let settings = state.settings.lock().unwrap().clone();
+    let settings = lock_or_recover(&state.settings).clone();
     let models_dir = model_manager::get_voxquest_models_dir();
     let manifest = model_manifest::get_official_manifest();
 
@@ -2876,7 +2939,7 @@ fn transcribe_meeting_samples(
 
     if let Some(info) = model_info {
         let model_path = models_dir.join(&info.filename);
-        let mut engine = state.whisper.lock().unwrap();
+        let mut engine = lock_or_recover(&state.whisper);
         let path_str = model_path.to_string_lossy().to_string();
         let loaded = if !engine.is_loaded() || engine.current_model_path() != Some(&path_str) {
             engine.load_model(&model_path).is_ok()
@@ -2925,7 +2988,7 @@ pub fn transcribe_live_meeting_chunk_cmd(
     is_user: Option<bool>,
 ) -> Result<Option<crate::meeting_service::MeetingSession>, String> {
     let samples = {
-        let audio = state.audio.lock().unwrap();
+        let audio = lock_or_recover(&state.audio);
         audio.drain_live_16k_chunk()
     };
     let them_samples = {
@@ -2964,9 +3027,17 @@ pub fn stop_meeting_recording_cmd(
         }
     }
     let samples = {
-        let mut audio = state.audio.lock().unwrap();
+        let mut audio = lock_or_recover(&state.audio);
         if audio.is_recording() {
             audio.stop_recording().unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    };
+
+    let them_samples = {
+        if let Ok(mut guard) = YOGURT_THEM_SAMPLES.lock() {
+            std::mem::take(&mut *guard)
         } else {
             Vec::new()
         }
@@ -2979,7 +3050,12 @@ pub fn stop_meeting_recording_cmd(
         .unwrap_or("You");
     let user_flag = is_user.unwrap_or_else(|| spk == "You");
     transcribe_meeting_samples(&state, &samples, spk, user_flag);
-    state.meeting.stop_meeting()
+    if !them_samples.is_empty() {
+        transcribe_meeting_samples(&state, &them_samples, "Attendee", false);
+    }
+    let session = state.meeting.stop_meeting()?;
+    let _ = persist_meeting_session(&state.store, &session, "completed");
+    Ok(session)
 }
 
 #[tauri::command]
@@ -2990,9 +3066,12 @@ pub fn update_meeting_utterance_speaker_cmd(
     speaker: String,
     is_user: bool,
 ) -> Result<crate::meeting_service::MeetingSession, String> {
-    state
+    let session = state
         .meeting
-        .update_utterance_speaker(&session_id, &utterance_id, speaker, is_user)
+        .update_utterance_speaker(&session_id, &utterance_id, speaker, is_user)?;
+    let status = if session.is_recording { "recording" } else { "completed" };
+    let _ = persist_meeting_session(&state.store, &session, status);
+    Ok(session)
 }
 
 #[tauri::command]
@@ -3009,7 +3088,9 @@ pub fn add_meeting_utterance_cmd(
     text: String,
     is_user: bool,
 ) -> Result<crate::meeting_service::MeetingSession, String> {
-    state.meeting.add_utterance(speaker, text, is_user)
+    let session = state.meeting.add_utterance(speaker, text, is_user)?;
+    let _ = persist_meeting_session(&state.store, &session, "recording");
+    Ok(session)
 }
 
 #[tauri::command]
@@ -3017,7 +3098,13 @@ pub fn generate_meeting_summary_cmd(
     state: State<'_, AppState>,
     session_id: String,
 ) -> Result<crate::meeting_service::MeetingSummary, String> {
-    state.meeting.generate_summary_for_session(&session_id)
+    let summary = state.meeting.generate_summary_for_session(&session_id)?;
+    if let Ok(Some(session)) = state.meeting.get_active_meeting() {
+        if session.id == session_id {
+            let _ = persist_meeting_session(&state.store, &session, "completed");
+        }
+    }
+    Ok(summary)
 }
 
 #[tauri::command]
@@ -3088,7 +3175,7 @@ pub fn transcribe_audio_file_cmd(
         return Err("Audio file contains no samples.".to_string());
     }
 
-    let settings = state.settings.lock().unwrap().clone();
+    let settings = lock_or_recover(&state.settings).clone();
     let models_dir = model_manager::get_voxquest_models_dir();
     let manifest = model_manifest::get_official_manifest();
     let model_info = manifest
@@ -3104,7 +3191,7 @@ pub fn transcribe_audio_file_cmd(
         .ok_or_else(|| "No Whisper model installed.".to_string())?;
 
     let model_path = models_dir.join(&model_info.filename);
-    let mut engine = state.whisper.lock().unwrap();
+    let mut engine = lock_or_recover(&state.whisper);
     let path_str = model_path.to_string_lossy().to_string();
     if !engine.is_loaded() || engine.current_model_path() != Some(&path_str) {
         engine.load_model(&model_path)?;
@@ -3132,5 +3219,221 @@ pub fn pick_audio_file_cmd() -> Result<Option<String>, String> {
         Ok(None)
     } else {
         Ok(Some(path))
+    }
+}
+
+fn persist_meeting_session(
+    store: &crate::store_service::StoreService,
+    session: &crate::meeting_service::MeetingSession,
+    status: &str,
+) -> Result<(), String> {
+    let summary_json = session
+        .summary
+        .as_ref()
+        .and_then(|s| serde_json::to_string(s).ok());
+    let ended_at_ms = if status == "completed" {
+        Some(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis() as i64,
+        )
+    } else {
+        None
+    };
+    store.upsert_meeting(&crate::store_service::MeetingRow {
+        id: session.id.clone(),
+        title: session.title.clone(),
+        platform: session.platform.clone(),
+        meeting_url: session.meeting_url.clone(),
+        status: status.to_string(),
+        started_at_ms: session.start_time_epoch_ms as i64,
+        ended_at_ms,
+        duration_seconds: session.duration_seconds as i64,
+        summary_json,
+    })?;
+    for (idx, u) in session.utterances.iter().enumerate() {
+        store.append_meeting_segment(&crate::store_service::MeetingSegmentRow {
+            id: u.id.clone(),
+            meeting_id: session.id.clone(),
+            speaker: u.speaker.clone(),
+            text: u.text.clone(),
+            timestamp_offset_secs: u.timestamp_offset_secs as i64,
+            is_user: u.is_user,
+            seq: idx as i64,
+        })?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn migrate_legacy_stores_cmd(
+    state: State<'_, AppState>,
+    payload: crate::store_service::LegacyMigrationPayload,
+) -> Result<crate::store_service::MigrationReport, String> {
+    state.store.migrate_legacy_payload(&payload)
+}
+
+#[tauri::command]
+pub fn list_tasks_cmd(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::store_service::TaskRecord>, String> {
+    state.store.list_tasks(false)
+}
+
+#[tauri::command]
+pub fn upsert_task_cmd(
+    state: State<'_, AppState>,
+    task: crate::store_service::TaskRecord,
+) -> Result<(), String> {
+    state.store.upsert_task(&task)
+}
+
+#[tauri::command]
+pub fn delete_task_cmd(state: State<'_, AppState>, id: String) -> Result<bool, String> {
+    state.store.soft_delete_task(&id)
+}
+
+#[tauri::command]
+pub fn list_commitments_cmd(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::store_service::CommitmentRecord>, String> {
+    state.store.list_commitments(false)
+}
+
+#[tauri::command]
+pub fn upsert_commitment_cmd(
+    state: State<'_, AppState>,
+    commitment: crate::store_service::CommitmentRecord,
+) -> Result<(), String> {
+    state.store.upsert_commitment(&commitment)
+}
+
+#[tauri::command]
+pub fn delete_commitment_cmd(state: State<'_, AppState>, id: String) -> Result<bool, String> {
+    state.store.soft_delete_commitment(&id)
+}
+
+#[tauri::command]
+pub fn list_reminders_cmd(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::store_service::ReminderRecord>, String> {
+    state.store.list_reminders(false)
+}
+
+#[tauri::command]
+pub fn upsert_reminder_cmd(
+    state: State<'_, AppState>,
+    reminder: crate::store_service::ReminderRecord,
+) -> Result<(), String> {
+    state.store.upsert_reminder(&reminder)
+}
+
+#[tauri::command]
+pub fn list_persisted_meetings_cmd(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::meeting_service::MeetingSession>, String> {
+    let rows = state.store.list_meetings_with_segments()?;
+    Ok(rows
+        .into_iter()
+        .map(|(m, segs)| crate::meeting_service::MeetingSession {
+            id: m.id,
+            title: m.title,
+            platform: m.platform,
+            meeting_url: m.meeting_url,
+            is_recording: m.status == "recording",
+            start_time_epoch_ms: m.started_at_ms.max(0) as u64,
+            duration_seconds: m.duration_seconds.max(0) as u64,
+            utterances: segs
+                .into_iter()
+                .map(|s| crate::meeting_service::MeetingUtterance {
+                    id: s.id,
+                    speaker: s.speaker,
+                    timestamp_offset_secs: s.timestamp_offset_secs.max(0) as u64,
+                    text: s.text,
+                    is_user: s.is_user,
+                })
+                .collect(),
+            summary: m
+                .summary_json
+                .as_deref()
+                .and_then(|j| serde_json::from_str(j).ok()),
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub fn delete_persisted_meeting_cmd(state: State<'_, AppState>, id: String) -> Result<bool, String> {
+    state.store.delete_meeting(&id)
+}
+
+#[tauri::command]
+pub fn execute_typed_action_cmd(
+    state: State<'_, AppState>,
+    utterance: String,
+    idempotency_key: Option<String>,
+    confirmed: Option<bool>,
+) -> Result<crate::typed_action_engine::ActionExecutionResult, String> {
+    let mut ctx = lock_or_recover(&state.conversation_ctx);
+    let planned = crate::typed_action_engine::plan_action_from_text(&utterance, &mut ctx, &state.store)?;
+    crate::typed_action_engine::execute_planned_action(
+        planned,
+        idempotency_key.as_deref(),
+        confirmed.unwrap_or(false),
+        &mut ctx,
+        &state.store,
+    )
+}
+
+#[tauri::command]
+pub fn confirm_pending_action_cmd(
+    state: State<'_, AppState>,
+    proposal_id: String,
+    approve: bool,
+) -> Result<crate::typed_action_engine::ActionExecutionResult, String> {
+    let mut ctx = lock_or_recover(&state.conversation_ctx);
+    let pending = ctx
+        .pending_confirmation
+        .clone()
+        .filter(|p| p.proposal_id == proposal_id)
+        .ok_or_else(|| "No matching pending confirmation found or proposal expired.".to_string())?;
+    if !approve {
+        ctx.pending_confirmation = None;
+        return Ok(crate::typed_action_engine::ActionExecutionResult {
+            execution_id: proposal_id,
+            status: crate::typed_action_engine::ExecutionStatus::Cancelled,
+            action_type: pending.action_type,
+            target_id: pending.target_id,
+            message: "Action cancelled by user.".to_string(),
+            verified: true,
+            matched_paths: Vec::new(),
+            clarification_candidates: Vec::new(),
+        });
+    }
+    let planned: crate::typed_action_engine::PlannedAction =
+        serde_json::from_str(&pending.payload_json)
+            .map_err(|e| format!("Invalid pending payload: {}", e))?;
+    crate::typed_action_engine::execute_planned_action(planned, None, true, &mut ctx, &state.store)
+}
+
+#[cfg(test)]
+mod lock_safety_tests {
+    use super::lock_or_recover;
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn test_lock_or_recover_survives_poisoned_mutex() {
+        let m = Arc::new(Mutex::new(42_u32));
+        let m_clone = Arc::clone(&m);
+        let _ = std::thread::spawn(move || {
+            let mut guard = m_clone.lock().unwrap();
+            *guard = 99;
+            panic!("simulated panic while holding mutex");
+        })
+        .join();
+
+        assert!(m.is_poisoned());
+        let guard = lock_or_recover(&m);
+        assert_eq!(*guard, 99);
     }
 }

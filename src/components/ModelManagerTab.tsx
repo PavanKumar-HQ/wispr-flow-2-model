@@ -27,36 +27,58 @@ export const ModelManagerTab: React.FC<ModelManagerProps> = ({
   autoRoutingEnabled = true,
   onToggleAutoRouting,
 }) => {
-  // Purpose-driven speech profile presentation (Zero internal model names in UI)
-  const getProfileMeta = (id: string) => {
-    switch (id) {
+  // Purpose-driven speech profile presentation with exact model names and use-cases
+  const getProfileMeta = (m: ModelInfo) => {
+    const sizeMb = Math.round(m.size_bytes / (1024 * 1024));
+    switch (m.id) {
+      case 'whisper-small-en-q5_1':
+        return {
+          title: 'Whisper Small EN Q5_1 — Developer & Technical Precision',
+          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
+          icon: ShieldCheck,
+          desc: m.description,
+        };
       case 'whisper-base-en-q5_1':
         return {
-          title: 'Instant English (Lightweight)',
-          tag: 'English • 57 MB • Instant',
+          title: 'Whisper Base EN Q5_1 — Instant Everyday Chat & Notes',
+          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
           icon: Gauge,
-          desc: 'Ultra-lightweight English model. Instant response (~140ms latency), lowest battery consumption, and zero heat.',
+          desc: m.description,
         };
       case 'whisper-base-q5_1':
         return {
-          title: 'Everyday Multilingual (Low RAM)',
-          tag: 'Multilingual • 59 MB',
+          title: 'Whisper Base Multilingual Q5_1 — Indic & Multi-Language',
+          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
           icon: Globe,
-          desc: 'Compact multilingual model with high precision and low memory footprint (~180 MB RAM).',
+          desc: m.description,
         };
       case 'whisper-tiny-q5_1':
         return {
-          title: 'Ultra-Low Power (Battery Saver)',
-          tag: 'Battery Saver • 32 MB',
+          title: 'Whisper Tiny Q5_1 — Ultra-Low Power Battery Saver',
+          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
           icon: Cpu,
-          desc: 'Ultra-quantized model with lowest footprint (~120 MB RAM), ideal for all-day battery life.',
+          desc: m.description,
+        };
+      case 'distil-whisper-small-en':
+        return {
+          title: 'Distil-Whisper Small EN — 6× Speed Long Dictations',
+          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
+          icon: Gauge,
+          desc: m.description,
+        };
+      case 'distil-whisper-medium-en':
+        return {
+          title: 'Distil-Whisper Medium EN — Studio Maximum Accuracy',
+          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
+          icon: Shield,
+          desc: m.description,
         };
       default:
         return {
-          title: 'General Speech Profile',
-          tag: 'Offline Speech',
+          title: `${m.name} (${m.id})`,
+          tag: `${m.id} • ${sizeMb} MB`,
           icon: Globe,
-          desc: 'High precision offline speech recognition running natively on your device.',
+          desc: m.description,
         };
     }
   };
@@ -103,7 +125,7 @@ export const ModelManagerTab: React.FC<ModelManagerProps> = ({
           const isCurrent = m.id === activeModelId;
           const prog = downloadProgress[m.id];
           const isDownloading = prog && prog.percent < 100;
-          const meta = getProfileMeta(m.id);
+          const meta = getProfileMeta(m);
           const Icon = meta.icon;
 
           return (

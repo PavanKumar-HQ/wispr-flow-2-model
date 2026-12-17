@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Link2, ExternalLink, Trash2, Clock, AlertTriangle } from 'lucide-react';
+import { Calendar, Link2, ExternalLink, Trash2, Clock, AlertTriangle, Mic } from 'lucide-react';
+import {
+  listCommitmentsFromSqlite,
+  upsertCommitmentInSqlite,
+  deleteCommitmentInSqlite,
+  type SqliteCommitmentRecord,
+} from '../../lib/sqliteStore';
 import {
   Commitment,
   findScheduleConflicts,
@@ -13,6 +19,7 @@ export const ScheduleWidget: React.FC = () => {
   const [selectedDuration, setSelectedDuration] = useState<number>(30);
   const [urlInput, setUrlInput] = useState<string>('');
   const [slotPreviewTime, setSlotPreviewTime] = useState<string>('');
+  const [showKeywords, setShowKeywords] = useState<boolean>(false);
 
   const [commitments, setCommitments] = useState<Commitment[]>(() => {
     try {
@@ -38,15 +45,44 @@ export const ScheduleWidget: React.FC = () => {
     ];
   });
 
+  const toSqliteCommitment = (c: Commitment): SqliteCommitmentRecord => ({
+    id: c.id,
+    title: c.title,
+    platform: c.platform,
+    meeting_url: c.url ?? null,
+    start_at_ms: null,
+    duration_mins: c.durationMins,
+    day_key: c.dayKey ?? null,
+    time_str: c.timeStr ?? null,
+    status: 'scheduled',
+    source: 'voxquest_ui',
+    created_at_ms: Date.now(),
+    updated_at_ms: Date.now(),
+    deleted_at_ms: null,
+  });
+
   useEffect(() => {
-    const reload = () => {
-      try {
-        const stored = localStorage.getItem('voxquest_saved_commitments');
-        if (stored) setCommitments(JSON.parse(stored));
-      } catch {}
+    const loadFromSqlite = () => {
+      listCommitmentsFromSqlite()
+        .then((rows) => {
+          if (!Array.isArray(rows) || rows.length === 0) return;
+          setCommitments(
+            rows.map((r) => ({
+              id: r.id,
+              title: r.title,
+              platform: (r.platform === 'Zoom' || r.platform === 'Focus Slot' ? r.platform : 'Google Meet') as Commitment['platform'],
+              url: r.meeting_url ?? '',
+              durationMins: r.duration_mins,
+              timeStr: r.time_str ?? 'Scheduled',
+              dayKey: r.day_key ?? undefined,
+            }))
+          );
+        })
+        .catch((e) => console.warn('SQLite commitments load failed:', e));
     };
-    window.addEventListener('voxquest-utility-updated', reload);
-    return () => window.removeEventListener('voxquest-utility-updated', reload);
+    loadFromSqlite();
+    window.addEventListener('voxquest-utility-updated', loadFromSqlite);
+    return () => window.removeEventListener('voxquest-utility-updated', loadFromSqlite);
   }, []);
 
   useEffect(() => {
@@ -74,10 +110,15 @@ export const ScheduleWidget: React.FC = () => {
     const updated = [newCommitment, ...commitments];
     setCommitments(updated);
     setUrlInput('');
-    try {
-      localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Save commitments failed:', e);
+    upsertCommitmentInSqlite(toSqliteCommitment(newCommitment)).catch((e) =>
+      console.warn('SQLite commitment upsert failed:', e)
+    );
+    if (localStorage.getItem('voxquest_sqlite_v2_migrated') !== '1') {
+      try {
+        localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
+      } catch (e) {
+        console.warn('Save commitments failed:', e);
+      }
     }
   };
 
@@ -101,10 +142,13 @@ export const ScheduleWidget: React.FC = () => {
   const handleDelete = (id: string) => {
     const updated = commitments.filter((c) => c.id !== id);
     setCommitments(updated);
-    try {
-      localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Save commitments failed:', e);
+    deleteCommitmentInSqlite(id).catch((e) => console.warn('SQLite commitment delete failed:', e));
+    if (localStorage.getItem('voxquest_sqlite_v2_migrated') !== '1') {
+      try {
+        localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
+      } catch (e) {
+        console.warn('Save commitments failed:', e);
+      }
     }
   };
 
@@ -119,16 +163,43 @@ export const ScheduleWidget: React.FC = () => {
       data-tauri-no-drag
       className="bg-white dark:bg-darkTealSurface rounded-2xl p-3.5 border border-charcoal/15 dark:border-darkTealBorder shadow-sm space-y-2.5"
     >
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-xs gap-2">
         <div className="flex items-center gap-1.5 font-bold text-darkTeal dark:text-cream">
           <Calendar className="w-3.5 h-3.5 text-terracotta" />
           <span>Schedule & Commitments</span>
         </div>
-        <div className="flex items-center gap-1 text-[10px] text-charcoal/60 dark:text-sage font-medium">
-          <Clock className="w-3 h-3 text-charcoal/40 dark:text-sage/60" />
-          <span>Slot: {slotPreviewTime}</span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowKeywords((v) => !v)}
+            className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-all active:scale-95 cursor-pointer ${
+              showKeywords
+                ? 'bg-darkTeal text-cream border-darkTeal dark:bg-darkTealAccent'
+                : 'bg-stone-100 dark:bg-darkTealCanvas text-darkTeal dark:text-mint border-charcoal/15 dark:border-darkTealBorder hover:bg-stone-200'
+            }`}
+            title="Show supported voice scheduling keywords"
+          >
+            <Mic className="w-2.5 h-2.5" />
+            <span>Keywords</span>
+          </button>
+          <div className="flex items-center gap-1 text-[10px] text-charcoal/60 dark:text-sage font-medium">
+            <Clock className="w-3 h-3 text-charcoal/40 dark:text-sage/60" />
+            <span>Slot: {slotPreviewTime}</span>
+          </div>
         </div>
       </div>
+
+      {showKeywords && (
+        <div className="p-2.5 rounded-xl bg-[#F6F6F2] dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-[10px] text-charcoal/80 dark:text-cream/85 space-y-1">
+          <div className="font-bold text-darkTeal dark:text-mint">Supported Voice Scheduling Keywords</div>
+          <ul className="space-y-0.5 list-disc list-inside font-mono text-[9.5px]">
+            <li>&ldquo;Schedule my meeting at 3 p.m. on Dec 20&rdquo;</li>
+            <li>&ldquo;Set a time for team sync at 11:15 am tomorrow&rdquo;</li>
+            <li>&ldquo;Remind me to call Alex on 20th Dec at 9 a.m.&rdquo;</li>
+            <li>&ldquo;Schedule a call in 3 days at 2 pm&rdquo; / &ldquo;Set timer for 10 min&rdquo;</li>
+          </ul>
+        </div>
+      )}
 
       {/* Custom minute input + subtle quick shortcuts (no boxy/pill clutter) */}
       <div className="flex items-center justify-between gap-3 py-1 border-b border-charcoal/10 dark:border-darkTealBorder">
@@ -165,16 +236,16 @@ export const ScheduleWidget: React.FC = () => {
           <span className="text-[11px] text-charcoal/60 dark:text-sage">min</span>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-medium">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium">
           {[15, 30, 45, 60].map((dur) => (
             <button
               key={dur}
               type="button"
               onClick={() => setSelectedDuration(dur)}
-              className={`px-1 py-0.5 transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all active:scale-95 cursor-pointer ${
                 selectedDuration === dur
-                  ? 'text-darkTeal dark:text-amber font-bold underline decoration-2 underline-offset-4'
-                  : 'text-charcoal/50 dark:text-sage/70 hover:text-darkTeal'
+                  ? 'bg-darkTeal text-cream border-darkTeal dark:bg-darkTealAccent dark:border-darkTealAccent shadow-xs'
+                  : 'bg-stone-100 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/40 hover:text-darkTeal dark:hover:text-cream'
               }`}
             >
               {dur}m

@@ -158,14 +158,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </h3>
 
           <div className="space-y-3">
-            <label className="flex items-start gap-2.5 cursor-pointer">
+            <label className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+              settings.insertion_policy === 'original_destination'
+                ? 'border-darkTeal/40 dark:border-mint/40 bg-darkTeal/[0.03] dark:bg-darkTealElevated/60'
+                : 'border-charcoal/10 dark:border-darkTealBorder hover:border-charcoal/25'
+            }`}>
               <input
                 type="radio"
                 name="insertion_policy"
                 value="original_destination"
                 checked={settings.insertion_policy === 'original_destination'}
                 onChange={() => handleChange('insertion_policy', 'original_destination')}
-                className="mt-0.5 text-darkTeal focus:ring-darkTeal"
+                className="mt-0.5 w-4 h-4 shrink-0 accent-[#07514C] dark:accent-[#34A89E]"
               />
               <div>
                 <span className="text-xs font-bold text-charcoal dark:text-cream">
@@ -177,14 +181,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </div>
             </label>
 
-            <label className="flex items-start gap-2.5 cursor-pointer">
+            <label className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+              settings.insertion_policy === 'active_at_stop'
+                ? 'border-darkTeal/40 dark:border-mint/40 bg-darkTeal/[0.03] dark:bg-darkTealElevated/60'
+                : 'border-charcoal/10 dark:border-darkTealBorder hover:border-charcoal/25'
+            }`}>
               <input
                 type="radio"
                 name="insertion_policy"
                 value="active_at_stop"
                 checked={settings.insertion_policy === 'active_at_stop'}
                 onChange={() => handleChange('insertion_policy', 'active_at_stop')}
-                className="mt-0.5 text-darkTeal focus:ring-darkTeal"
+                className="mt-0.5 w-4 h-4 shrink-0 accent-[#07514C] dark:accent-[#34A89E]"
               />
               <div>
                 <span className="text-xs font-bold text-charcoal dark:text-cream">
@@ -198,12 +206,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
             {/* Destination Edit Sync Toggle */}
             <div className="pt-2 border-t border-charcoal/10 dark:border-darkTealBorder">
-              <label className="flex items-start gap-2.5 cursor-pointer">
+              <label className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-stone-50 dark:hover:bg-darkTealElevated/40 transition-colors cursor-pointer">
                 <input
                   type="checkbox"
                   checked={settings.enable_destination_sync ?? true}
                   onChange={(e) => handleChange('enable_destination_sync', e.target.checked)}
-                  className="mt-0.5 text-darkTeal focus:ring-darkTeal rounded"
+                  className="mt-0.5 w-4 h-4 shrink-0 accent-[#07514C] dark:accent-[#34A89E] rounded"
                 />
                 <div>
                   <span className="text-xs font-bold text-charcoal dark:text-cream">
@@ -231,7 +239,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 {settings.shortcut !== 'CommandOrControl+Shift+Space' && (
                   <button
                     onClick={() => handleChange('shortcut', 'CommandOrControl+Shift+Space')}
-                    className="text-[10px] text-charcoal/80 dark:text-cream/80 hover:text-darkTeal dark:hover:text-mint flex items-center gap-1 font-semibold px-2 py-0.5 rounded-lg border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated hover:bg-neutral-50 dark:hover:bg-darkTealCanvas shadow-xs transition-all active:scale-95 cursor-pointer"
+                    className="text-[10px] text-darkTeal dark:text-cream flex items-center gap-1 font-bold px-2.5 py-1 rounded-lg border border-[#C8C8BC] dark:border-darkTealBorder bg-[#F6F6F2] dark:bg-darkTealElevated hover:bg-[#EBEBE3] dark:hover:bg-darkTealCanvas shadow-xs transition-all active:scale-95 cursor-pointer"
                     title="Reset to default ⌘ ⇧ Space"
                   >
                     <RotateCcw className="w-2.5 h-2.5" />
@@ -275,7 +283,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         </kbd>
                       ))}
                     </div>
-                    <span className="text-[10px] text-charcoal/60 dark:text-sage group-hover:text-darkTeal dark:group-hover:text-mint font-sans font-semibold">
+                    <span className="text-[10px] text-darkTeal dark:text-mint font-sans font-bold px-2 py-0.5 rounded-md bg-white dark:bg-darkTealElevated border border-[#D1D1C5] dark:border-darkTealBorder">
                       Click to Rebind
                     </span>
                   </button>
@@ -326,10 +334,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <button
                 type="button"
                 onClick={() => handleChange('interaction_mode', 'push_to_talk')}
-                className={`p-3.5 rounded-xl border text-left transition-all relative flex flex-col justify-between shadow-xs active:scale-98 cursor-pointer ${
+                className={`p-3.5 rounded-xl border-2 text-left transition-all relative flex flex-col justify-between shadow-xs active:scale-98 cursor-pointer ${
                   settings.interaction_mode === 'push_to_talk'
-                    ? 'border-darkTeal dark:border-mint bg-darkTeal/5 dark:bg-darkTealElevated ring-2 ring-darkTeal/20 dark:ring-mint/30 shadow-xs'
-                    : 'border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealCanvas hover:border-charcoal/40 dark:hover:border-mint/40 hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated'
+                    ? 'border-darkTeal dark:border-mint bg-[#EAF2F1] dark:bg-darkTealElevated shadow-xs'
+                    : 'border-[#D1D1C5] dark:border-darkTealBorder bg-[#FAF9F5] dark:bg-darkTealCanvas hover:border-darkTeal/50 dark:hover:border-mint/40 hover:bg-[#F3F2EC] dark:hover:bg-darkTealElevated'
                 }`}
               >
                 <div className="space-y-1">
@@ -356,10 +364,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <button
                 type="button"
                 onClick={() => handleChange('interaction_mode', 'toggle')}
-                className={`p-3.5 rounded-xl border text-left transition-all relative flex flex-col justify-between shadow-xs active:scale-98 cursor-pointer ${
+                className={`p-3.5 rounded-xl border-2 text-left transition-all relative flex flex-col justify-between shadow-xs active:scale-98 cursor-pointer ${
                   settings.interaction_mode !== 'push_to_talk'
-                    ? 'border-darkTeal dark:border-mint bg-darkTeal/5 dark:bg-darkTealElevated ring-2 ring-darkTeal/20 dark:ring-mint/30 shadow-xs'
-                    : 'border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealCanvas hover:border-charcoal/40 dark:hover:border-mint/40 hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated'
+                    ? 'border-darkTeal dark:border-mint bg-[#EAF2F1] dark:bg-darkTealElevated shadow-xs'
+                    : 'border-[#D1D1C5] dark:border-darkTealBorder bg-[#FAF9F5] dark:bg-darkTealCanvas hover:border-darkTeal/50 dark:hover:border-mint/40 hover:bg-[#F3F2EC] dark:hover:bg-darkTealElevated'
                 }`}
               >
                 <div className="space-y-1">
@@ -402,10 +410,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <button
               type="button"
               onClick={() => handleOverlayModeChange('both')}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
                 overlayMode === 'both'
-                  ? 'border-darkTeal dark:border-mint bg-darkTeal/5 dark:bg-darkTealElevated ring-2 ring-darkTeal/20 dark:ring-mint/30'
-                  : 'border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealCanvas hover:border-charcoal/40'
+                  ? 'border-darkTeal dark:border-mint bg-[#EAF2F1] dark:bg-darkTealElevated'
+                  : 'border-[#D1D1C5] dark:border-darkTealBorder bg-[#FAF9F5] dark:bg-darkTealCanvas hover:border-darkTeal/50 hover:bg-[#F3F2EC]'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
@@ -421,10 +429,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <button
               type="button"
               onClick={() => handleOverlayModeChange('pill')}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
                 overlayMode === 'pill'
-                  ? 'border-darkTeal dark:border-mint bg-darkTeal/5 dark:bg-darkTealElevated ring-2 ring-darkTeal/20 dark:ring-mint/30'
-                  : 'border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealCanvas hover:border-charcoal/40'
+                  ? 'border-darkTeal dark:border-mint bg-[#EAF2F1] dark:bg-darkTealElevated'
+                  : 'border-[#D1D1C5] dark:border-darkTealBorder bg-[#FAF9F5] dark:bg-darkTealCanvas hover:border-darkTeal/50 hover:bg-[#F3F2EC]'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
@@ -440,10 +448,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <button
               type="button"
               onClick={() => handleOverlayModeChange('robot')}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
                 overlayMode === 'robot'
-                  ? 'border-darkTeal dark:border-mint bg-darkTeal/5 dark:bg-darkTealElevated ring-2 ring-darkTeal/20 dark:ring-mint/30'
-                  : 'border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealCanvas hover:border-charcoal/40'
+                  ? 'border-darkTeal dark:border-mint bg-[#EAF2F1] dark:bg-darkTealElevated'
+                  : 'border-[#D1D1C5] dark:border-darkTealBorder bg-[#FAF9F5] dark:bg-darkTealCanvas hover:border-darkTeal/50 hover:bg-[#F3F2EC]'
               }`}
             >
               <div className="flex items-center justify-between mb-1">

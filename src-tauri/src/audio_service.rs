@@ -401,14 +401,14 @@ pub fn evaluate_speech_gate(samples: &[f32], sample_rate: u32) -> SpeechGateResu
     for chunk in samples.chunks_exact(frame_size) {
         let f_rms = (chunk.iter().map(|&s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
         let f_peak = chunk.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
-        if f_rms >= 0.0025 || f_peak >= 0.012 {
+        if f_rms >= 0.0012 || f_peak >= 0.006 {
             active_frames += 1;
         }
     }
 
-    // Require at least 4 active 20ms frames (80ms) and meaningful overall energy
-    // to reject ambient mic noise floor and isolated clicks that cause Whisper hallucinations.
-    if active_frames < 4 || rms < 0.0015 {
+    // Require at least 3 active 20ms frames (60ms) to reject isolated clicks/hum
+    // while preserving soft speech and longer recordings containing natural pauses.
+    if active_frames < 3 || (rms < 0.0004 && peak < 0.006) {
         return SpeechGateResult {
             allowed: false,
             reason: "below_speech_floor",

@@ -407,7 +407,7 @@ export const TrainModelTab: React.FC<TrainModelTabProps> = ({ session, onToggleD
       </div>
 
       {/* Domain Selection Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+      <div className="flex flex-wrap items-center gap-1.5 py-1">
         {[
           { id: 'all', label: 'All Sentences' },
           { id: 'devops', label: 'Architecture & Cloud' },

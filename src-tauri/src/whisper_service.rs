@@ -114,68 +114,110 @@ impl WhisperEngine {
             audio_data
         };
 
-        // Reuse persistent state to keep Metal GPU shaders and buffers warm across sessions
-        let state = if let Some(ref mut s) = self.state {
-            s
-        } else {
-            let ctx = self.context.as_ref().unwrap();
-            let new_state = ctx.create_state()
-                .map_err(|e| format!("Whisper state creation failed: {:?}", e))?;
-            self.state = Some(new_state);
-            self.state.as_mut().unwrap()
-        };
-
-        // Balanced BeamSearch (beam_size: 2) for accurate fast speech & Indian English cadence
-        // while keeping Apple Silicon Metal latency low
-        let mut params = FullParams::new(SamplingStrategy::BeamSearch {
-            beam_size: 2,
-            patience: -1.0,
-        });
-        params.set_print_progress(false);
-        params.set_print_special(false);
-        params.set_print_realtime(false);
-        params.set_print_timestamps(false);
-        params.set_translate(false);
-        // Isolate short sessions & wake-word checks (no [_PREV_] bleed), while preserving
-        // intra-session context for long dictations (>30s) that span multiple 30s chunks.
-        let is_long_audio = audio_data.len() > 16000 * 30;
-        params.set_no_context(!is_long_audio);
-        params.set_single_segment(false);
-        params.set_suppress_blank(true);
-        params.set_suppress_nst(true);
-        // Balanced thresholds: capture clear speech while rejecting low-volume noise/hallucinations
-        params.set_no_speech_thold(0.65);
-        params.set_logprob_thold(-1.20);
-        params.set_entropy_thold(2.40);
-        params.set_temperature(0.0);
-        // Allow standard temperature fallback so borderline 30s chunks aren't skipped
-        params.set_temperature_inc(0.2);
-        // "Race to sleep" threading: use optimal cores (up to 4) so inference finishes rapidly and returns CPU/GPU to low-power idle
-        let avail = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-        let n_threads = self.max_threads.unwrap_or(4).min(avail as u32).clamp(2, 4);
-        params.set_n_threads(n_threads as i32);
-
-        if let Some(prompt) = initial_prompt {
-            if !prompt.trim().is_empty() {
-                params.set_initial_prompt(prompt);
-            }
-        }
-
         // Map regional English variants (en-IN, en-US) to "en", preserve Indic/multilingual codes, and allow "auto" detection
         let lang_code = match language {
             Some("en-IN") | Some("en-US") | Some("en") => "en",
             Some(l) if !l.is_empty() && l != "auto" => l,
             _ => "auto",
         };
+        let avail = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+        let n_threads = self.max_threads.unwrap_or(4).min(avail as u32).clamp(2, 4) as i32;
+
+        // Reuse persistent state to keep Metal GPU shaders and buffers warm across sessions
+        if self.state.is_none() {
+            let ctx = self.context.as_ref().unwrap();
+            let new_state = ctx.create_state()
+                .map_err(|e| format!("Whisper state creation failed: {:?}", e))?;
+            self.state = Some(new_state);
+        }
+        let state = self.state.as_mut().unwrap();
+        self.last_used_at = Some(std::time::Instant::now());
+
+        // For long dictations (> 28s), split at quiet energy valleys (~25s chunks) so
+        // whisper.cpp never drops 30s windows or bleeds decoder state across long sessions.
+        const LONG_THRESHOLD_SAMPLES: usize = 16000 * 28;
+        if audio_input.len() <= LONG_THRESHOLD_SAMPLES {
+            return Self::transcribe_chunk(state, audio_input, lang_code, initial_prompt, n_threads, false);
+        }
+
+        let chunks = split_audio_at_silence(audio_input, 16000 * 25, 16000 * 3);
+        let mut combined = String::new();
+        let mut rolling_prompt = initial_prompt.map(|p| p.to_string());
+
+        for chunk in chunks {
+            let chunk_gate = crate::audio_service::evaluate_speech_gate(chunk, 16000);
+            if !chunk_gate.allowed {
+                continue;
+            }
+            let text = Self::transcribe_chunk(
+                state,
+                chunk,
+                lang_code,
+                rolling_prompt.as_deref(),
+                n_threads,
+                true,
+            )?;
+            if !text.is_empty() {
+                if !combined.is_empty() && !combined.ends_with(' ') {
+                    combined.push(' ');
+                }
+                combined.push_str(&text);
+                // Carry only the last 8 words into the next chunk as light continuity hint
+                let tail: Vec<&str> = combined.split_whitespace().rev().take(8).collect();
+                let tail_hint = tail.into_iter().rev().collect::<Vec<_>>().join(" ");
+                if !tail_hint.is_empty() {
+                    rolling_prompt = Some(tail_hint);
+                }
+            }
+        }
+
+        Ok(combined.trim().to_string())
+    }
+
+    fn transcribe_chunk(
+        state: &mut WhisperState,
+        chunk: &[f32],
+        lang_code: &str,
+        prompt: Option<&str>,
+        n_threads: i32,
+        is_chunked_long: bool,
+    ) -> Result<String, String> {
+        let strategy = if is_chunked_long {
+            // Greedy(1) is ~2x faster per chunk on long multi-minute dictations while no_context(true) prevents loops
+            SamplingStrategy::Greedy { best_of: 1 }
+        } else {
+            SamplingStrategy::BeamSearch {
+                beam_size: 3,
+                patience: -1.0,
+            }
+        };
+        let mut params = FullParams::new(strategy);
+        params.set_print_progress(false);
+        params.set_print_special(false);
+        params.set_print_realtime(false);
+        params.set_print_timestamps(false);
+        params.set_translate(false);
+        params.set_no_context(true);
+        params.set_single_segment(false);
+        params.set_suppress_blank(true);
+        params.set_suppress_nst(true);
+        params.set_no_speech_thold(0.78);
+        params.set_logprob_thold(-1.50);
+        params.set_entropy_thold(2.40);
+        params.set_temperature(0.0);
+        params.set_temperature_inc(0.2);
+        params.set_n_threads(n_threads);
+        if let Some(p) = prompt {
+            if !p.trim().is_empty() {
+                params.set_initial_prompt(p);
+            }
+        }
         params.set_language(Some(lang_code));
 
-        // Run local native whisper.cpp inference using persistent reusable state
-        self.last_used_at = Some(std::time::Instant::now());
-        state.full(params, audio_input)
+        state.full(params, chunk)
             .map_err(|e| format!("Whisper inference execution failed: {:?}", e))?;
 
         let num_segments = state.full_n_segments();
-
         let mut transcript = String::new();
         let mut last_segment_clean = String::new();
         for i in 0..num_segments {
@@ -183,15 +225,13 @@ impl WhisperEngine {
                 let t0 = segment.start_timestamp();
                 let t1 = segment.end_timestamp();
                 if t1 <= t0 && t0 > 0 {
-                    continue; // Skip degenerate zero-duration segment
+                    continue;
                 }
                 if let Ok(text) = segment.to_str() {
                     let clean = text.trim();
                     if clean.is_empty() {
                         continue;
                     }
-                    // Whisper decoding loop detection:
-                    // If the current segment's text is identical to the previous segment, it is a loop artifact. Skip it!
                     if !last_segment_clean.is_empty() && clean.eq_ignore_ascii_case(&last_segment_clean) {
                         continue;
                     }
@@ -206,6 +246,47 @@ impl WhisperEngine {
 
         Ok(transcript.trim().to_string())
     }
+}
+
+/// Splits long 16kHz audio near `target_chunk_len` by finding the quietest 20ms valley
+/// within `±search_radius` samples so words are not cut mid-syllable.
+pub fn split_audio_at_silence(samples: &[f32], target_chunk_len: usize, search_radius: usize) -> Vec<&[f32]> {
+    if samples.len() <= target_chunk_len || target_chunk_len < 320 {
+        return vec![samples];
+    }
+
+    const FRAME_LEN: usize = 320; // 20ms at 16kHz
+    let mut chunks = Vec::new();
+    let mut start = 0usize;
+
+    while start < samples.len() {
+        let remaining = samples.len() - start;
+        if remaining <= target_chunk_len + search_radius {
+            chunks.push(&samples[start..]);
+            break;
+        }
+
+        let nominal = start + target_chunk_len;
+        let win_start = nominal.saturating_sub(search_radius).max(start + FRAME_LEN);
+        let win_end = (nominal + search_radius).min(samples.len().saturating_sub(FRAME_LEN));
+
+        let mut best_split = nominal;
+        let mut min_energy = f32::MAX;
+        let mut pos = win_start;
+        while pos + FRAME_LEN <= win_end {
+            let energy: f32 = samples[pos..pos + FRAME_LEN].iter().map(|&s| s * s).sum();
+            if energy < min_energy {
+                min_energy = energy;
+                best_split = pos + FRAME_LEN / 2;
+            }
+            pos += FRAME_LEN;
+        }
+
+        chunks.push(&samples[start..best_split]);
+        start = best_split;
+    }
+
+    chunks
 }
 
 impl AsrEngine for WhisperEngine {
@@ -251,5 +332,21 @@ mod tests {
         assert!(err.is_err(), "Unloaded engine must return Err");
         dyn_engine.unload();
         assert!(!dyn_engine.is_loaded());
+    }
+
+    #[test]
+    fn test_split_audio_at_silence_long_recording() {
+        let mut audio = vec![0.1f32; 16000 * 65];
+        for i in (16000 * 24)..(16000 * 24 + 3200) {
+            audio[i] = 0.0;
+        }
+        for i in (16000 * 49)..(16000 * 49 + 3200) {
+            audio[i] = 0.0;
+        }
+        let chunks = split_audio_at_silence(&audio, 16000 * 25, 16000 * 3);
+        assert!(chunks.len() >= 2);
+        let total_len: usize = chunks.iter().map(|c| c.len()).sum();
+        assert_eq!(total_len, audio.len(), "Splitting must preserve 100% of samples");
+        assert!(chunks[0].len() >= 16000 * 24 && chunks[0].len() <= 16000 * 24 + 3200);
     }
 }

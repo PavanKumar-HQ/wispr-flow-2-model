@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { safeInvoke, safeListen, isNativeTauri } from './lib/ipc';
 import { Mascot } from './components/Mascot';
 import { FloatingPill } from './components/FloatingPill';
@@ -13,7 +13,9 @@ import { TrainModelTab } from './components/TrainModelTab';
 import { UtilitiesTab } from './components/UtilitiesTab';
 import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
-import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X } from 'lucide-react';
+import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, CheckSquare, HardDrive } from 'lucide-react';
+
+const SaralApp = lazy(() => import('./saral/App'));
 import { applyTheme } from './lib/theme';
 import {
   Commitment,
@@ -49,7 +51,7 @@ export default function App() {
     }
   }, [isOverlayWindow, isPillOnlyWindow, isCompanionWindow]);
 
-  const [activeTab, setActiveTab] = useState<'home' | 'meetings' | 'utilities' | 'train' | 'quests' | 'insights' | 'models' | 'dictionary' | 'history' | 'settings'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'meetings' | 'utilities' | 'saral' | 'train' | 'quests' | 'insights' | 'models' | 'dictionary' | 'history' | 'settings'>('home');
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
@@ -305,6 +307,7 @@ export default function App() {
       day_offset?: number | null;
       duration_min?: number | null;
       duration_sec?: number | null;
+      target_date?: string | null;
     }>('voxquest-voice-utility', async (e) => {
       const payload = e.payload;
       if (!payload) return;
@@ -319,14 +322,17 @@ export default function App() {
           const triggerAtMs =
             offsetMs > 0
               ? now.getTime() + offsetMs
-              : !payload.time_str
+              : !payload.time_str && !payload.target_date && !payload.day_offset
               ? now.getTime() + 15 * 60000
               : undefined;
           const targetDate = triggerAtMs ? new Date(triggerAtMs) : new Date(now.getTime());
-          if (payload.day_offset && payload.day_offset > 0) {
+          if (payload.target_date) {
+            const [y, m, d] = payload.target_date.split('-').map(Number);
+            if (y && m && d) targetDate.setFullYear(y, m - 1, d);
+          } else if (payload.day_offset && payload.day_offset > 0) {
             targetDate.setDate(targetDate.getDate() + payload.day_offset);
           }
-          const dateStr = toLocalYmd(targetDate);
+          const dateStr = payload.target_date || toLocalYmd(targetDate);
           const timeStr =
             payload.time_str ||
             `${String(targetDate.getHours()).padStart(2, '0')}:${String(targetDate.getMinutes()).padStart(2, '0')}`;
@@ -384,9 +390,15 @@ export default function App() {
           const stored = localStorage.getItem('voxquest_saved_commitments');
           const list: Commitment[] = stored ? JSON.parse(stored) : [];
           const isZoom = payload.label.toLowerCase().includes('zoom');
-          const dayOffset = payload.day_offset === 1 ? 1 : 0;
-          const dayPrefix = dayOffset === 1 ? 'Tomorrow' : 'Today';
-          const dayKey = getLocalDayKey(dayOffset);
+          const dayOffset = typeof payload.day_offset === 'number' && payload.day_offset > 0 ? payload.day_offset : 0;
+          const dayKey = payload.target_date || getLocalDayKey(dayOffset);
+          const dayPrefix = payload.target_date
+            ? payload.target_date
+            : dayOffset === 0
+            ? 'Today'
+            : dayOffset === 1
+            ? 'Tomorrow'
+            : `In ${dayOffset}d`;
           const startMinutes =
             parseTimeToMinutes(rawTimeStr) ?? now.getHours() * 60 + now.getMinutes();
 
@@ -696,7 +708,7 @@ export default function App() {
 
   const loadHistory = async () => {
     try {
-      const res = await safeInvoke<HistoryRecord[]>('get_history', { limit: 50 });
+      const res = await safeInvoke<HistoryRecord[]>('get_history', { limit: 1000 });
       setHistory(res);
     } catch (e) {
       console.error(e);
@@ -849,10 +861,13 @@ export default function App() {
     (h) => h.status === 'recovery_required' || h.status === 'uncertain' || h.status === 'failed'
   ).length;
 
+  const isFullWorkspace = activeTab === 'saral';
+
   return (
     <div className="flex h-screen bg-cream dark:bg-darkTealCanvas text-charcoal dark:text-cream overflow-hidden font-sans">
-      {/* Left Sidebar (Responsive Width: compact on small screens, full on desktop) */}
-      <aside className="w-16 sm:w-20 md:w-56 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex flex-col justify-between p-2 sm:p-3 md:p-4 select-none shrink-0 h-full transition-all">
+      {/* Left Sidebar (hidden in full-screen sub-apps like Saral & Mac Cleaner to prevent double-sidebar congestion) */}
+      {!isFullWorkspace && (
+      <aside className="relative z-50 w-16 sm:w-20 md:w-56 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex flex-col justify-between p-2 sm:p-3 md:p-4 select-none shrink-0 h-full transition-all">
         <div className="space-y-4 md:space-y-6">
           {/* Logo / Brand Header */}
           <div className="flex items-center justify-center md:justify-start gap-2.5 px-1 md:px-2 pt-1">
@@ -870,6 +885,7 @@ export default function App() {
             {[
               { id: 'home', label: 'Home', icon: Home },
               { id: 'meetings', label: 'Meetings', icon: Video },
+              { id: 'saral', label: 'Saral Tasks OS', icon: CheckSquare },
               { id: 'utilities', label: 'Utilities', icon: LayoutGrid },
               { id: 'train', label: 'Train the Model', icon: GraduationCap },
               { id: 'insights', label: 'Insights', icon: BarChart2 },
@@ -936,10 +952,35 @@ export default function App() {
           </div>
         </div>
       </aside>
+      )}
 
-      {/* Main Tab Content (Fluid Responsive Padding) */}
-      <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6 md:px-8 md:py-8 bg-cream dark:bg-darkTealCanvas">
-        <div className="max-w-5xl mx-auto w-full">
+      {/* Main Tab Content (Full-bleed in Saral/Cleaner workspaces; fluid padded container otherwise) */}
+      <main className={isFullWorkspace ? 'flex-1 flex flex-col overflow-hidden bg-cream dark:bg-darkTealCanvas' : 'flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6 md:px-8 md:py-8 bg-cream dark:bg-darkTealCanvas'}>
+        {isFullWorkspace && (
+          <header className="shrink-0 h-10 px-4 bg-[#EBEBE4] dark:bg-darkTealSurface border-b border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-darkTeal text-white text-xs font-bold hover:bg-[#0D6E67] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber cursor-pointer"
+            >
+              <span>← Back to VoxQuest</span>
+            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('saral')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                  activeTab === 'saral'
+                    ? 'bg-darkTeal text-white border-darkTeal'
+                    : 'bg-[#F5F5F0] dark:bg-darkTealElevated text-charcoal dark:text-cream border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal'
+                }`}
+              >
+                Saral Tasks OS
+              </button>
+            </div>
+          </header>
+        )}
+        <div className={isFullWorkspace ? 'flex-1 min-h-0 overflow-hidden w-full' : 'max-w-5xl mx-auto w-full'}>
           {updateAvailableVersion && (
             <div className="mb-4 p-3 bg-darkTeal text-white rounded-xl shadow-xs flex items-center justify-between gap-3 text-xs font-semibold animate-fadeIn">
               <div className="flex items-center gap-2">
@@ -974,6 +1015,14 @@ export default function App() {
           )}
 
           {activeTab === 'meetings' && <MeetingAssistantTab />}
+
+          {activeTab === 'saral' && (
+            <div className="h-full w-full overflow-hidden relative" style={{ transform: 'translateZ(0)' }}>
+              <Suspense fallback={<div className="p-8 text-xs font-mono text-charcoal/60">Loading Saral Life OS...</div>}>
+                <SaralApp />
+              </Suspense>
+            </div>
+          )}
 
           {activeTab === 'utilities' && (
             <UtilitiesTab

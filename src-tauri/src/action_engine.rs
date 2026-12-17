@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct VoiceUtilityPayload {
     pub kind: String, // "reminder" | "schedule" | "timer" | ...
     pub label: String,
@@ -19,6 +19,8 @@ pub struct VoiceUtilityPayload {
     pub duration_min: Option<u32>,
     #[serde(default)]
     pub duration_sec: Option<u32>,
+    #[serde(default)]
+    pub target_date: Option<String>, // "YYYY-MM-DD"
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -64,8 +66,20 @@ fn looks_like_prose_dictation(trimmed: &str, max_words: usize) -> bool {
     if words.is_empty() || words.len() > max_words {
         return true;
     }
-    // Multi-sentence dictation (internal '.', '?', '!') is never a single command
-    let body = trimmed.trim_end_matches(|c: char| c == '.' || c == '!' || c == '?');
+    // Multi-sentence dictation (internal '.', '?', '!') is never a single command,
+    // but spoken time abbreviations like "p. m." / "a. m." are not sentence breaks.
+    let body = trimmed
+        .replace("p. m.", "pm")
+        .replace("a. m.", "am")
+        .replace("P. M.", "PM")
+        .replace("A. M.", "AM")
+        .replace("p. m", "pm")
+        .replace("a. m", "am")
+        .replace("P. M", "PM")
+        .replace("A. M", "AM")
+        .replace("p.m.", "pm")
+        .replace("a.m.", "am");
+    let body = body.trim_end_matches(|c: char| c == '.' || c == '!' || c == '?');
     if body.contains(". ") || body.contains("? ") || body.contains("! ") {
         return true;
     }
@@ -193,28 +207,36 @@ pub fn detect_voice_action(input: &str) -> Option<VoiceActionResult> {
         return Some(snippet);
     }
 
-    // 2. Open / Launch Application ("open slack", "launch cursor", "open vs code")
+    // 2. Open / Launch Application ("open slack", "open notepad and type hello", "launch cursor")
     if lower_clean.starts_with("open ") || lower_clean.starts_with("launch ") {
-        let app_target = if lower_clean.starts_with("open ") {
-            &lower_clean[5..]
-        } else {
-            &lower_clean[7..]
-        }.trim();
+        let prefix_len = if lower_clean.starts_with("open ") { 5 } else { 7 };
+        let rest_raw = trimmed.get(prefix_len..).unwrap_or("").trim();
+        let rest_lower = &lower_clean[prefix_len..].trim();
 
-        if !app_target.is_empty() && app_target.len() < 30 {
-            // Resolve common aliases
-            let resolved_app = match app_target {
+        // Check for "open <app> and type <text>" or "open <app> and write <text>"
+        let split_marker = if rest_lower.contains(" and type ") {
+            Some(" and type ")
+        } else if rest_lower.contains(" and write ") {
+            Some(" and write ")
+        } else {
+            None
+        };
+
+        let resolve_app_alias = |target: &str| -> String {
+            match target.trim() {
                 "code" | "vscode" | "vs code" => "Visual Studio Code",
+                "antigravity" => "Antigravity",
                 "cursor" => "Cursor",
                 "terminal" | "term" => "Terminal",
                 "iterm" | "iterm2" => "iTerm",
                 "warp" => "Warp",
                 "slack" => "Slack",
+                "whatsapp" => "WhatsApp",
                 "spotify" => "Spotify",
-                "chrome" | "google chrome" => "Google Chrome",
                 "safari" => "Safari",
-                "brave" => "Brave Browser",
+                "brave" | "brave browser" => "Brave Browser",
                 "notes" | "apple notes" => "Notes",
+                "notepad" | "textedit" | "text edit" => "TextEdit",
                 "mail" | "apple mail" => "Mail",
                 "calendar" => "Calendar",
                 "music" | "apple music" => "Music",
@@ -222,9 +244,35 @@ pub fn detect_voice_action(input: &str) -> Option<VoiceActionResult> {
                 "linear" => "Linear",
                 "figma" => "Figma",
                 other => other,
-            };
+            }
+            .to_string()
+        };
 
-            safe_spawn_open(&["-a", resolved_app]);
+        if let Some(marker) = split_marker {
+            if let Some(idx) = rest_lower.find(marker) {
+                let app_part = rest_lower[..idx].trim();
+                let text_part = rest_raw
+                    .get(idx + marker.len()..)
+                    .unwrap_or("")
+                    .trim();
+                if !app_part.is_empty() && app_part.len() < 30 && !text_part.is_empty() {
+                    let resolved_app = resolve_app_alias(app_part);
+                    safe_spawn_open(&["-a", &resolved_app]);
+                    return Some(VoiceActionResult {
+                        action_type: "system_open_and_type".to_string(),
+                        feedback_message: format!("Opened {} & typed text", resolved_app),
+                        expanded_text: Some(text_part.to_string()),
+                        suppress_paste: false,
+                        utility_payload: None,
+                    });
+                }
+            }
+        }
+
+        let app_target = *rest_lower;
+        if !app_target.is_empty() && app_target.len() < 30 {
+            let resolved_app = resolve_app_alias(app_target);
+            safe_spawn_open(&["-a", &resolved_app]);
 
             return Some(VoiceActionResult {
                 action_type: "system_open".to_string(),
@@ -397,11 +445,7 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
                 utility_payload: Some(VoiceUtilityPayload {
                     kind: "timer".to_string(),
                     label: "pause".to_string(),
-                    time_str: None,
-                    offset_minutes: None,
-                    day_offset: None,
-                    duration_min: None,
-                    duration_sec: None,
+                    ..Default::default()
                 }),
             });
         }
@@ -414,11 +458,7 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
                 utility_payload: Some(VoiceUtilityPayload {
                     kind: "timer".to_string(),
                     label: "reset".to_string(),
-                    time_str: None,
-                    offset_minutes: None,
-                    day_offset: None,
-                    duration_min: None,
-                    duration_sec: None,
+                    ..Default::default()
                 }),
             });
         }
@@ -477,11 +517,9 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
                 utility_payload: Some(VoiceUtilityPayload {
                     kind: "timer".to_string(),
                     label: "start".to_string(),
-                    time_str: None,
-                    offset_minutes: None,
-                    day_offset: None,
                     duration_min: parsed_mins,
                     duration_sec: parsed_secs,
+                    ..Default::default()
                 }),
             });
         }
@@ -500,11 +538,7 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
             utility_payload: Some(VoiceUtilityPayload {
                 kind: "system_clean".to_string(),
                 label: "clean".to_string(),
-                time_str: None,
-                offset_minutes: None,
-                day_offset: None,
-                duration_min: None,
-                duration_sec: None,
+                ..Default::default()
             }),
         });
     }
@@ -517,11 +551,7 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
             utility_payload: Some(VoiceUtilityPayload {
                 kind: "system_scan".to_string(),
                 label: "scan".to_string(),
-                time_str: None,
-                offset_minutes: None,
-                day_offset: None,
-                duration_min: None,
-                duration_sec: None,
+                ..Default::default()
             }),
         });
     }
@@ -547,11 +577,7 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
                 utility_payload: Some(VoiceUtilityPayload {
                     kind: "navigate".to_string(),
                     label: t.to_string(),
-                    time_str: None,
-                    offset_minutes: None,
-                    day_offset: None,
-                    duration_min: None,
-                    duration_sec: None,
+                    ..Default::default()
                 }),
             });
         }
@@ -582,11 +608,7 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
                 utility_payload: Some(VoiceUtilityPayload {
                     kind: "language".to_string(),
                     label: lang_code.to_string(),
-                    time_str: None,
-                    offset_minutes: None,
-                    day_offset: None,
-                    duration_min: None,
-                    duration_sec: None,
+                    ..Default::default()
                 }),
             });
         }
@@ -643,6 +665,14 @@ fn parse_spoken_time_token(words: &[&str]) -> Option<(String, usize)> {
         if clean_next == "am" || clean_next == "pm" {
             consumed += 1;
             clean_next
+        } else if (clean_next == "p" || clean_next == "a") && words.len() > consumed + 1 {
+            let next2: String = words[consumed + 1].chars().filter(|c| c.is_ascii_alphabetic()).collect();
+            if next2.eq_ignore_ascii_case("m") {
+                consumed += 2;
+                format!("{}m", clean_next)
+            } else {
+                String::new()
+            }
         } else {
             String::new()
         }
@@ -659,6 +689,245 @@ fn parse_spoken_time_token(words: &[&str]) -> Option<(String, usize)> {
     Some((format!("{:02}:{:02}", hour, minute), consumed))
 }
 
+fn current_utc_year() -> i32 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64;
+    let z = secs / 86_400 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (y + if m <= 2 { 1 } else { 0 }) as i32
+}
+
+fn parse_month_name(token: &str) -> Option<u32> {
+    let clean: String = token.chars().filter(|c| c.is_ascii_alphabetic()).collect();
+    match clean.to_lowercase().as_str() {
+        "jan" | "january" => Some(1),
+        "feb" | "february" => Some(2),
+        "mar" | "march" => Some(3),
+        "apr" | "april" => Some(4),
+        "may" => Some(5),
+        "jun" | "june" => Some(6),
+        "jul" | "july" => Some(7),
+        "aug" | "august" => Some(8),
+        "sep" | "sept" | "september" => Some(9),
+        "oct" | "october" => Some(10),
+        "nov" | "november" => Some(11),
+        "dec" | "december" => Some(12),
+        _ => None,
+    }
+}
+
+fn parse_day_number(token: &str) -> Option<u32> {
+    let digits: String = token.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() {
+        return None;
+    }
+    let suffix: String = token.chars().skip(digits.len()).filter(|c| c.is_ascii_alphabetic()).collect();
+    if !suffix.is_empty() && !matches!(suffix.to_lowercase().as_str(), "st" | "nd" | "rd" | "th") {
+        return None;
+    }
+    let d = digits.parse::<u32>().ok()?;
+    if (1..=31).contains(&d) { Some(d) } else { None }
+}
+
+/// Parses relative ("today", "tomorrow", "day after tomorrow", "in N days")
+/// or explicit ("on Dec 20", "20th December", "2026-12-20") spoken dates.
+fn parse_spoken_date_token(words: &[&str]) -> Option<(Option<u32>, Option<String>, usize)> {
+    if words.is_empty() {
+        return None;
+    }
+    let w0 = words[0].trim_matches(|c: char| c.is_ascii_punctuation());
+    if w0 == "today" {
+        return Some((Some(0), None, 1));
+    }
+    if w0 == "tomorrow" {
+        return Some((Some(1), None, 1));
+    }
+    if words.len() >= 3
+        && w0 == "day"
+        && words[1].trim_matches(|c: char| c.is_ascii_punctuation()) == "after"
+        && words[2].trim_matches(|c: char| c.is_ascii_punctuation()) == "tomorrow"
+    {
+        return Some((Some(2), None, 3));
+    }
+    if w0 == "in" && words.len() >= 3 {
+        if let Ok(n) = words[1].trim_matches(|c: char| !c.is_ascii_digit()).parse::<u32>() {
+            let unit = words[2].trim_matches(|c: char| c.is_ascii_punctuation());
+            if unit == "day" || unit == "days" {
+                return Some((Some(n.clamp(1, 365)), None, 3));
+            }
+        }
+    }
+
+    let (start_idx, slice) = if (w0 == "on" || w0 == "for") && words.len() >= 2 {
+        (1usize, &words[1..])
+    } else {
+        (0usize, words)
+    };
+
+    let s0 = slice[0].trim_matches(|c: char| c.is_ascii_punctuation() && c != '-');
+    // ISO YYYY-MM-DD
+    if s0.len() == 10 && s0.as_bytes().get(4) == Some(&b'-') && s0.as_bytes().get(7) == Some(&b'-') {
+        if s0[0..4].parse::<u32>().is_ok() && s0[5..7].parse::<u32>().is_ok() && s0[8..10].parse::<u32>().is_ok() {
+            return Some((None, Some(s0.to_string()), start_idx + 1));
+        }
+    }
+
+    // "<Month> <Day>" (e.g. "Dec 20", "December 20th")
+    if slice.len() >= 2 {
+        if let (Some(month), Some(day)) = (parse_month_name(s0), parse_day_number(slice[1])) {
+            let mut year = current_utc_year();
+            let mut consumed = start_idx + 2;
+            if let Some(y_tok) = slice.get(2) {
+                if let Ok(y) = y_tok.trim_matches(|c: char| !c.is_ascii_digit()).parse::<i32>() {
+                    if (2024..=2100).contains(&y) {
+                        year = y;
+                        consumed += 1;
+                    }
+                }
+            }
+            return Some((None, Some(format!("{:04}-{:02}-{:02}", year, month, day)), consumed));
+        }
+        // "<Day> <Month>" (e.g. "20th Dec", "20 December")
+        if let (Some(day), Some(month)) = (parse_day_number(s0), parse_month_name(slice[1])) {
+            let mut year = current_utc_year();
+            let mut consumed = start_idx + 2;
+            if let Some(y_tok) = slice.get(2) {
+                if let Ok(y) = y_tok.trim_matches(|c: char| !c.is_ascii_digit()).parse::<i32>() {
+                    if (2024..=2100).contains(&y) {
+                        year = y;
+                        consumed += 1;
+                    }
+                }
+            }
+            return Some((None, Some(format!("{:04}-{:02}-{:02}", year, month, day)), consumed));
+        }
+    }
+
+    None
+}
+
+struct ParsedScheduleFields {
+    label: String,
+    time_str: Option<String>,
+    offset_minutes: Option<u32>,
+    offset_seconds: Option<u32>,
+    day_offset: Option<u32>,
+    target_date: Option<String>,
+    duration_min: Option<u32>,
+}
+
+fn extract_schedule_fields(words: &[&str], default_label: &str, parse_relative_offset: bool) -> ParsedScheduleFields {
+    let mut offset_minutes: Option<u32> = None;
+    let mut offset_seconds: Option<u32> = None;
+    let mut day_offset: Option<u32> = None;
+    let mut target_date: Option<String> = None;
+    let mut time_str: Option<String> = None;
+    let mut duration_min: Option<u32> = None;
+    let mut label_words: Vec<&str> = Vec::new();
+    let mut i = 0;
+
+    while i < words.len() {
+        let w = words[i].trim_matches(|c: char| c.is_ascii_punctuation());
+        if w == "for" && i + 1 < words.len() && words[i + 1].trim_matches(|c: char| c.is_ascii_punctuation()) == "me" {
+            i += 2;
+            continue;
+        }
+        if parse_relative_offset && (w == "in" || w == "after") && i + 2 < words.len() {
+            if let Ok(val) = words[i + 1].parse::<u32>() {
+                let unit = words[i + 2].trim_matches(|c: char| c.is_ascii_punctuation());
+                if unit.starts_with("sec") {
+                    offset_seconds = Some(val.clamp(1, 3600));
+                    i += 3;
+                    continue;
+                } else if unit.starts_with("min") {
+                    offset_minutes = Some(val.clamp(1, 720));
+                    offset_seconds = Some(val.clamp(1, 720) * 60);
+                    i += 3;
+                    continue;
+                } else if unit.starts_with("hour") || unit.starts_with("hr") {
+                    let mins = (val * 60).clamp(1, 720);
+                    offset_minutes = Some(mins);
+                    offset_seconds = Some(mins * 60);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        if !parse_relative_offset && w == "for" && i + 2 < words.len() {
+            if let Ok(mins) = words[i + 1].parse::<u32>() {
+                let unit = words[i + 2].trim_matches(|c: char| c.is_ascii_punctuation());
+                if unit.starts_with("min") {
+                    duration_min = Some(mins.clamp(1, 240));
+                    i += 3;
+                    continue;
+                } else if unit.starts_with("hour") || unit.starts_with("hr") {
+                    duration_min = Some((mins * 60).clamp(1, 240));
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        if let Some((d_off, t_date, consumed)) = parse_spoken_date_token(&words[i..]) {
+            if d_off.is_some() {
+                day_offset = d_off;
+            }
+            if t_date.is_some() {
+                target_date = t_date;
+            }
+            i += consumed;
+            continue;
+        }
+        if (w == "at" || w == "for" || w == "after" || w == "around" || w == "by") && i + 1 < words.len() && time_str.is_none() {
+            if let Some((parsed_t, consumed)) = parse_spoken_time_token(&words[i + 1..]) {
+                time_str = Some(parsed_t);
+                i += 1 + consumed;
+                continue;
+            }
+        }
+        label_words.push(words[i]);
+        i += 1;
+    }
+
+    let raw_label = label_words.join(" ");
+    let clean_label = raw_label
+        .trim_start_matches("to ")
+        .trim_start_matches("about ")
+        .trim_start_matches("that ")
+        .trim_start_matches("for ")
+        .trim_start_matches("a ")
+        .trim_start_matches("an ")
+        .trim_start_matches("my ")
+        .trim()
+        .to_string();
+    let label = if clean_label.is_empty() {
+        default_label.to_string()
+    } else {
+        let mut chars = clean_label.chars();
+        match chars.next() {
+            Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+            None => default_label.to_string(),
+        }
+    };
+
+    ParsedScheduleFields {
+        label,
+        time_str,
+        offset_minutes,
+        offset_seconds,
+        day_offset,
+        target_date,
+        duration_min,
+    }
+}
+
 fn try_parse_reminder_or_schedule(trimmed: &str, lower_clean: &str) -> Option<VoiceActionResult> {
     if looks_like_prose_dictation(trimmed, 18) {
         return None;
@@ -670,6 +939,7 @@ fn try_parse_reminder_or_schedule(trimmed: &str, lower_clean: &str) -> Option<Vo
         "schedule reminder ",
         "set a reminder ",
         "set reminder ",
+        "set a time to ",
         "add a reminder ",
         "add reminder ",
         "create a reminder ",
@@ -682,87 +952,25 @@ fn try_parse_reminder_or_schedule(trimmed: &str, lower_clean: &str) -> Option<Vo
     for prefix in REMINDER_PREFIXES {
         if let Some(rest) = lower_clean.strip_prefix(prefix) {
             let words: Vec<&str> = rest.split_whitespace().collect();
-            let mut offset_minutes: Option<u32> = None;
-            let mut offset_seconds: Option<u32> = None;
-            let mut day_offset: Option<u32> = None;
-            let mut time_str: Option<String> = None;
-            let mut label_words: Vec<&str> = Vec::new();
-            let mut i = 0;
-            while i < words.len() {
-                let w = words[i].trim_matches(|c: char| c.is_ascii_punctuation());
-                if w == "tomorrow" {
-                    day_offset = Some(1);
-                    i += 1;
-                    continue;
-                }
-                if w == "today" {
-                    day_offset = Some(0);
-                    i += 1;
-                    continue;
-                }
-                if w == "for" && i + 1 < words.len() && words[i + 1].trim_matches(|c: char| c.is_ascii_punctuation()) == "me" {
-                    i += 2;
-                    continue;
-                }
-                if (w == "in" || w == "after") && i + 2 < words.len() {
-                    if let Ok(val) = words[i + 1].parse::<u32>() {
-                        let unit = words[i + 2].trim_matches(|c: char| c.is_ascii_punctuation());
-                        if unit.starts_with("sec") {
-                            offset_seconds = Some(val.clamp(1, 3600));
-                            i += 3;
-                            continue;
-                        } else if unit.starts_with("min") {
-                            offset_minutes = Some(val.clamp(1, 720));
-                            offset_seconds = Some(val.clamp(1, 720) * 60);
-                            i += 3;
-                            continue;
-                        } else if unit.starts_with("hour") || unit.starts_with("hr") {
-                            let mins = (val * 60).clamp(1, 720);
-                            offset_minutes = Some(mins);
-                            offset_seconds = Some(mins * 60);
-                            i += 3;
-                            continue;
-                        }
-                    }
-                }
-                if (w == "at" || w == "for" || w == "after" || w == "around" || w == "by") && i + 1 < words.len() && time_str.is_none() {
-                    if let Some((parsed_t, consumed)) = parse_spoken_time_token(&words[i + 1..]) {
-                        time_str = Some(parsed_t);
-                        i += 1 + consumed;
-                        continue;
-                    }
-                }
-                label_words.push(words[i]);
-                i += 1;
-            }
+            let parsed = extract_schedule_fields(&words, "Voice Reminder", true);
 
-            let raw_label = label_words.join(" ");
-            let clean_label = raw_label
-                .trim_start_matches("to ")
-                .trim_start_matches("about ")
-                .trim_start_matches("that ")
-                .trim_start_matches("for ")
-                .trim()
-                .to_string();
-            let label = if clean_label.is_empty() {
-                "Voice Reminder".to_string()
+            let day_label = if let Some(ref d) = parsed.target_date {
+                format!(" on {}", d)
+            } else if parsed.day_offset == Some(1) {
+                " tomorrow".to_string()
+            } else if let Some(d) = parsed.day_offset.filter(|&d| d > 1) {
+                format!(" in {}d", d)
             } else {
-                let mut chars = clean_label.chars();
-                match chars.next() {
-                    Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                    None => "Voice Reminder".to_string(),
-                }
+                String::new()
             };
-
-            let day_label = if day_offset == Some(1) { " tomorrow" } else { "" };
-            let feedback = if let Some(mins) = offset_minutes {
-                format!("Reminder set in {}m: {}", mins, label)
-            } else if let Some(secs) = offset_seconds {
-                format!("Reminder set in {}s: {}", secs, label)
-            } else if let Some(ref t) = time_str {
-                format!("Reminder set{} at {}: {}", day_label, t, label)
+            let feedback = if let Some(mins) = parsed.offset_minutes {
+                format!("Reminder set in {}m: {}", mins, parsed.label)
+            } else if let Some(secs) = parsed.offset_seconds {
+                format!("Reminder set in {}s: {}", secs, parsed.label)
+            } else if let Some(ref t) = parsed.time_str {
+                format!("Reminder set{} at {}: {}", day_label, t, parsed.label)
             } else {
-                format!("Reminder added{}: {}", day_label, label)
+                format!("Reminder added{}: {}", day_label, parsed.label)
             };
 
             return Some(VoiceActionResult {
@@ -772,12 +980,13 @@ fn try_parse_reminder_or_schedule(trimmed: &str, lower_clean: &str) -> Option<Vo
                 suppress_paste: true,
                 utility_payload: Some(VoiceUtilityPayload {
                     kind: "reminder".to_string(),
-                    label,
-                    time_str,
-                    offset_minutes,
-                    day_offset,
+                    label: parsed.label,
+                    time_str: parsed.time_str,
+                    offset_minutes: parsed.offset_minutes,
+                    day_offset: parsed.day_offset,
                     duration_min: None,
-                    duration_sec: offset_seconds,
+                    duration_sec: parsed.offset_seconds,
+                    target_date: parsed.target_date,
                 }),
             });
         }
@@ -786,12 +995,23 @@ fn try_parse_reminder_or_schedule(trimmed: &str, lower_clean: &str) -> Option<Vo
     const SCHEDULE_PREFIXES: &[&str] = &[
         "fix a schedule ",
         "fix schedule ",
+        "fix my meeting ",
+        "fix a meeting ",
         "set a schedule ",
         "set schedule ",
+        "set a time for ",
+        "set time for ",
+        "set a meeting ",
+        "set meeting ",
+        "book a meeting ",
+        "book meeting ",
         "add a schedule ",
         "add schedule ",
         "create a schedule ",
         "create schedule ",
+        "schedule my meeting ",
+        "schedule my call ",
+        "schedule my ",
         "schedule a meeting ",
         "schedule meeting ",
         "schedule an appointment ",
@@ -810,82 +1030,40 @@ fn try_parse_reminder_or_schedule(trimmed: &str, lower_clean: &str) -> Option<Vo
     for prefix in SCHEDULE_PREFIXES {
         if let Some(rest) = lower_clean.strip_prefix(prefix) {
             let words: Vec<&str> = rest.split_whitespace().collect();
-            let mut duration_min: Option<u32> = None;
-            let mut time_str: Option<String> = None;
-            let mut day_offset: Option<u32> = None;
-            let mut label_words: Vec<&str> = Vec::new();
-            let mut i = 0;
-            while i < words.len() {
-                let w = words[i].trim_matches(|c: char| c.is_ascii_punctuation());
-                if w == "tomorrow" {
-                    day_offset = Some(1);
-                    i += 1;
-                    continue;
-                }
-                if w == "today" {
-                    day_offset = Some(0);
-                    i += 1;
-                    continue;
-                }
-                if w == "for" && i + 2 < words.len() {
-                    if let Ok(mins) = words[i + 1].parse::<u32>() {
-                        let unit = words[i + 2].trim_matches(|c: char| c.is_ascii_punctuation());
-                        if unit.starts_with("min") {
-                            duration_min = Some(mins.clamp(1, 240));
-                            i += 3;
-                            continue;
-                        } else if unit.starts_with("hour") || unit.starts_with("hr") {
-                            duration_min = Some((mins * 60).clamp(1, 240));
-                            i += 3;
-                            continue;
-                        }
-                    }
-                }
-                if (w == "at" || w == "for" || w == "after" || w == "by") && i + 1 < words.len() && time_str.is_none() {
-                    if let Some((parsed_t, consumed)) = parse_spoken_time_token(&words[i + 1..]) {
-                        time_str = Some(parsed_t);
-                        i += 1 + consumed;
-                        continue;
-                    }
-                }
-                label_words.push(words[i]);
-                i += 1;
-            }
-
-            let raw_label = label_words.join(" ");
-            let clean_label = raw_label
-                .trim_start_matches("for ")
-                .trim_start_matches("to ")
-                .trim_start_matches("a ")
-                .trim_start_matches("an ")
-                .trim()
-                .to_string();
-            let label = if clean_label.is_empty() {
-                "Scheduled Commitment".to_string()
+            let default_lbl = if prefix.contains("meeting") {
+                "Meeting"
+            } else if prefix.contains("call") {
+                "Call"
             } else {
-                let mut chars = clean_label.chars();
-                match chars.next() {
-                    Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                    None => "Scheduled Commitment".to_string(),
-                }
+                "Scheduled Commitment"
             };
-            let dur = duration_min.unwrap_or(30);
-            let day_info = if day_offset == Some(1) { " tomorrow" } else { "" };
-            let time_info = if let Some(ref t) = time_str { format!(" at {}", t) } else { "".to_string() };
+            let parsed = extract_schedule_fields(&words, default_lbl, false);
+            let dur = parsed.duration_min.unwrap_or(30);
+            let day_info = if let Some(ref d) = parsed.target_date {
+                format!(" on {}", d)
+            } else if parsed.day_offset == Some(1) {
+                " tomorrow".to_string()
+            } else if let Some(d) = parsed.day_offset.filter(|&d| d > 1) {
+                format!(" in {}d", d)
+            } else {
+                String::new()
+            };
+            let time_info = if let Some(ref t) = parsed.time_str { format!(" at {}", t) } else { "".to_string() };
 
             return Some(VoiceActionResult {
                 action_type: "system_schedule".to_string(),
-                feedback_message: format!("Scheduled {}{}{} ({}m)", label, day_info, time_info, dur),
+                feedback_message: format!("Scheduled {}{}{} ({}m)", parsed.label, day_info, time_info, dur),
                 expanded_text: None,
                 suppress_paste: true,
                 utility_payload: Some(VoiceUtilityPayload {
                     kind: "schedule".to_string(),
-                    label,
-                    time_str,
+                    label: parsed.label,
+                    time_str: parsed.time_str,
                     offset_minutes: None,
-                    day_offset,
+                    day_offset: parsed.day_offset,
                     duration_min: Some(dur),
                     duration_sec: Some(dur * 60),
+                    target_date: parsed.target_date,
                 }),
             });
         }
@@ -1185,5 +1363,47 @@ mod tests {
         let (out, persona) = apply_auto_persona("write a python script to parse logs", Some("com.openai.chatgpt"), Some("ChatGPT"));
         assert_eq!(persona, "AI Prompt Potency");
         assert!(!out.is_empty());
+    }
+
+    #[test]
+    fn test_voice_schedule_explicit_dates_and_times() {
+        let m1 = detect_voice_action("Schedule my meeting at 3 p. m. on Dec 20").unwrap();
+        assert_eq!(m1.action_type, "system_schedule");
+        let p1 = m1.utility_payload.unwrap();
+        assert_eq!(p1.time_str.as_deref(), Some("15:00"));
+        assert!(p1.target_date.as_deref().unwrap_or("").ends_with("-12-20"), "Expected -12-20, got {:?}", p1.target_date);
+
+        let m2 = detect_voice_action("Fix a schedule for design review on December 25 at 4:30 pm").unwrap();
+        assert_eq!(m2.action_type, "system_schedule");
+        let p2 = m2.utility_payload.unwrap();
+        assert_eq!(p2.time_str.as_deref(), Some("16:30"));
+        assert!(p2.target_date.as_deref().unwrap_or("").ends_with("-12-25"));
+
+        let r1 = detect_voice_action("Remind me to call Alex on 20th Dec at 9 a. m.").unwrap();
+        assert_eq!(r1.action_type, "system_reminder");
+        let pr1 = r1.utility_payload.unwrap();
+        assert_eq!(pr1.time_str.as_deref(), Some("09:00"));
+        assert!(pr1.target_date.as_deref().unwrap_or("").ends_with("-12-20"));
+
+        let s1 = detect_voice_action("Set a time for team sync at 11:15 am tomorrow").unwrap();
+        assert_eq!(s1.action_type, "system_schedule");
+        let ps1 = s1.utility_payload.unwrap();
+        assert_eq!(ps1.time_str.as_deref(), Some("11:15"));
+        assert_eq!(ps1.day_offset, Some(1));
+
+        let s2 = detect_voice_action("Schedule a call in 3 days at 2 pm").unwrap();
+        assert_eq!(s2.action_type, "system_schedule");
+        let ps2 = s2.utility_payload.unwrap();
+        assert_eq!(ps2.day_offset, Some(3));
+        assert_eq!(ps2.time_str.as_deref(), Some("14:00"));
+    }
+
+    #[test]
+    fn test_open_app_and_type_command() {
+        let res = detect_voice_action("Open notepad and type Hello team, meeting starts at 3 PM").unwrap();
+        assert_eq!(res.action_type, "system_open_and_type");
+        assert!(!res.suppress_paste);
+        assert_eq!(res.expanded_text.as_deref(), Some("Hello team, meeting starts at 3 PM"));
+        assert!(res.feedback_message.contains("TextEdit"));
     }
 }

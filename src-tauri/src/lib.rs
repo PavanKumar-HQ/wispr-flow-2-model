@@ -51,11 +51,14 @@ pub mod enhancement_service;
 pub mod meeting_service;
 pub mod destination_sync_service;
 pub mod cloud_speech_service;
+pub mod context_engine;
 pub mod settings_service;
+pub mod store_service;
 pub mod wake_word_service;
 pub mod action_engine;
 pub mod media_commands;
 pub mod telemetry_commands;
+pub mod typed_action_engine;
 pub mod window_commands;
 pub mod commands;
 #[cfg(test)]
@@ -214,11 +217,15 @@ pub struct AppState {
     pub calibration_mode: Arc<Mutex<bool>>,
     pub meeting: Arc<meeting_service::MeetingService>,
     pub wake_word: Arc<wake_word_service::WakeWordService>,
+    pub store: Arc<store_service::StoreService>,
+    pub conversation_ctx: Arc<Mutex<context_engine::ConversationContext>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let history_db = Arc::new(HistoryDatabase::new().expect("Failed to initialize History SQLite DB"));
+    let store_service = Arc::new(store_service::StoreService::new().expect("Failed to initialize StoreService SQLite DB"));
+    let conversation_ctx = Arc::new(Mutex::new(context_engine::ConversationContext::new()));
     let settings = Arc::new(Mutex::new(load_settings()));
     let audio_service = Arc::new(Mutex::new(AudioCaptureService::new()));
     let whisper_engine = Arc::new(Mutex::new(WhisperEngine::new()));
@@ -255,6 +262,8 @@ pub fn run() {
         calibration_mode: Arc::clone(&calibration_mode),
         meeting: Arc::clone(&meeting_service),
         wake_word: Arc::clone(&wake_word_service),
+        store: Arc::clone(&store_service),
+        conversation_ctx: Arc::clone(&conversation_ctx),
     };
 
     let initial_shortcut_str = {
@@ -548,7 +557,16 @@ pub fn run() {
                         manifest.iter().find(|m| m.id == default_model_id)
                     };
                     if let Some(info) = target_info {
-                        let model_path = models_dir.join(&info.filename);
+                        let mut model_path = models_dir.join(&info.filename);
+                        if !model_path.exists() {
+                            let any_downloaded = manifest.iter().any(|m| models_dir.join(&m.filename).exists());
+                            if !any_downloaded {
+                                eprintln!("[VoxQuest] No Whisper model found in {:?}; auto-downloading {}...", models_dir, info.id);
+                                if let Ok(downloaded_path) = model_manager::download_model_sync(&info.id, |_, _| {}) {
+                                    model_path = downloaded_path;
+                                }
+                            }
+                        }
                         if model_path.exists() {
                             let mut engine = whisper.lock().unwrap();
                             let _ = engine.load_model(&model_path);
@@ -641,6 +659,8 @@ pub fn run() {
             commands::send_system_notification_cmd,
             commands::scan_mac_storage_cmd,
             commands::run_system_clean_and_boost_cmd,
+            commands::clean_mac_storage_categories_cmd,
+            commands::get_mac_disk_and_ports_cmd,
             commands::launch_squirrel_cleaner_cmd,
             commands::start_meeting_recording_cmd,
             commands::transcribe_live_meeting_chunk_cmd,
@@ -649,7 +669,20 @@ pub fn run() {
             commands::add_meeting_utterance_cmd,
             commands::update_meeting_utterance_speaker_cmd,
             commands::generate_meeting_summary_cmd,
-            commands::export_meeting_notes_cmd
+            commands::export_meeting_notes_cmd,
+            commands::migrate_legacy_stores_cmd,
+            commands::list_tasks_cmd,
+            commands::upsert_task_cmd,
+            commands::delete_task_cmd,
+            commands::list_commitments_cmd,
+            commands::upsert_commitment_cmd,
+            commands::delete_commitment_cmd,
+            commands::list_reminders_cmd,
+            commands::upsert_reminder_cmd,
+            commands::list_persisted_meetings_cmd,
+            commands::delete_persisted_meeting_cmd,
+            commands::execute_typed_action_cmd,
+            commands::confirm_pending_action_cmd
         ])
         .run(tauri::generate_context!())
         .expect("error while running VoxQuest application");

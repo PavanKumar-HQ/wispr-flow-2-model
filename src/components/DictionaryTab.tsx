@@ -366,7 +366,7 @@ export const DictionaryTab: React.FC = () => {
 
       {/* Sub Tabs Navigation - Responsive, Scrollable on Mobile without Wrap Overflow */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-charcoal/15 dark:border-darkTealBorder pb-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 py-0.5">
           <button
             type="button"
             onClick={() => setActiveSubTab('active')}
@@ -867,13 +867,13 @@ export const DictionaryTab: React.FC = () => {
 
             {/* Search Bar */}
             <div className="relative w-full md:w-64 shrink-0">
-              <Search className="w-3.5 h-3.5 text-charcoal/40 dark:text-cream/50 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-charcoal/40 dark:text-cream/50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search words..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 bg-white dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder rounded-xl text-xs text-charcoal dark:text-cream placeholder:text-charcoal/40 dark:placeholder:text-sage/50 focus:outline-none focus:ring-2 focus:ring-darkTeal/20 focus:border-darkTeal shadow-xs"
+                className="w-full pl-9 pr-3 py-1.5 bg-white dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder rounded-xl text-xs text-charcoal dark:text-cream placeholder:text-charcoal/40 dark:placeholder:text-sage/50 focus:outline-none focus:ring-2 focus:ring-darkTeal/20 focus:border-darkTeal shadow-xs"
               />
             </div>
           </div>

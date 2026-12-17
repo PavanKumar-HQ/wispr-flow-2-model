@@ -772,8 +772,12 @@ impl HistoryDatabase {
 
     pub fn get_insights(&self) -> Result<InsightsData, String> {
         let conn = self.open_conn()?;
+        let today_day: i64 = conn
+            .query_row("SELECT CAST(julianday(date('now', 'localtime')) AS INTEGER)", [], |r| r.get(0))
+            .unwrap_or(0);
+
         let mut stmt = conn.prepare(
-            "SELECT formatted_text, duration_seconds, timestamp_ms, target_app FROM transcript_history"
+            "SELECT formatted_text, duration_seconds, CAST(julianday(date(timestamp_ms / 1000, 'unixepoch', 'localtime')) AS INTEGER), target_app FROM transcript_history"
         ).map_err(|e| format!("DB prepare failed: {}", e))?;
 
         let mut total_words: u64 = 0;
@@ -781,18 +785,18 @@ impl HistoryDatabase {
         let mut total_duration_seconds: f32 = 0.0;
         let mut total_sessions: u64 = 0;
         let mut app_counts: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
-        let mut unique_days: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut unique_days: std::collections::HashSet<i64> = std::collections::HashSet::new();
 
         let rows = stmt.query_map([], |row| {
             let text: String = row.get(0)?;
             let dur: f32 = row.get(1)?;
-            let ts: i64 = row.get(2)?;
+            let local_day: i64 = row.get(2)?;
             let app: Option<String> = row.get(3)?;
-            Ok((text, dur, ts, app))
+            Ok((text, dur, local_day, app))
         }).map_err(|e| format!("DB query failed: {}", e))?;
 
         for r in rows {
-            if let Ok((text, dur, ts, app)) = r {
+            if let Ok((text, dur, local_day, app)) = r {
                 let wc = text.split_whitespace().count() as u64;
                 total_words += wc;
                 total_characters += text.chars().count() as u64;
@@ -802,8 +806,7 @@ impl HistoryDatabase {
                 let app_name = app.filter(|a| !a.trim().is_empty()).unwrap_or_else(|| "Other Apps".to_string());
                 *app_counts.entry(app_name).or_insert(0) += wc.max(1);
 
-                let day = ts / (1000 * 86400);
-                unique_days.insert(day.to_string());
+                unique_days.insert(local_day);
             }
         }
 
@@ -821,7 +824,7 @@ impl HistoryDatabase {
             0.0
         };
 
-        let streak_days = unique_days.len() as u32;
+        let streak_days = compute_consecutive_streak(&unique_days, today_day);
 
         let total_app_words: u64 = app_counts.values().sum();
         let mut app_usage = Vec::new();
@@ -1385,7 +1388,8 @@ impl HistoryDatabase {
         let app_lower = target_app.unwrap_or("").to_lowercase();
         let title_lower = window_title.unwrap_or("").to_lowercase();
 
-        let is_developer_ctx = app_lower.contains("code")
+        let is_developer_ctx = app_lower.contains("antigravity")
+            || app_lower.contains("code")
             || app_lower.contains("xcode")
             || app_lower.contains("term")
             || app_lower.contains("iterm")
@@ -1406,7 +1410,8 @@ impl HistoryDatabase {
             || title_lower.contains("gitlab")
             || title_lower.contains("localhost");
 
-        let is_browser_or_chat = app_lower.contains("chrome")
+        let is_browser_or_chat = app_lower.contains("brave")
+            || app_lower.contains("chrome")
             || app_lower.contains("safari")
             || app_lower.contains("firefox")
             || app_lower.contains("arc")
@@ -1414,18 +1419,18 @@ impl HistoryDatabase {
             || app_lower.contains("discord");
 
         let base_context = if is_developer_ctx {
-            "In software engineering and coding workspaces, we frequently discuss Rust, TypeScript, Python, Go, API, JSON, GraphQL, PostgreSQL, Kubernetes, Docker, Tauri, Git commit, pull request, async, await, function, component, import, export, debug, refactor, Zustand, React, Vite, vibe coding, vibe-coded, tribe, tribe members, ma'am, and terminal commands."
+            "Software engineering dictation with terms like Rust, TypeScript, Python, API, JSON, SQLite, Tauri, React, Vite, Tailwind, SEO, robots.txt, llms.txt, ai.txt, and Antigravity."
         } else if is_browser_or_chat && (title_lower.contains("chatgpt") || title_lower.contains("claude") || title_lower.contains("gemini")) {
-            "When dictating prompts to AI assistants, we give instructions, ask to analyze, debug, explain, optimize, refactor, draft, or summarize clearly with accurate terms: ChatGPT, Codex, Claude, Gemini, API, JSON, React, Tauri, vibe coding, vibe-coded, tribe, ma'am, and all."
+            "Clear AI prompt dictation with terms like ChatGPT, Claude, Gemini, API, JSON, React, and Tauri."
         } else {
-            "In everyday work, conversations, and Indian English professional dictation, clear vocabulary, proper names, entities, Bengaluru, Hyderabad, Mumbai, Delhi, lakh, crore, UPI, WhatsApp, email drafting, meeting notes, tribe, tribe members, ma'am, and all, and concise natural sentences are used."
+            "Clear, natural professional dictation with accurate punctuation and spelling."
         };
 
         let mut custom_terms = Vec::new();
         if let Ok(vocab) = self.list_personal_vocabulary(Some("active")) {
             let mut sorted = vocab;
             sorted.sort_by(|a, b| (b.recognition_count + b.application_count).cmp(&(a.recognition_count + a.application_count)));
-            for v in sorted.iter().take(40) {
+            for v in sorted.iter().take(10) {
                 let term = v.preferred_text.trim();
                 if !term.is_empty() && !base_context.contains(term) && !custom_terms.iter().any(|c: &String| c.eq_ignore_ascii_case(term)) {
                     custom_terms.push(term.to_string());
@@ -1434,7 +1439,7 @@ impl HistoryDatabase {
         }
 
         if let Ok(dict) = self.list_dictionary_entries() {
-            for entry in dict.iter().take(30) {
+            for entry in dict.iter().take(8) {
                 let term = entry.replacement_phrase.trim();
                 if !term.is_empty() && !base_context.contains(term) && !custom_terms.iter().any(|c: &String| c.eq_ignore_ascii_case(term)) {
                     custom_terms.push(term.to_string());
@@ -1445,7 +1450,7 @@ impl HistoryDatabase {
         if custom_terms.is_empty() {
             Ok(base_context.to_string())
         } else {
-            Ok(format!("{} Standard technical glossary: {}.", base_context, custom_terms.join(", ")))
+            Ok(format!("{} Key terms: {}.", base_context, custom_terms.join(", ")))
         }
     }
 
@@ -1489,11 +1494,35 @@ impl HistoryDatabase {
     }
 
     pub fn apply_personalization_pipeline(&self, text: &str) -> (String, Vec<String>) {
-        let mut applied = Vec::new();
+        self.apply_personalization_pipeline_for_context(text, None)
+    }
 
-        // Step 1: Apply active personal vocabulary rules (conservative word-boundary aware)
-        let rules = self.list_personal_vocabulary(Some("active")).unwrap_or_default();
-        let (vocab_applied, mut vocab_terms, applied_ids) = crate::personalization_service::apply_vocabulary_rules(text, &rules);
+    /// Context-aware personalization: rules with `context_domain == Some(d)` only apply
+    /// when `context_domain` matches `d`, preventing blind global string replacement across
+    /// unrelated domains.
+    pub fn apply_personalization_pipeline_for_context(
+        &self,
+        text: &str,
+        context_domain: Option<&str>,
+    ) -> (String, Vec<String>) {
+        let mut applied = Vec::new();
+        let ctx_norm = context_domain.map(|c| c.trim().to_lowercase());
+
+        // Step 1: Apply active personal vocabulary rules scoped to matching context
+        let all_active = self.list_personal_vocabulary(Some("active")).unwrap_or_default();
+        let rules: Vec<_> = all_active
+            .into_iter()
+            .filter(|r| match r.context_domain.as_deref().map(str::trim) {
+                None | Some("") | Some("general") => true,
+                Some(rule_ctx) => ctx_norm
+                    .as_deref()
+                    .map(|c| c == rule_ctx.to_lowercase())
+                    .unwrap_or(false),
+            })
+            .collect();
+
+        let (vocab_applied, mut vocab_terms, applied_ids) =
+            crate::personalization_service::apply_vocabulary_rules(text, &rules);
         applied.append(&mut vocab_terms);
 
         if !applied_ids.is_empty() {
@@ -1508,6 +1537,36 @@ impl HistoryDatabase {
 
         let normalized = crate::formatter::normalize_contraction_casing(&dict_applied);
         (normalized, applied)
+    }
+
+    /// Reverses a learned or active vocabulary rule and removes any synced custom_dictionary copy
+    /// so deletion/reversal takes immediate effect.
+    pub fn reverse_correction_rule(&self, vocab_id: i64) -> Result<bool, String> {
+        let conn = self.open_conn()?;
+        let orig: Option<String> = conn
+            .query_row(
+                "SELECT original_text FROM personal_vocabulary WHERE id = ?1",
+                params![vocab_id],
+                |r| r.get(0),
+            )
+            .ok();
+        let Some(orig_text) = orig else {
+            return Ok(false);
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+        conn.execute(
+            "UPDATE personal_vocabulary SET status = 'rejected', negative_count = negative_count + 1, updated_at = ?1 WHERE id = ?2",
+            params![now, vocab_id],
+        )
+        .map_err(|e| e.to_string())?;
+        let _ = conn.execute(
+            "DELETE FROM custom_dictionary WHERE LOWER(TRIM(original_phrase)) = LOWER(TRIM(?1))",
+            params![orig_text],
+        );
+        Ok(true)
     }
 
     pub fn record_training_sample(
@@ -1598,6 +1657,23 @@ impl HistoryDatabase {
         }
         Ok(lines.join("\n"))
     }
+}
+
+fn compute_consecutive_streak(active_days: &std::collections::HashSet<i64>, today_day: i64) -> u32 {
+    let mut cursor = if active_days.contains(&today_day) {
+        today_day
+    } else if active_days.contains(&(today_day - 1)) {
+        today_day - 1
+    } else {
+        return 0;
+    };
+
+    let mut streak = 0u32;
+    while active_days.contains(&cursor) {
+        streak += 1;
+        cursor -= 1;
+    }
+    streak
 }
 
 #[cfg(test)]
@@ -1715,5 +1791,118 @@ mod tests {
         assert!(manifest.contains("student-rohan-bengaluru"));
         assert!(manifest.contains("deploying on Kubernetes with PostgreSQL"));
         assert!(manifest.contains("indian_tech"));
+    }
+
+    #[test]
+    fn test_streak_resets_when_a_day_is_missed() {
+        let history = HistoryDatabase::new_test().expect("Failed to open test DB");
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let day_ms: i64 = 86_400 * 1000;
+
+        let conn = history.open_conn().unwrap();
+        // Insert today, yesterday, skip 2 days ago, then insert 3, 4, 5 days ago
+        for offset in [0_i64, 1, 3, 4, 5] {
+            let ts = now_ms - offset * day_ms;
+            conn.execute(
+                "INSERT INTO transcript_history (timestamp_ms, original_text, formatted_text, duration_seconds, status, target_app, session_id)
+                 VALUES (?1, 'hello', 'Hello.', 2.0, 'inserted', 'Notes', ?2)",
+                params![ts, format!("sess-{}", offset)],
+            ).unwrap();
+        }
+        drop(conn);
+
+        let insights = history.get_insights().unwrap();
+        assert_eq!(insights.streak_days, 2, "Consecutive streak must reset to 2 when day -2 was missed");
+    }
+
+    #[test]
+    fn test_streak_zero_when_today_and_yesterday_missing_and_dedups_same_day() {
+        let mut db_path = std::env::temp_dir();
+        db_path.push(format!("voxquest_streak_restart_{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&db_path);
+
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let day_ms: i64 = 86_400 * 1000;
+
+        {
+            let history = HistoryDatabase::new_at_path(db_path.clone()).expect("Open test DB");
+            let conn = history.open_conn().unwrap();
+            // Only activity 3 and 4 days ago -> current streak must be 0
+            for offset in [3_i64, 4] {
+                let ts = now_ms - offset * day_ms;
+                conn.execute(
+                    "INSERT INTO transcript_history (timestamp_ms, original_text, formatted_text, duration_seconds, status, target_app, session_id)
+                     VALUES (?1, 'hi', 'Hi.', 1.5, 'inserted', 'Notes', ?2)",
+                    params![ts, format!("stale-{}", offset)],
+                ).unwrap();
+            }
+            drop(conn);
+            assert_eq!(history.get_insights().unwrap().streak_days, 0);
+
+            // Now add multiple duplicate entries on today (offset 0) and yesterday (offset 1)
+            let conn = history.open_conn().unwrap();
+            for (idx, offset) in [(0, 0_i64), (1, 0), (2, 0), (3, 1), (4, 1)] {
+                let ts = now_ms - offset * day_ms - (idx as i64 * 1000);
+                conn.execute(
+                    "INSERT INTO transcript_history (timestamp_ms, original_text, formatted_text, duration_seconds, status, target_app, session_id)
+                     VALUES (?1, 'ok', 'Ok.', 2.0, 'inserted', 'Notes', ?2)",
+                    params![ts, format!("dup-{}-{}", offset, idx)],
+                ).unwrap();
+            }
+        }
+
+        // Reopen DB to simulate app restart
+        let reopened = HistoryDatabase::new_at_path(db_path.clone()).expect("Reopen test DB");
+        assert_eq!(
+            reopened.get_insights().unwrap().streak_days,
+            2,
+            "Duplicate same-day entries must count as 1 day per calendar date and survive restart"
+        );
+        let _ = std::fs::remove_file(&db_path);
+    }
+
+    #[test]
+    fn test_context_scoped_vocabulary_and_reversal() {
+        let history = HistoryDatabase::new_test().expect("Open test DB");
+        let conn = history.open_conn().unwrap();
+        let now = 1700000000000_i64;
+        conn.execute(
+            "INSERT INTO personal_vocabulary (original_text, preferred_text, entry_type, context_domain, confidence, positive_count, negative_count, status, recognition_count, correction_count, application_count, last_used_at, created_at, updated_at, source)
+             VALUES ('sathvik', 'Sathvik K.', 'name', 'meeting', 0.95, 2, 0, 'active', 0, 2, 0, NULL, ?1, ?1, 'learned')",
+            params![now],
+        )
+        .unwrap();
+        let id = conn.last_insert_rowid();
+        drop(conn);
+
+        // Matching context applies the rule
+        let (in_meeting, applied) = history.apply_personalization_pipeline_for_context(
+            "schedule with sathvik tomorrow",
+            Some("meeting"),
+        );
+        assert!(in_meeting.contains("Sathvik K."));
+        assert!(!applied.is_empty());
+
+        // Unrelated context must NOT apply meeting-scoped rule
+        let (in_code, applied_code) = history.apply_personalization_pipeline_for_context(
+            "variable sathvik in function",
+            Some("code"),
+        );
+        assert!(!in_code.contains("Sathvik K."));
+        assert!(applied_code.is_empty());
+
+        // Reversing the rule stops it from applying even in matching context
+        assert!(history.reverse_correction_rule(id).unwrap());
+        let (after_rev, _) = history.apply_personalization_pipeline_for_context(
+            "schedule with sathvik tomorrow",
+            Some("meeting"),
+        );
+        assert!(!after_rev.contains("Sathvik K."));
     }
 }

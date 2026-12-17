@@ -37,3 +37,4 @@ local_eval_corpus/
 yogurt-ref/
 todo-ref/
 src-tauri/bin/yogurt-audio
+src-tauri/bin/squirrel-cli

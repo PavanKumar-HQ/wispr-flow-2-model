@@ -685,6 +685,30 @@
   transform: rotate(16deg) translateY(2px);
 }
 
+@keyframes vbArmLaptopLeft {
+  0%, 100% { transform: rotate(-28deg) translateY(2px); }
+  25% { transform: rotate(-22deg) translateY(0px); }
+  50% { transform: rotate(-30deg) translateY(3px); }
+  75% { transform: rotate(-24deg) translateY(1px); }
+}
+
+@keyframes vbArmLaptopRight {
+  0%, 100% { transform: rotate(26deg) translateY(1px); }
+  25% { transform: rotate(31deg) translateY(3px); }
+  50% { transform: rotate(22deg) translateY(0px); }
+  75% { transform: rotate(29deg) translateY(2px); }
+}
+
+.vb-arm-left-laptop {
+  transform-origin: 60px 126px;
+  animation: vbArmLaptopLeft 0.75s ease-in-out infinite;
+}
+
+.vb-arm-right-laptop {
+  transform-origin: 140px 126px;
+  animation: vbArmLaptopRight 0.75s ease-in-out infinite;
+}
+
 .vb-arm-left-listen {
   transform-origin: 60px 126px;
   transform: rotate(8deg);

@@ -17,6 +17,18 @@ pub struct ModelInfo {
 pub fn get_official_manifest() -> Vec<ModelInfo> {
     vec![
         ModelInfo {
+            id: "whisper-small-en-q5_1".to_string(),
+            name: "Balanced Accuracy English (Small Q5_1)".to_string(),
+            filename: "ggml-small.en-q5_1.bin".to_string(),
+            size_bytes: 190098681,
+            sha256: "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30".to_string(),
+            download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin".to_string(),
+            description: "181 MB 244M-parameter English model (Q5_1). High word accuracy for fast speech and technical terms without repetition loops.".to_string(),
+            ram_estimate_mb: 380,
+            recommended: false,
+            is_downloaded: false,
+        },
+        ModelInfo {
             id: "whisper-base-en-q5_1".to_string(),
             name: "Instant English (Lightweight)".to_string(),
             filename: "ggml-base.en-q5_1.bin".to_string(),

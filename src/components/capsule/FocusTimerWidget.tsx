@@ -124,27 +124,29 @@ export const FocusTimerWidget: React.FC = () => {
             <div className="font-mono text-2xl font-extrabold text-charcoal dark:text-cream tracking-tight tabular-nums leading-none">
               {formatTimer(secondsLeft)}
             </div>
-            <div className="flex items-center gap-2 mt-1.5 text-[10px]">
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px]">
               <button
                 type="button"
                 onClick={() => applyDuration(mode === 'focus' ? customVal : 25, unit, 'focus')}
-                className={`font-bold cursor-pointer ${
-                  mode === 'focus' ? 'text-darkTeal dark:text-mint underline underline-offset-4' : 'text-charcoal/50 dark:text-sage'
+                className={`px-2 py-0.5 rounded-md border font-bold transition-all active:scale-95 cursor-pointer ${
+                  mode === 'focus'
+                    ? 'bg-darkTeal text-cream border-darkTeal dark:bg-darkTealAccent'
+                    : 'bg-stone-100 dark:bg-darkTealCanvas text-charcoal/65 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/40'
                 }`}
               >
                 Focus
               </button>
-              <span className="text-charcoal/25">·</span>
               <button
                 type="button"
                 onClick={() => applyDuration(5, 'min', 'break')}
-                className={`font-bold cursor-pointer ${
-                  mode === 'break' ? 'text-terracotta underline underline-offset-4' : 'text-charcoal/50 dark:text-sage'
+                className={`px-2 py-0.5 rounded-md border font-bold transition-all active:scale-95 cursor-pointer ${
+                  mode === 'break'
+                    ? 'bg-terracotta text-white border-terracotta'
+                    : 'bg-stone-100 dark:bg-darkTealCanvas text-charcoal/65 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-terracotta/40'
                 }`}
               >
                 Break
               </button>
-              <span className="text-charcoal/25">·</span>
               <div className="flex items-center gap-1">
                 <button
                   type="button"

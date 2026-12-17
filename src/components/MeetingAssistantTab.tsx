@@ -64,6 +64,7 @@ const PLATFORMS = [
 export const MeetingAssistantTab: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [fileTranscript, setFileTranscript] = useState<string | null>(null);
+  const [transcriptQuery, setTranscriptQuery] = useState('');
   const [isTranscribingFile, setIsTranscribingFile] = useState(false);
   const [activePlatform, setActivePlatform] = useState<string>('google_meet');
   const [meetingTitle, setMeetingTitle] = useState<string>('Product & Engineering Sync');
@@ -342,9 +343,9 @@ export const MeetingAssistantTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleStartMeeting}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-darkTeal hover:bg-[#0D6E67] text-white font-mono text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-darkTeal hover:bg-[#0D6E67] text-white font-mono text-xs font-bold whitespace-nowrap shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
-                  <Play className="w-4 h-4 fill-white" />
+                  <Play className="w-4 h-4 fill-white shrink-0" />
                   <span>Start Meeting</span>
                 </button>
                 <button
@@ -363,10 +364,10 @@ export const MeetingAssistantTab: React.FC = () => {
                       setIsTranscribingFile(false);
                     }
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-charcoal dark:text-cream font-mono text-xs font-bold border border-charcoal/15 dark:border-darkTealBorder transition-all cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-charcoal dark:text-cream font-mono text-xs font-bold whitespace-nowrap border border-charcoal/15 dark:border-darkTealBorder transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                   title="Transcribe an existing audio or video file locally"
                 >
-                  <span>{isTranscribingFile ? 'Transcribing...' : 'File'}</span>
+                  <span>{isTranscribingFile ? 'Transcribing...' : 'Import File'}</span>
                 </button>
               </div>
             ) : (
@@ -461,6 +462,15 @@ export const MeetingAssistantTab: React.FC = () => {
             </div>
           </div>
 
+          {/* Yogurt Transcript Find Bar */}
+          <input
+            type="text"
+            value={transcriptQuery}
+            onChange={(e) => setTranscriptQuery(e.target.value)}
+            placeholder="Search transcript utterances or speakers..."
+            className="w-full px-3 py-1.5 rounded-xl border border-charcoal/15 dark:border-darkTealBorder bg-stone-50 dark:bg-darkTealElevated text-xs text-charcoal dark:text-cream focus:border-darkTeal focus:outline-none"
+          />
+
           {/* Transcript Feed Box */}
           <div ref={transcriptContainerRef} className="h-[340px] overflow-y-auto space-y-3 pr-2 scrollbar-thin">
             {!currentSession || currentSession.utterances.length === 0 ? (
@@ -474,7 +484,13 @@ export const MeetingAssistantTab: React.FC = () => {
                 </p>
               </div>
             ) : (
-              currentSession.utterances.map((utt) => (
+              currentSession.utterances
+                .filter((utt) => {
+                  const q = transcriptQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return utt.text.toLowerCase().includes(q) || utt.speaker.toLowerCase().includes(q);
+                })
+                .map((utt) => (
                 <div
                   key={utt.id}
                   className={`p-3.5 rounded-xl border transition-all ${

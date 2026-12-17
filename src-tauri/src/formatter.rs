@@ -1137,10 +1137,14 @@ pub fn repair_speech_self_corrections(input: &str) -> (String, usize) {
 
         let first_rem_clean = clean_word_for_matching(&rem_tokens[0]);
         let mut matched_idx = None;
+        let search_start = i.saturating_sub(6);
 
-        // 1. Look for matching preposition or exact leading word (e.g. "at 4pm" vs "at 5pm")
+        // 1. Look for matching preposition or exact leading word within local clause (<= 6 words back)
         if is_preposition_token(&first_rem_clean) {
-            for j in (0..i).rev() {
+            for j in (search_start..i).rev() {
+                if out[j].ends_with('.') || out[j].ends_with('?') || out[j].ends_with('!') {
+                    break;
+                }
                 if clean_word_for_matching(&out[j]) == first_rem_clean {
                     matched_idx = Some(j);
                     break;
@@ -1150,7 +1154,10 @@ pub fn repair_speech_self_corrections(input: &str) -> (String, usize) {
 
         // 2. Look for matching time/number/day token if leading token is a time/number/day
         if matched_idx.is_none() && (is_time_or_number_token(&first_rem_clean) || is_day_token(&first_rem_clean)) {
-            for j in (0..i).rev() {
+            for j in (search_start..i).rev() {
+                if out[j].ends_with('.') || out[j].ends_with('?') || out[j].ends_with('!') {
+                    break;
+                }
                 let prev_clean = clean_word_for_matching(&out[j]);
                 // If seeking a time digit (e.g. 5:00) but hit a standalone meridiem (PM), skip it to match 4:00
                 if is_meridiem_token(&prev_clean) && !is_meridiem_token(&first_rem_clean) {
@@ -1165,9 +1172,12 @@ pub fn repair_speech_self_corrections(input: &str) -> (String, usize) {
             }
         }
 
-        // 3. Look for exact matching token in preceding window
+        // 3. Look for exact matching token in preceding local window
         if matched_idx.is_none() && k > 1 {
-            for j in (0..i).rev() {
+            for j in (search_start..i).rev() {
+                if out[j].ends_with('.') || out[j].ends_with('?') || out[j].ends_with('!') {
+                    break;
+                }
                 if clean_word_for_matching(&out[j]) == first_rem_clean {
                     matched_idx = Some(j);
                     break;
@@ -2829,6 +2839,21 @@ pub fn polish_text(raw: &str) -> String {
     text
 }
 
+fn is_known_dot_extension(chars: &[char], dot_idx: usize) -> bool {
+    let suffix: String = chars[dot_idx + 1..]
+        .iter()
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_lowercase();
+    matches!(
+        suffix.as_str(),
+        "txt" | "rs" | "ts" | "tsx" | "js" | "jsx" | "py" | "go" | "cpp"
+            | "json" | "md" | "html" | "css" | "toml" | "yaml" | "yml"
+            | "sql" | "db" | "sh" | "env" | "csv" | "xml" | "pdf"
+            | "png" | "jpg" | "svg" | "com" | "org" | "io" | "dev" | "ai" | "net" | "app" | "co"
+    )
+}
+
 pub fn deduplicate_repeated_speech(text: &str) -> String {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -2836,6 +2861,7 @@ pub fn deduplicate_repeated_speech(text: &str) -> String {
     }
 
     // 1. Normalize punctuation spacing: e.g. "good.I hope" -> "good. I hope"
+    //    Never split filenames, extensions, or domains (e.g. "robots.txt", "llms.txt", "commands.rs")
     let mut normalized = String::new();
     let chars: Vec<char> = trimmed.chars().collect();
     for i in 0..chars.len() {
@@ -2845,7 +2871,13 @@ pub fn deduplicate_repeated_speech(text: &str) -> String {
             && !chars[i + 1].is_whitespace()
             && chars[i + 1].is_alphabetic()
         {
-            normalized.push(' ');
+            let is_dot_identifier = chars[i] == '.'
+                && i > 0
+                && chars[i - 1].is_alphanumeric()
+                && is_known_dot_extension(&chars, i);
+            if !is_dot_identifier {
+                normalized.push(' ');
+            }
         }
     }
 
@@ -2954,6 +2986,47 @@ pub fn deduplicate_repeated_speech(text: &str) -> String {
             }
         }
 
+        // B2. Connector-bridged self-repair / stutter ("stuck, or stuck." -> "stuck.",
+        //     "the words and the words" -> "the words", while preserving single-word "more and more")
+        {
+            let words: Vec<String> = current_text.split_whitespace().map(|s| s.to_string()).collect();
+            let n = words.len();
+            if n >= 3 {
+                let mut collapsed_conn: Option<Vec<String>> = None;
+                let max_len = (n - 1) / 2;
+                'outer: for len in (1..=max_len).rev() {
+                    for i in 0..=words.len().saturating_sub(2 * len + 1) {
+                        let conn = words[i + len]
+                            .trim_matches(['.', ',', '!', '?', ';', ':'])
+                            .to_lowercase();
+                        let is_or = conn == "or";
+                        let is_and = conn == "and";
+                        if !(is_or || (is_and && len >= 2)) {
+                            continue;
+                        }
+                        let chunk1 = &words[i..i + len];
+                        let chunk2 = &words[i + len + 1..i + 2 * len + 1];
+                        let matches = chunk1.iter().zip(chunk2.iter()).all(|(w1, w2)| {
+                            let c1 = w1.trim_matches(['.', ',', '!', '?', ';', ':', '"', '\'']);
+                            let c2 = w2.trim_matches(['.', ',', '!', '?', ';', ':', '"', '\'']);
+                            !c1.is_empty() && c1.eq_ignore_ascii_case(c2)
+                        });
+                        if matches {
+                            let mut out = Vec::with_capacity(words.len() - len - 1);
+                            out.extend_from_slice(&words[..i]);
+                            out.extend_from_slice(chunk2);
+                            out.extend_from_slice(&words[i + 2 * len + 1..]);
+                            collapsed_conn = Some(out);
+                            break 'outer;
+                        }
+                    }
+                }
+                if let Some(out) = collapsed_conn {
+                    current_text = out.join(" ");
+                }
+            }
+        }
+
         // C. Sentence-level deduplication
         {
             let mut sentences: Vec<String> = Vec::new();
@@ -3031,24 +3104,8 @@ fn fix_punctuation_spacing(input: &str) -> String {
                 || (i >= 2 && chars[i - 1].is_alphabetic() && (chars[i - 2].is_whitespace() || chars[i - 2] == '.'));
             let next_has_dot = i + 2 < chars.len() && (chars[i + 2] == '.' || (i + 3 < chars.len() && chars[i + 3] == '.'));
             
-            // Check for code/domain extensions like .js, .ts, .rs, .py, .com, .io, .ai
-            let rest: String = chars[i + 1..].iter().take(6).collect();
-            let lower_rest = rest.to_lowercase();
-            let is_ext = [
-                "js", "ts", "tsx", "jsx", "rs", "py", "go", "io", "ai", "dev", "app", "com", "org", "net", "co", "json", "toml", "yaml", "html", "css"
-            ].iter().any(|ext| {
-                if lower_rest.starts_with(ext) {
-                    let next_char_idx = ext.len();
-                    if next_char_idx >= lower_rest.len() {
-                        true
-                    } else {
-                        let ch = lower_rest.chars().nth(next_char_idx).unwrap();
-                        !ch.is_alphabetic()
-                    }
-                } else {
-                    false
-                }
-            });
+            // Check for code/file/domain extensions like .txt, .js, .ts, .rs, .py, .com, .io, .ai
+            let is_ext = is_known_dot_extension(&chars, i);
 
             (prev_is_single_letter && next_has_dot) || is_ext
         } else {
@@ -3948,5 +4005,40 @@ mod tests {
         // 6. Safeguards: "I am" must NOT be converted to "I AM"
         let t13 = format_transcript("I am ready to go at 9 am", &cfg);
         assert_eq!(t13, "I am ready to go at 9:00 AM");
+    }
+
+    #[test]
+    fn test_deduplicate_connector_stutter_and_repair() {
+        assert_eq!(deduplicate_repeated_speech("Are stuck, or stuck."), "Are stuck.");
+        assert_eq!(
+            deduplicate_repeated_speech("I think the words and the words are present."),
+            "I think the words are present."
+        );
+        // Safeguard: legitimate emphatic single-word "X and X" must be preserved
+        assert_eq!(
+            deduplicate_repeated_speech("We improved more and more every day."),
+            "We improved more and more every day."
+        );
+    }
+
+    #[test]
+    fn test_speech_repair_does_not_delete_long_preceding_clause() {
+        let input = "I am trying to create a real-life Jarvis model so I want you to help me with that and this is a you I want to look the UI I mean create a UI and later we'll correct the local models";
+        let (repaired, _) = repair_speech_self_corrections(input);
+        assert!(
+            repaired.contains("real-life Jarvis model"),
+            "Speech repair must never delete 20+ words across clauses: {}",
+            repaired
+        );
+    }
+
+    #[test]
+    fn test_preserves_filenames_and_extensions_without_splitting_dot() {
+        let cfg = FormattingConfig::default();
+        let out = format_transcript("we need robots.txt, llms.txt, ai.txt, and commands.rs", &cfg);
+        assert!(out.contains("robots.txt"), "Got: {}", out);
+        assert!(out.contains("llms.txt"), "Got: {}", out);
+        assert!(out.contains("ai.txt"), "Got: {}", out);
+        assert!(out.contains("commands.rs"), "Got: {}", out);
     }
 }

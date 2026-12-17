@@ -45,6 +45,8 @@ mod pipeline_tests {
             calibration_mode: Arc::new(Mutex::new(false)),
             meeting: Arc::new(crate::meeting_service::MeetingService::new()),
             wake_word: Arc::new(crate::wake_word_service::WakeWordService::new()),
+            store: Arc::new(crate::store_service::StoreService::new_at_path(std::env::temp_dir().join("pipeline_test_store.db")).unwrap()),
+            conversation_ctx: Arc::new(Mutex::new(crate::context_engine::ConversationContext::new())),
         };
 
         // When recording is already in progress, audio.start_recording() returns Err

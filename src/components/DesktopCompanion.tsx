@@ -121,9 +121,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   const [showContextMenu, setShowContextMenu] = useState<boolean>(false);
   const [freeRoam, setFreeRoam] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('voxquest_bot_freeroam') !== 'false';
+      return localStorage.getItem('voxquest_bot_freeroam') === 'true';
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -769,7 +769,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                 title="Open VoxQuest App"
                 onClick={() => {
                   setShowContextMenu(false);
-                  safeInvoke('show_main_window_cmd');
+                  safeInvoke('show_main_window');
                 }}
                 className="p-1 rounded hover:bg-[#1E2B2D] cursor-pointer"
               >
