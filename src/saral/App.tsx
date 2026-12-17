@@ -16,13 +16,13 @@ import { AppInstallNotificationPrompt } from './components/common/AppInstallNoti
 import { applyAccentToDocument } from './utils/theme';
 import { lazyRetry } from './utils/lazyRetry';
 
-// Core HomeView is loaded eagerly for instant first paint
+// Core Home, Tasks & Reminders views loaded eagerly for instant zero-lag switching
 import { HomeView } from './components/home/HomeView';
+import { TasksView } from './components/tasks/TasksView';
+import { RemindersView } from './components/reminders/RemindersView';
 
 // Secondary views are code-split with automatic deployment chunk retry
 const InboxView = lazyRetry(() => import('./components/inbox/InboxView').then(m => ({ default: m.InboxView })), 'InboxView');
-const TasksView = lazyRetry(() => import('./components/tasks/TasksView').then(m => ({ default: m.TasksView })), 'TasksView');
-const RemindersView = lazyRetry(() => import('./components/reminders/RemindersView').then(m => ({ default: m.RemindersView })), 'RemindersView');
 const NotesView = lazyRetry(() => import('./components/notes/NotesView').then(m => ({ default: m.NotesView })), 'NotesView');
 const MoneyView = lazyRetry(() => import('./components/money/MoneyView').then(m => ({ default: m.MoneyView })), 'MoneyView');
 const CalendarView = lazyRetry(() => import('./components/calendar/CalendarView').then(m => ({ default: m.CalendarView })), 'CalendarView');
@@ -76,7 +76,7 @@ export function AppContent() {
   const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [recipientInviteToken, setRecipientInviteToken] = useState<string | null>(null);
-  const [isBooting, setIsBooting] = useState(true);
+  const [isBooting, setIsBooting] = useState(false);
 
   // Notification permission banner state
   const [notificationPermStatus, setNotificationPermStatus] = useState<string>(() => {
@@ -128,11 +128,6 @@ export function AppContent() {
 
     // Initialize Native Android App bridge (status bar, splash screen, hardware back listener)
     initializeNativeApp(false);
-
-    const bootTimer = setTimeout(() => {
-      setIsBooting(false);
-    }, 200);
-    return () => clearTimeout(bootTimer);
   }, []);
 
   useEffect(() => {

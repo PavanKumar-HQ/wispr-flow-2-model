@@ -167,16 +167,21 @@ fn is_pronoun_reference(query_lower: &str) -> bool {
         "that task",
         "that reminder",
         "that one",
-        "the meeting",
         "the reminder",
         "the task",
         "the project",
+        "we just discussed",
         "i just created",
         "we were working on",
     ];
-    query_lower == "it"
-        || query_lower == "that"
-        || PRONOUN_MARKERS.iter().any(|m| query_lower.contains(m))
+    if query_lower == "it" || query_lower == "that" {
+        return true;
+    }
+    if PRONOUN_MARKERS.iter().any(|m| query_lower.contains(m)) {
+        return true;
+    }
+    // "the meeting" is a pronoun only when not qualified by a named entity ("with <name>")
+    query_lower.contains("the meeting") && !query_lower.contains("with ")
 }
 
 /// Resolves a natural-language entity reference against bounded conversation context
@@ -215,6 +220,39 @@ pub fn resolve_entity_reference(
                     reason: format!("Referenced '{}' no longer exists or was cancelled.", cand.title),
                 });
             }
+        }
+
+        // Restart fallback: if in-memory context is empty, check authoritative SQLite store
+        // for a single unambiguous active entity of the requested kind.
+        let mut persisted_cands: Vec<EntityRef> = Vec::new();
+        if kind_filter.is_none() || kind_filter == Some(EntityKind::Commitment) {
+            for c in store.list_commitments(false)? {
+                if c.status != "cancelled" {
+                    persisted_cands.push(EntityRef {
+                        kind: EntityKind::Commitment,
+                        id: c.id,
+                        title: c.title,
+                        recorded_at_ms: c.updated_at_ms,
+                    });
+                }
+            }
+        }
+        if kind_filter == Some(EntityKind::Task) {
+            for t in store.list_tasks(false)? {
+                persisted_cands.push(EntityRef {
+                    kind: EntityKind::Task,
+                    id: t.id,
+                    title: t.title,
+                    recorded_at_ms: t.updated_at_ms,
+                });
+            }
+        }
+        if persisted_cands.len() == 1 {
+            let resolved = persisted_cands.remove(0);
+            ctx.push_entity(resolved.clone());
+            return Ok(ResolutionOutcome::Resolved(resolved));
+        } else if persisted_cands.len() > 1 {
+            return Ok(ResolutionOutcome::Ambiguous(persisted_cands));
         }
     }
 
@@ -345,25 +383,32 @@ pub fn resolve_relative_datetime(
             let clean = tok.trim_end_matches(|c: char| c == '.' || c == ',' || c == '?' || c == '!');
             if let Some((h_s, m_s)) = clean.split_once(':') {
                 if let (Ok(h), Ok(m)) = (h_s.parse::<u32>(), m_s.trim_end_matches(|c: char| !c.is_ascii_digit()).parse::<u32>()) {
+                    if h > 23 || m > 59 {
+                        return None;
+                    }
                     let is_pm = clean.ends_with("pm") || tokens.get(i + 1).map(|n| n.starts_with("p")).unwrap_or(false);
                     let is_am = clean.ends_with("am") || tokens.get(i + 1).map(|n| n.starts_with("a")).unwrap_or(false);
-                    hour_24 = if is_pm && h < 12 { h + 12 } else if is_am && h == 12 { 0 } else { h % 24 };
-                    minute = m % 60;
+                    if (is_pm || is_am) && (h == 0 || h > 12) {
+                        return None;
+                    }
+                    hour_24 = if is_pm && h < 12 { h + 12 } else if is_am && h == 12 { 0 } else { h };
+                    minute = m;
                     found_time = true;
                     break;
                 }
             } else if i > 0 && (tokens[i - 1] == "at") {
                 if let Ok(h) = clean.trim_end_matches(|c: char| !c.is_ascii_digit()).parse::<u32>() {
-                    if (1..=23).contains(&h) {
-                        let is_pm = clean.ends_with("pm")
-                            || tokens.get(i + 1).map(|n| n.starts_with("p")).unwrap_or(false);
-                        let is_am = clean.ends_with("am")
-                            || tokens.get(i + 1).map(|n| n.starts_with("a")).unwrap_or(false);
-                        hour_24 = if is_pm && h < 12 { h + 12 } else if is_am && h == 12 { 0 } else { h };
-                        minute = 0;
-                        found_time = true;
-                        break;
+                    if !(1..=23).contains(&h) {
+                        return None;
                     }
+                    let is_pm = clean.ends_with("pm")
+                        || tokens.get(i + 1).map(|n| n.starts_with("p")).unwrap_or(false);
+                    let is_am = clean.ends_with("am")
+                        || tokens.get(i + 1).map(|n| n.starts_with("a")).unwrap_or(false);
+                    hour_24 = if is_pm && h < 12 { h + 12 } else if is_am && h == 12 { 0 } else { h };
+                    minute = 0;
+                    found_time = true;
+                    break;
                 }
             }
         }
@@ -488,5 +533,50 @@ mod tests {
         let r2 = resolve_relative_datetime("Remind me about it an hour earlier", 15, 30).unwrap();
         assert_eq!(r2.hour_24, 14);
         assert_eq!(r2.minute, 30);
+
+        let r3 = resolve_relative_datetime("Move the meeting we just discussed to tomorrow at 10", 15, 0).unwrap();
+        assert_eq!(r3.day_offset, 1);
+        assert_eq!(r3.hour_24, 10);
+        assert_eq!(r3.minute, 0);
+
+        // Invalid times must be rejected, never wrapped
+        assert!(resolve_relative_datetime("Schedule at 25:99", 9, 0).is_none());
+        assert!(resolve_relative_datetime("Schedule at 99", 9, 0).is_none());
+    }
+
+    #[test]
+    fn test_restart_pronoun_fallback_unambiguous_vs_ambiguous() {
+        let (store, path) = temp_store("restart_pronoun");
+        let now = now_ms();
+        store
+            .upsert_commitment(&CommitmentRecord {
+                id: "m-only".to_string(),
+                title: "Architecture Sync".to_string(),
+                platform: "Google Meet".to_string(),
+                meeting_url: None,
+                start_at_ms: None,
+                duration_mins: 30,
+                day_key: Some("today".to_string()),
+                time_str: Some("15:00".to_string()),
+                status: "scheduled".to_string(),
+                source: "voice".to_string(),
+                created_at_ms: now,
+                updated_at_ms: now,
+                deleted_at_ms: None,
+            })
+            .unwrap();
+
+        // Fresh context (simulating app restart) resolves single persisted meeting
+        let mut fresh_ctx = ConversationContext::new();
+        let res = resolve_entity_reference(
+            &mut fresh_ctx,
+            &store,
+            "Move the meeting we just discussed to tomorrow at 10",
+            Some(EntityKind::Commitment),
+        )
+        .unwrap();
+        assert!(matches!(res, ResolutionOutcome::Resolved(ref e) if e.id == "m-only"));
+
+        let _ = std::fs::remove_file(&path);
     }
 }

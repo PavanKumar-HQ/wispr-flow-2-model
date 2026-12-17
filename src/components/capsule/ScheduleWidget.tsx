@@ -127,16 +127,18 @@ export const ScheduleWidget: React.FC = () => {
     const nextStart = win ? win.end : (target.startMinutes ?? 720) + 30;
     const nextHHMM = formatMinutesToHHMM(nextStart);
     const dayLabel = target.timeStr.includes('Tomorrow') ? 'Tomorrow' : 'Today';
-    const updated = commitments.map((c) =>
-      c.id === target.id
-        ? { ...c, startMinutes: nextStart, timeStr: `${dayLabel} • ${nextHHMM}` }
-        : c
-    );
+    const shifted = { ...target, startMinutes: nextStart, timeStr: `${dayLabel} • ${nextHHMM}` };
+    const updated = commitments.map((c) => (c.id === target.id ? shifted : c));
     setCommitments(updated);
-    try {
-      localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
-      window.dispatchEvent(new Event('voxquest-utility-updated'));
-    } catch {}
+    upsertCommitmentInSqlite(toSqliteCommitment(shifted)).catch((e) =>
+      console.warn('SQLite shift commitment failed:', e)
+    );
+    if (localStorage.getItem('voxquest_sqlite_v2_migrated') !== '1') {
+      try {
+        localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
+      } catch {}
+    }
+    window.dispatchEvent(new Event('voxquest-utility-updated'));
   };
 
   const handleDelete = (id: string) => {

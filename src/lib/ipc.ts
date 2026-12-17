@@ -340,10 +340,10 @@ export async function safeInvoke<T>(cmd: string, args?: Record<string, unknown>)
     }
     case 'get_system_telemetry_cmd': {
       return {
-        cpu_percent: 6.2,
-        battery_percent: 85,
+        cpu_percent: -1,
+        battery_percent: -1,
         is_charging: false,
-        memory_pressure_pct: 28,
+        memory_pressure_pct: -1,
       } as unknown as T;
     }
     case 'get_system_clipboard_cmd': {

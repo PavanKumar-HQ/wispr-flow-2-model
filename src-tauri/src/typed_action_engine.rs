@@ -715,6 +715,73 @@ pub fn execute_planned_action(
     }
 }
 
+/// Consumes and executes (or cancels) a pending high-risk confirmation proposal.
+/// Enforces single-use consumption, expiration, and exact payload binding.
+pub fn confirm_pending_proposal(
+    ctx: &mut ConversationContext,
+    store: &StoreService,
+    proposal_id: &str,
+    approve: bool,
+    current_ms: i64,
+) -> Result<ActionExecutionResult, String> {
+    ctx.prune_expired(current_ms);
+    let pending = ctx
+        .pending_confirmation
+        .take()
+        .filter(|p| p.proposal_id == proposal_id && current_ms <= p.expires_at_ms)
+        .ok_or_else(|| "No matching pending confirmation found or proposal expired.".to_string())?;
+
+    if !approve {
+        return Ok(ActionExecutionResult {
+            execution_id: proposal_id.to_string(),
+            status: ExecutionStatus::Cancelled,
+            action_type: pending.action_type,
+            target_id: pending.target_id,
+            message: "Action cancelled by user.".to_string(),
+            verified: true,
+            matched_paths: Vec::new(),
+            clarification_candidates: Vec::new(),
+        });
+    }
+
+    let planned: PlannedAction = serde_json::from_str(&pending.payload_json)
+        .map_err(|e| format!("Invalid pending payload: {}", e))?;
+    execute_planned_action(planned, None, true, ctx, store)
+}
+
+/// Routes a voice transcript through the typed action planner only when it matches
+/// an explicit, crisp command (never multi-sentence prose dictation).
+/// Returns `Ok(None)` for ordinary dictation so the caller inserts text normally.
+pub fn try_route_voice_command(
+    text: &str,
+    idempotency_key: &str,
+    ctx: &mut ConversationContext,
+    store: &StoreService,
+) -> Result<Option<ActionExecutionResult>, String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || trimmed.split_whitespace().count() > 18 {
+        return Ok(None);
+    }
+    let normalized = trimmed
+        .replace("p. m.", "pm")
+        .replace("a. m.", "am")
+        .replace("P. M.", "PM")
+        .replace("A. M.", "AM")
+        .replace("p.m.", "pm")
+        .replace("a.m.", "am");
+    let body = normalized.trim_end_matches(|c: char| c == '.' || c == '!' || c == '?');
+    if body.contains(". ") || body.contains("? ") || body.contains("! ") {
+        return Ok(None);
+    }
+
+    let planned = plan_action_from_text(trimmed, ctx, store)?;
+    if matches!(planned, PlannedAction::Unsupported { .. }) {
+        return Ok(None);
+    }
+    let res = execute_planned_action(planned, Some(idempotency_key), false, ctx, store)?;
+    Ok(Some(res))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -771,5 +838,159 @@ mod tests {
 
         let home = dirs::home_dir().unwrap();
         assert!(validate_safe_search_root("/etc", &home).is_err());
+    }
+
+    #[test]
+    fn test_end_to_end_move_meeting_we_just_discussed_across_restart() {
+        let (store, path) = temp_store("e2e_move_discussed");
+        let mut ctx = ConversationContext::new();
+
+        // 1. Create a meeting
+        let p_create = plan_action_from_text("Schedule a meeting with Sathvik today at 3 pm", &mut ctx, &store).unwrap();
+        let r_create = execute_planned_action(p_create, None, false, &mut ctx, &store).unwrap();
+        assert_eq!(r_create.status, ExecutionStatus::Succeeded);
+
+        // 2. Simulate app restart (fresh ConversationContext, reopened StoreService)
+        let reopened_store = StoreService::new_at_path(path.clone()).unwrap();
+        let mut fresh_ctx = ConversationContext::new();
+
+        let p_move = plan_action_from_text(
+            "Move the meeting we just discussed to tomorrow at 10",
+            &mut fresh_ctx,
+            &reopened_store,
+        )
+        .unwrap();
+        let r_move = execute_planned_action(p_move, None, false, &mut fresh_ctx, &reopened_store).unwrap();
+        assert_eq!(r_move.status, ExecutionStatus::Succeeded);
+        assert!(r_move.verified);
+
+        // 3. Reopen SQLite again and verify persisted state
+        let after_restart = StoreService::new_at_path(path.clone()).unwrap();
+        let commits = after_restart.list_commitments(false).unwrap();
+        assert_eq!(commits.len(), 1);
+        assert_eq!(commits[0].day_key.as_deref(), Some("tomorrow"));
+        assert_eq!(commits[0].time_str.as_deref(), Some("10:00"));
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_adversarial_confirmation_replay_expiry_mismatch_and_symlink_traversal() {
+        let (store, path) = temp_store("adversarial_sec");
+        let mut ctx = ConversationContext::new();
+
+        // Create meeting
+        let p_create = plan_action_from_text("Schedule a meeting with QA today at 4 pm", &mut ctx, &store).unwrap();
+        execute_planned_action(p_create, None, false, &mut ctx, &store).unwrap();
+
+        // Propose CancelMeeting (unconfirmed -> AwaitingConfirmation)
+        let p_cancel = plan_action_from_text("Cancel it", &mut ctx, &store).unwrap();
+        let r_wait = execute_planned_action(p_cancel, None, false, &mut ctx, &store).unwrap();
+        assert_eq!(r_wait.status, ExecutionStatus::AwaitingConfirmation);
+        let prop_id = r_wait.execution_id.clone();
+
+        // 1. Wrong proposal_id must fail
+        let wrong_id = confirm_pending_proposal(&mut ctx, &store, "wrong-proposal-id", true, now_ms());
+        assert!(wrong_id.is_err());
+
+        // 2. Expired proposal must fail (simulate +10 minutes)
+        let p_cancel2 = plan_action_from_text("Cancel it", &mut ctx, &store).unwrap();
+        let r_wait2 = execute_planned_action(p_cancel2, None, false, &mut ctx, &store).unwrap();
+        let expired = confirm_pending_proposal(
+            &mut ctx,
+            &store,
+            &r_wait2.execution_id,
+            true,
+            now_ms() + 10 * 60 * 1000,
+        );
+        assert!(expired.is_err());
+        assert_eq!(store.list_commitments(false).unwrap().len(), 1);
+
+        // 3. Valid confirmation succeeds, and replay with same ID fails
+        let p_cancel3 = plan_action_from_text("Cancel it", &mut ctx, &store).unwrap();
+        let r_wait3 = execute_planned_action(p_cancel3, None, false, &mut ctx, &store).unwrap();
+        let ok = confirm_pending_proposal(&mut ctx, &store, &r_wait3.execution_id, true, now_ms()).unwrap();
+        assert_eq!(ok.status, ExecutionStatus::Succeeded);
+        assert!(ok.verified);
+        let replay = confirm_pending_proposal(&mut ctx, &store, &r_wait3.execution_id, true, now_ms());
+        assert!(replay.is_err(), "Replaying a consumed proposal_id must fail");
+        let _ = prop_id;
+
+        // 4. Symlink pointing outside allowed base (/etc) must be rejected by canonicalize()
+        #[cfg(unix)]
+        {
+            let home = dirs::home_dir().unwrap();
+            let link_path = std::env::temp_dir().join(format!("voxquest_sym_{}", std::process::id()));
+            let _ = std::fs::remove_file(&link_path);
+            if std::os::unix::fs::symlink("/etc", &link_path).is_ok() {
+                assert!(validate_safe_search_root(&link_path.to_string_lossy(), &home).is_err());
+                let _ = std::fs::remove_file(&link_path);
+            }
+        }
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_voice_command_routing_distinguishes_commands_from_dictation_and_persists() {
+        let (store, path) = temp_store("voice_routing");
+        let mut ctx = ConversationContext::new();
+
+        // 1 & 5 & 6. Supported scheduling command routes to typed action engine, persists in SQLite,
+        // and returns Some(result) so dictation insertion is skipped.
+        let sched = try_route_voice_command(
+            "Schedule a meeting with Sathvik tomorrow at 3 PM.",
+            "sess-voice-1",
+            &mut ctx,
+            &store,
+        )
+        .unwrap()
+        .expect("Supported scheduling command must route to typed action engine");
+        assert_eq!(sched.status, ExecutionStatus::Succeeded);
+        assert!(sched.verified);
+
+        let reopened = StoreService::new_at_path(path.clone()).unwrap();
+        assert_eq!(reopened.list_commitments(false).unwrap().len(), 1);
+
+        // 2 & 7. Ordinary sentence mentioning "schedule" remains dictation (returns None)
+        let prose = try_route_voice_command(
+            "I need to schedule some time to study tomorrow.",
+            "sess-voice-2",
+            &mut ctx,
+            &store,
+        )
+        .unwrap();
+        assert!(prose.is_none(), "Ordinary prose must remain dictation, not trigger an action");
+        assert_eq!(store.list_commitments(false).unwrap().len(), 1);
+
+        // 3 & 4. Consequential command ("Cancel it") pauses for confirmation without deleting
+        let cancel = try_route_voice_command("Cancel it", "sess-voice-3", &mut ctx, &store)
+            .unwrap()
+            .expect("Cancel command must be routed");
+        assert_eq!(cancel.status, ExecutionStatus::AwaitingConfirmation);
+        assert_eq!(store.list_commitments(false).unwrap().len(), 1);
+
+        // 4. Ambiguous command does not mutate persistent state
+        let sched2 = try_route_voice_command(
+            "Schedule a meeting with Sathvik Friday at 4 PM.",
+            "sess-voice-4",
+            &mut ctx,
+            &store,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(sched2.status, ExecutionStatus::Succeeded);
+        let ambig = try_route_voice_command(
+            "Cancel the meeting with Sathvik",
+            "sess-voice-5",
+            &mut ctx,
+            &store,
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!ambig.clarification_candidates.is_empty());
+        assert_eq!(store.list_commitments(false).unwrap().len(), 2);
+
+        let _ = std::fs::remove_file(&path);
     }
 }

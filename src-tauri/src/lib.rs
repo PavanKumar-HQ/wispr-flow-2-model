@@ -47,6 +47,7 @@ pub mod safety_service;
 pub mod history_service;
 pub mod personalization_service;
 pub mod prompt_service;
+pub mod real_eval_harness;
 pub mod enhancement_service;
 pub mod meeting_service;
 pub mod destination_sync_service;

@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect } from 'react';
 import { safeInvoke, safeListen, isNativeTauri } from './lib/ipc';
 import { Mascot } from './components/Mascot';
 import { FloatingPill } from './components/FloatingPill';
@@ -15,8 +15,13 @@ import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
 import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, CheckSquare, HardDrive } from 'lucide-react';
 
-const SaralApp = lazy(() => import('./saral/App'));
+import SaralApp from './saral/App';
 import { applyTheme } from './lib/theme';
+import {
+  listCommitmentsFromSqlite,
+  upsertCommitmentInSqlite,
+  deleteCommitmentInSqlite,
+} from './lib/sqliteStore';
 import {
   Commitment,
   findScheduleConflicts,
@@ -387,8 +392,6 @@ export default function App() {
           const rawTimeStr =
             payload.time_str ||
             `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          const stored = localStorage.getItem('voxquest_saved_commitments');
-          const list: Commitment[] = stored ? JSON.parse(stored) : [];
           const isZoom = payload.label.toLowerCase().includes('zoom');
           const dayOffset = typeof payload.day_offset === 'number' && payload.day_offset > 0 ? payload.day_offset : 0;
           const dayKey = payload.target_date || getLocalDayKey(dayOffset);
@@ -413,9 +416,32 @@ export default function App() {
             startMinutes,
           };
 
+          const existingRows = await listCommitmentsFromSqlite().catch(() => []);
+          const list: Commitment[] = existingRows.map((r) => ({
+            id: r.id,
+            title: r.title,
+            platform: (r.platform === 'Zoom' || r.platform === 'Focus Slot' ? r.platform : 'Google Meet') as Commitment['platform'],
+            url: r.meeting_url ?? '',
+            durationMins: r.duration_mins,
+            timeStr: r.time_str ?? 'Scheduled',
+            dayKey: r.day_key ?? undefined,
+          }));
           const conflicts = findScheduleConflicts(newCommitment, list);
-          list.unshift(newCommitment);
-          localStorage.setItem('voxquest_saved_commitments', JSON.stringify(list));
+          await upsertCommitmentInSqlite({
+            id: newCommitment.id,
+            title: newCommitment.title,
+            platform: newCommitment.platform,
+            meeting_url: newCommitment.url,
+            start_at_ms: null,
+            duration_mins: newCommitment.durationMins,
+            day_key: newCommitment.dayKey ?? null,
+            time_str: newCommitment.timeStr,
+            status: 'scheduled',
+            source: 'voice',
+            created_at_ms: Date.now(),
+            updated_at_ms: Date.now(),
+            deleted_at_ms: null,
+          }).catch((e) => console.warn('SQLite voice commitment upsert failed:', e));
           window.dispatchEvent(new Event('voxquest-utility-updated'));
 
           if (conflicts.length > 0) {
@@ -1018,9 +1044,7 @@ export default function App() {
 
           {activeTab === 'saral' && (
             <div className="h-full w-full overflow-hidden relative" style={{ transform: 'translateZ(0)' }}>
-              <Suspense fallback={<div className="p-8 text-xs font-mono text-charcoal/60">Loading Saral Life OS...</div>}>
-                <SaralApp />
-              </Suspense>
+              <SaralApp />
             </div>
           )}
 
@@ -1190,21 +1214,28 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                try {
-                  const win = getCommitmentWindow(scheduleConflict.conflictingWith);
-                  const nextStart = win ? win.end : (scheduleConflict.newItem.startMinutes ?? 720) + 30;
-                  const nextHHMM = formatMinutesToHHMM(nextStart);
-                  const dayLabel = scheduleConflict.newItem.timeStr.includes('Tomorrow') ? 'Tomorrow' : 'Today';
-                  const stored = localStorage.getItem('voxquest_saved_commitments');
-                  const list: Commitment[] = stored ? JSON.parse(stored) : [];
-                  const updated = list.map((c) =>
-                    c.id === scheduleConflict.newItem.id
-                      ? { ...c, startMinutes: nextStart, timeStr: `${dayLabel} • ${nextHHMM}` }
-                      : c
-                  );
-                  localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
-                  window.dispatchEvent(new Event('voxquest-utility-updated'));
-                } catch {}
+                const win = getCommitmentWindow(scheduleConflict.conflictingWith);
+                const nextStart = win ? win.end : (scheduleConflict.newItem.startMinutes ?? 720) + 30;
+                const nextHHMM = formatMinutesToHHMM(nextStart);
+                const dayLabel = scheduleConflict.newItem.timeStr.includes('Tomorrow') ? 'Tomorrow' : 'Today';
+                const shifted = scheduleConflict.newItem;
+                upsertCommitmentInSqlite({
+                  id: shifted.id,
+                  title: shifted.title,
+                  platform: shifted.platform,
+                  meeting_url: shifted.url ?? null,
+                  start_at_ms: null,
+                  duration_mins: shifted.durationMins,
+                  day_key: shifted.dayKey ?? null,
+                  time_str: `${dayLabel} • ${nextHHMM}`,
+                  status: 'scheduled',
+                  source: 'voice',
+                  created_at_ms: Date.now(),
+                  updated_at_ms: Date.now(),
+                  deleted_at_ms: null,
+                })
+                  .then(() => window.dispatchEvent(new Event('voxquest-utility-updated')))
+                  .catch(() => {});
                 setScheduleConflict(null);
               }}
               className="flex-1 py-1.5 px-2.5 rounded-xl bg-darkTeal hover:bg-darkTeal/90 text-white text-xs font-bold shadow-xs cursor-pointer active:scale-95 transition-all"
@@ -1221,13 +1252,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                try {
-                  const stored = localStorage.getItem('voxquest_saved_commitments');
-                  const list: Commitment[] = stored ? JSON.parse(stored) : [];
-                  const updated = list.filter((c) => c.id !== scheduleConflict.newItem.id);
-                  localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
-                  window.dispatchEvent(new Event('voxquest-utility-updated'));
-                } catch {}
+                deleteCommitmentInSqlite(scheduleConflict.newItem.id)
+                  .then(() => window.dispatchEvent(new Event('voxquest-utility-updated')))
+                  .catch(() => {});
                 setScheduleConflict(null);
               }}
               className="py-1.5 px-2.5 rounded-xl bg-terracotta/15 hover:bg-terracotta/25 text-terracotta text-xs font-bold border border-terracotta/20 cursor-pointer"

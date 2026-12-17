@@ -1130,7 +1130,22 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     };
     let deduped_raw = crate::formatter::deduplicate_repeated_speech(&cleaned_transcript);
     let formatted_transcript = format_transcript(&deduped_raw, &fmt_cfg);
-    let (mut formatted_transcript, _applied_vocab) = state.history.apply_personalization_pipeline(&formatted_transcript);
+    let active_target_app = lock_or_recover(&state.active_session).target_app.clone();
+    let inferred_ctx_domain = active_target_app.as_deref().map(|app_name| {
+        let low = app_name.to_lowercase();
+        if low.contains("code") || low.contains("cursor") || low.contains("terminal") || low.contains("iterm") || low.contains("xcode") || low.contains("antigravity") {
+            "code"
+        } else if low.contains("mail") || low.contains("gmail") || low.contains("outlook") {
+            "email"
+        } else if low.contains("meet") || low.contains("zoom") || low.contains("teams") {
+            "meeting"
+        } else {
+            "general"
+        }
+    });
+    let (mut formatted_transcript, _applied_vocab) = state
+        .history
+        .apply_personalization_pipeline_for_context(&formatted_transcript, inferred_ctx_domain);
     formatted_transcript = crate::formatter::normalize_contraction_casing(&formatted_transcript);
     // Strip any stray leading punctuation left behind by filler removal or Whisper punctuation
     formatted_transcript = formatted_transcript
@@ -1282,7 +1297,82 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
 
     let t_insert_start = Instant::now();
 
-    // 1. Whisper-to-Action Engine (Voice-Triggered System Execution)
+    // 1a. Typed Action Engine Routing (SQLite-backed, context-aware, confirmation-gated)
+    let typed_voice_result = {
+        let mut ctx = lock_or_recover(&state.conversation_ctx);
+        crate::typed_action_engine::try_route_voice_command(
+            &formatted_transcript,
+            &session_id,
+            &mut ctx,
+            &state.store,
+        )
+        .ok()
+        .flatten()
+    };
+
+    if let Some(action_res) = typed_voice_result {
+        let status_tag = match action_res.status {
+            crate::typed_action_engine::ExecutionStatus::AwaitingConfirmation => "action_awaiting_confirmation",
+            crate::typed_action_engine::ExecutionStatus::Succeeded => "action_executed",
+            _ => "action_clarification",
+        };
+        if settings.retain_history {
+            record_id = state.history.insert_record(
+                &raw_transcript,
+                &formatted_transcript,
+                duration_sec,
+                status_tag,
+                Some(&action_res.action_type),
+                Some(&action_res.message),
+                Some(&session_id),
+            ).ok();
+        }
+        let _ = app.emit("voxquest-typed-action-result", &action_res);
+        for label in ["main", "floating-indicator", "desktop-companion"] {
+            if let Some(w) = app.get_webview_window(label) {
+                let _ = w.emit("voxquest-typed-action-result", &action_res);
+                if action_res.verified && action_res.status == crate::typed_action_engine::ExecutionStatus::Succeeded {
+                    let _ = w.emit("voxquest-utility-updated", ());
+                }
+            }
+        }
+        session_lock.sequence += 1;
+        session_lock.timestamp_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+        session_lock.state = SessionState::Completed;
+        session_lock.message = Some(action_res.message.clone());
+        session_lock.last_transcript = Some(action_res.message.clone());
+        session_lock.recovery_id = record_id;
+        let snap = session_lock.clone();
+        let _ = app.emit("dictation-session-changed", &snap);
+        if let Some(w) = app.get_webview_window("floating-indicator") {
+            let _ = w.emit("dictation-session-changed", &snap);
+        }
+        let app_idle = app.clone();
+        let target_id = session_lock.session_id.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(tokio::time::Duration::from_millis(1800)).await;
+            if let Some(state) = app_idle.try_state::<AppState>() {
+                let mut sess = lock_or_recover(&state.active_session);
+                if sess.session_id != target_id || sess.state.is_active() {
+                    return;
+                }
+                sess.state = SessionState::Idle;
+                sess.message = Some("Ready to dictate. Press shortcut or click pill.".to_string());
+                sess.last_transcript = None;
+                sess.sequence += 1;
+                let snap = sess.clone();
+                let _ = app_idle.emit("dictation-session-changed", &snap);
+                if let Some(w) = app_idle.get_webview_window("floating-indicator") {
+                    let _ = w.emit("dictation-session-changed", &snap);
+                }
+                state.wake_word.resume();
+            }
+        });
+        return Ok(snap);
+    }
+
+    // 1b. Legacy Whisper-to-Action Engine (Voice-Triggered System Execution)
     let voice_action = crate::action_engine::detect_voice_action(&formatted_transcript);
 
     if let Some(ref act) = voice_action {
@@ -3372,14 +3462,14 @@ pub fn execute_typed_action_cmd(
     state: State<'_, AppState>,
     utterance: String,
     idempotency_key: Option<String>,
-    confirmed: Option<bool>,
 ) -> Result<crate::typed_action_engine::ActionExecutionResult, String> {
     let mut ctx = lock_or_recover(&state.conversation_ctx);
     let planned = crate::typed_action_engine::plan_action_from_text(&utterance, &mut ctx, &state.store)?;
+    // Always enforce confirmation policy for high-risk actions via confirm_pending_action_cmd
     crate::typed_action_engine::execute_planned_action(
         planned,
         idempotency_key.as_deref(),
-        confirmed.unwrap_or(false),
+        false,
         &mut ctx,
         &state.store,
     )
@@ -3392,28 +3482,11 @@ pub fn confirm_pending_action_cmd(
     approve: bool,
 ) -> Result<crate::typed_action_engine::ActionExecutionResult, String> {
     let mut ctx = lock_or_recover(&state.conversation_ctx);
-    let pending = ctx
-        .pending_confirmation
-        .clone()
-        .filter(|p| p.proposal_id == proposal_id)
-        .ok_or_else(|| "No matching pending confirmation found or proposal expired.".to_string())?;
-    if !approve {
-        ctx.pending_confirmation = None;
-        return Ok(crate::typed_action_engine::ActionExecutionResult {
-            execution_id: proposal_id,
-            status: crate::typed_action_engine::ExecutionStatus::Cancelled,
-            action_type: pending.action_type,
-            target_id: pending.target_id,
-            message: "Action cancelled by user.".to_string(),
-            verified: true,
-            matched_paths: Vec::new(),
-            clarification_candidates: Vec::new(),
-        });
-    }
-    let planned: crate::typed_action_engine::PlannedAction =
-        serde_json::from_str(&pending.payload_json)
-            .map_err(|e| format!("Invalid pending payload: {}", e))?;
-    crate::typed_action_engine::execute_planned_action(planned, None, true, &mut ctx, &state.store)
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64;
+    crate::typed_action_engine::confirm_pending_proposal(&mut ctx, &state.store, &proposal_id, approve, now)
 }
 
 #[cfg(test)]

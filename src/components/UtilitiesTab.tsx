@@ -8,6 +8,7 @@ import { ScheduleWidget } from './capsule/ScheduleWidget';
 import { ToneRewriterWidget } from './capsule/ToneRewriterWidget';
 import { VoicePaintWidget } from './capsule/VoicePaintWidget';
 import { TodoWidget } from './capsule/TodoWidget';
+import { AssistantCommandBar } from './AssistantCommandBar';
 import { SessionSnapshot } from '../types';
 import { safeInvoke } from '../lib/ipc';
 
@@ -52,6 +53,9 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
           <span>Float on Screen</span>
         </button>
       </div>
+
+      {/* Assistant Command Bar */}
+      <AssistantCommandBar />
 
       {/* Main Utilities Grid (2-Column Responsive Layout) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
