@@ -13,7 +13,7 @@ import { TrainModelTab } from './components/TrainModelTab';
 import { UtilitiesTab } from './components/UtilitiesTab';
 import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
-import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, CheckSquare, HardDrive } from 'lucide-react';
+import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu } from 'lucide-react';
 
 import SaralApp from './saral/App';
 import { applyTheme } from './lib/theme';
@@ -57,6 +57,7 @@ export default function App() {
   }, [isOverlayWindow, isPillOnlyWindow, isCompanionWindow]);
 
   const [activeTab, setActiveTab] = useState<'home' | 'meetings' | 'utilities' | 'saral' | 'train' | 'quests' | 'insights' | 'models' | 'dictionary' | 'history' | 'settings'>('home');
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
@@ -112,6 +113,15 @@ export default function App() {
   const [scheduleConflict, setScheduleConflict] = useState<{
     newItem: Commitment;
     conflictingWith: Commitment;
+  } | null>(null);
+  const [pendingTypedAction, setPendingTypedAction] = useState<{
+    execution_id: string;
+    status: string;
+    action_type: string;
+    target_id: string | null;
+    message: string;
+    verified: boolean;
+    clarification_candidates: Array<{ kind: string; id: string; title: string }>;
   } | null>(null);
 
   // Repeating Alarm Safety: if a due reminder has not been snoozed or marked Done,
@@ -425,6 +435,7 @@ export default function App() {
             durationMins: r.duration_mins,
             timeStr: r.time_str ?? 'Scheduled',
             dayKey: r.day_key ?? undefined,
+            startMinutes: parseTimeToMinutes(r.time_str ?? '') ?? undefined,
           }));
           const conflicts = findScheduleConflicts(newCommitment, list);
           await upsertCommitmentInSqlite({
@@ -532,6 +543,66 @@ export default function App() {
       unlistenUtility = fn;
     });
 
+    let unlistenTyped: (() => void) | undefined;
+    safeListen<{
+      execution_id: string;
+      status: string;
+      action_type: string;
+      target_id: string | null;
+      message: string;
+      verified: boolean;
+      clarification_candidates: Array<{ kind: string; id: string; title: string }>;
+    }>('voxquest-typed-action-result', async (e) => {
+      const res = e.payload;
+      if (!res) return;
+
+      if (res.status === 'AwaitingConfirmation' || (res.clarification_candidates && res.clarification_candidates.length > 0)) {
+        setPendingTypedAction(res);
+        return;
+      }
+
+      if (res.status === 'Succeeded' && res.verified) {
+        setPendingTypedAction(null);
+        window.dispatchEvent(new Event('voxquest-utility-updated'));
+
+        if (res.action_type === 'CreateMeeting' || res.action_type === 'RescheduleMeeting') {
+          const rows = await listCommitmentsFromSqlite().catch(() => []);
+          const mapped: Commitment[] = rows.map((r) => ({
+            id: r.id,
+            title: r.title,
+            platform: (r.platform === 'Zoom' || r.platform === 'Focus Slot' ? r.platform : 'Google Meet') as Commitment['platform'],
+            url: r.meeting_url ?? '',
+            durationMins: r.duration_mins,
+            timeStr: r.time_str ?? 'Scheduled',
+            dayKey: r.day_key ?? undefined,
+            startMinutes: parseTimeToMinutes(r.time_str ?? '') ?? undefined,
+          }));
+          const created = mapped.find((c) => c.id === res.target_id);
+          const others = mapped.filter((c) => c.id !== res.target_id);
+          const conflicts = created ? findScheduleConflicts(created, others) : [];
+          if (created && conflicts.length > 0) {
+            setScheduleConflict({ newItem: created, conflictingWith: conflicts[0] });
+            safeInvoke('send_system_notification_cmd', {
+              title: 'Schedule Conflict Detected',
+              message: `"${created.title}" (${created.timeStr}) overlaps with "${conflicts[0].title}" (${conflicts[0].timeStr})`,
+            });
+          } else {
+            safeInvoke('send_system_notification_cmd', {
+              title: 'Schedule Verified',
+              message: res.message,
+            });
+          }
+        } else {
+          safeInvoke('send_system_notification_cmd', {
+            title: 'Action Verified',
+            message: res.message,
+          });
+        }
+      }
+    }).then((fn) => {
+      unlistenTyped = fn;
+    });
+
     let unlistenAlert: (() => void) | undefined;
     safeListen<{ title: string; message: string }>('voxquest-reminder-alert', (e) => {
       if (!e.payload) return;
@@ -553,6 +624,7 @@ export default function App() {
       window.removeEventListener('voxquest-utility-updated', onUtilSync);
       window.removeEventListener('storage', onUtilSync);
       if (unlistenUtility) unlistenUtility();
+      if (unlistenTyped) unlistenTyped();
       if (unlistenAlert) unlistenAlert();
     };
   }, [isOverlayWindow]);
@@ -889,16 +961,30 @@ export default function App() {
 
   const isFullWorkspace = activeTab === 'saral';
 
+  const navItems = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'meetings', label: 'Meetings', icon: Video },
+    { id: 'utilities', label: 'Utilities', icon: LayoutGrid },
+    { id: 'train', label: 'Train the Model', icon: GraduationCap },
+    { id: 'insights', label: 'Insights', icon: BarChart2 },
+    { id: 'history', label: 'History', icon: History, badge: pendingRecoveryCount > 0 ? `${pendingRecoveryCount}` : null },
+    { id: 'dictionary', label: 'Dictionary', icon: BookA },
+    { id: 'models', label: 'Dictation Modes', icon: Layers },
+    { id: 'settings', label: 'Settings', icon: SettingsIcon },
+  ];
+
+  const mobilePrimaryIds = ['home', 'meetings', 'utilities', 'dictionary'];
+
   return (
-    <div className="flex h-screen bg-cream dark:bg-darkTealCanvas text-charcoal dark:text-cream overflow-hidden font-sans">
-      {/* Left Sidebar (hidden in full-screen sub-apps like Saral & Mac Cleaner to prevent double-sidebar congestion) */}
+    <div className="flex flex-col md:flex-row h-screen bg-cream dark:bg-darkTealCanvas text-charcoal dark:text-cream overflow-hidden font-sans">
+      {/* Desktop Left Sidebar (hidden on mobile and in full-bleed Saral workspace) */}
       {!isFullWorkspace && (
-      <aside className="relative z-50 w-16 sm:w-20 md:w-56 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex flex-col justify-between p-2 sm:p-3 md:p-4 select-none shrink-0 h-full transition-all">
-        <div className="space-y-4 md:space-y-6">
+      <aside className="hidden md:flex relative z-50 w-56 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex-col justify-between p-4 select-none shrink-0 h-full transition-all">
+        <div className="space-y-6">
           {/* Logo / Brand Header */}
-          <div className="flex items-center justify-center md:justify-start gap-2.5 px-1 md:px-2 pt-1">
+          <div className="flex items-center justify-start gap-2.5 px-2 pt-1">
             <Mascot size={32} />
-            <div className="hidden md:block">
+            <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-sm text-darkTeal dark:text-white tracking-wide">VOXQUEST</span>
                 <span className="w-2 h-2 rounded-full bg-amber animate-pulse" />
@@ -907,19 +993,8 @@ export default function App() {
           </div>
 
           {/* Navigation Links */}
-          <nav className="space-y-1.5">
-            {[
-              { id: 'home', label: 'Home', icon: Home },
-              { id: 'meetings', label: 'Meetings', icon: Video },
-              { id: 'saral', label: 'Saral Tasks OS', icon: CheckSquare },
-              { id: 'utilities', label: 'Utilities', icon: LayoutGrid },
-              { id: 'train', label: 'Train the Model', icon: GraduationCap },
-              { id: 'insights', label: 'Insights', icon: BarChart2 },
-              { id: 'history', label: 'History', icon: History, badge: pendingRecoveryCount > 0 ? `${pendingRecoveryCount}` : null },
-              { id: 'dictionary', label: 'Dictionary', icon: BookA },
-              { id: 'models', label: 'Dictation Modes', icon: Layers },
-              { id: 'settings', label: 'Settings', icon: SettingsIcon },
-            ].map((item) => {
+          <nav className="space-y-1">
+            {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
@@ -927,22 +1002,19 @@ export default function App() {
                   key={item.id}
                   onClick={() => setActiveTab(item.id as any)}
                   title={item.label}
-                  className={`w-full flex items-center justify-center md:justify-between px-2.5 md:px-3 py-2.5 rounded-xl text-xs font-semibold transition-all relative cursor-pointer ${isActive
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all relative cursor-pointer ${isActive
                     ? 'bg-darkTeal dark:bg-[#0D6E67] text-white shadow-sm border border-transparent dark:border-[#34A89E]/40'
                     : 'text-charcoal hover:text-darkTeal hover:bg-black/5 dark:text-[#DFDFD4] dark:hover:text-white dark:hover:bg-white/10'
                     }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber' : 'text-charcoal/80 dark:text-[#DFDFD4]/80'}`} />
-                    <span className="hidden md:inline">{item.label}</span>
+                    <span>{item.label}</span>
                   </div>
                   {item.badge && (
-                    <span className="hidden md:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber text-charcoal font-bold shadow-xs">
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber text-charcoal font-bold shadow-xs">
                       {item.badge}
                     </span>
-                  )}
-                  {item.badge && (
-                    <span className="md:hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-amber" />
                   )}
                 </button>
               );
@@ -954,23 +1026,23 @@ export default function App() {
         <div className="space-y-2 pt-3 border-t border-charcoal/15 dark:border-darkTealBorder">
           <button
             onClick={() => safeInvoke('center_pill_window')}
-            className="w-full flex items-center justify-center gap-1.5 px-2 md:px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
             title="Summon the floating pill to the front of your screen"
           >
             <LocateFixed className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden md:inline">Summon Pill</span>
+            <span>Summon Pill</span>
           </button>
 
           <button
             onClick={() => safeInvoke('show_companion_window')}
-            className="w-full flex items-center justify-center gap-1.5 px-2 md:px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
             title="Summon VoxBot desktop companion"
           >
             <Bot className="w-3.5 h-3.5 shrink-0 text-amber" />
-            <span className="hidden md:inline">Summon VoxBot</span>
+            <span>Summon VoxBot</span>
           </button>
 
-          <div className="hidden md:flex px-1 items-center justify-between text-[10px] text-charcoal/70 dark:text-sage font-medium">
+          <div className="flex px-1 items-center justify-between text-[10px] text-charcoal/70 dark:text-sage font-medium">
             <span className="flex items-center gap-1 font-semibold text-darkTeal dark:text-cream">
               <span className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" /> 100% Offline
             </span>
@@ -980,8 +1052,31 @@ export default function App() {
       </aside>
       )}
 
-      {/* Main Tab Content (Full-bleed in Saral/Cleaner workspaces; fluid padded container otherwise) */}
-      <main className={isFullWorkspace ? 'flex-1 flex flex-col overflow-hidden bg-cream dark:bg-darkTealCanvas' : 'flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6 md:px-8 md:py-8 bg-cream dark:bg-darkTealCanvas'}>
+      {/* Mobile Top Bar (hidden on desktop and inside full-bleed Saral workspace) */}
+      {!isFullWorkspace && (
+        <header className="md:hidden shrink-0 h-13 px-4 bg-[#EBEBE4] dark:bg-darkTealSurface border-b border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-between gap-2 select-none">
+          <div className="flex items-center gap-2 min-w-0">
+            <Mascot size={26} />
+            <span className="font-extrabold text-sm text-darkTeal dark:text-white tracking-wide truncate">
+              VOXQUEST
+            </span>
+            <span className="text-[11px] font-semibold text-charcoal/60 dark:text-sage truncate">
+              · {navItems.find((n) => n.id === activeTab)?.label ?? 'Home'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen(true)}
+            aria-label="Open navigation menu"
+            className="p-2 rounded-xl bg-white dark:bg-darkTealElevated border border-charcoal/15 text-darkTeal dark:text-cream cursor-pointer"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        </header>
+      )}
+
+      {/* Main Tab Content (Full-bleed in Saral workspace; fluid padded container otherwise) */}
+      <main className={isFullWorkspace ? 'flex-1 flex flex-col overflow-hidden bg-cream dark:bg-darkTealCanvas' : 'flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-4 pb-20 sm:px-6 sm:py-6 md:px-8 md:py-8 md:pb-8 bg-cream dark:bg-darkTealCanvas'}>
         {isFullWorkspace && (
           <header className="shrink-0 h-10 px-4 bg-[#EBEBE4] dark:bg-darkTealSurface border-b border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-between gap-2">
             <button
@@ -1184,6 +1279,91 @@ export default function App() {
         </div>
       )}
 
+      {/* Typed Action Confirmation / Clarification Popup (only shown when voice action needs input) */}
+      {!isOverlayWindow && pendingTypedAction && (
+        <div
+          data-tauri-no-drag
+          className="fixed bottom-5 right-5 z-50 w-96 bg-[#FFFDF7] dark:bg-[#1A2628] rounded-2xl border-2 border-amber shadow-2xl p-4 space-y-3 animate-fadeIn select-none"
+        >
+          <div className="text-xs font-bold text-darkTeal dark:text-cream">
+            {pendingTypedAction.status === 'AwaitingConfirmation'
+              ? 'Confirm Voice Action'
+              : 'Clarification Needed'}
+          </div>
+          <p className="text-xs text-charcoal/85 dark:text-sage leading-relaxed">
+            {pendingTypedAction.message}
+          </p>
+          {pendingTypedAction.status === 'AwaitingConfirmation' && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const out = await safeInvoke<{ status: string; verified: boolean; message: string }>('confirm_pending_action_cmd', {
+                      proposalId: pendingTypedAction.execution_id,
+                      approve: true,
+                    });
+                    setPendingTypedAction(null);
+                    if (out?.status === 'Succeeded' && out?.verified) {
+                      window.dispatchEvent(new Event('voxquest-utility-updated'));
+                      safeInvoke('send_system_notification_cmd', {
+                        title: 'Action Verified',
+                        message: out.message,
+                      });
+                    }
+                  } catch {
+                    setPendingTypedAction(null);
+                  }
+                }}
+                className="flex-1 py-1.5 px-3 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold cursor-pointer"
+              >
+                Confirm Action
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await safeInvoke('confirm_pending_action_cmd', {
+                    proposalId: pendingTypedAction.execution_id,
+                    approve: false,
+                  }).catch(() => {});
+                  setPendingTypedAction(null);
+                }}
+                className="py-1.5 px-3 rounded-xl bg-stone-100 dark:bg-darkTealElevated text-charcoal dark:text-cream text-xs font-bold border border-charcoal/15 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+          {pendingTypedAction.clarification_candidates.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {pendingTypedAction.clarification_candidates.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={async () => {
+                    const out = await safeInvoke<typeof pendingTypedAction>('execute_typed_action_cmd', {
+                      utterance: `Cancel ${c.title}`,
+                      idempotencyKey: `clarify-${Date.now()}`,
+                    }).catch(() => null);
+                    setPendingTypedAction(out);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-darkTealElevated border border-darkTeal/30 text-[11px] font-medium text-darkTeal dark:text-amber cursor-pointer"
+                >
+                  {c.title}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setPendingTypedAction(null)}
+                className="px-2.5 py-1 rounded-lg text-[11px] text-charcoal/60 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Interactive Schedule Conflict Warning Card */}
       {!isOverlayWindow && scheduleConflict && (
         <div className="fixed bottom-5 right-5 z-50 w-84 bg-[#FFFDF7] dark:bg-[#1A2628] border-2 border-terracotta rounded-2xl shadow-2xl p-4 flex flex-col gap-2.5 animate-fadeIn select-none">
@@ -1261,6 +1441,104 @@ export default function App() {
             >
               Remove
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Navigation Bar */}
+      {!isFullWorkspace && (
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-[#EBEBE4]/95 dark:bg-darkTealSurface/95 backdrop-blur border-t border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-around px-1 select-none"
+        >
+          {navItems
+            .filter((item) => mobilePrimaryIds.includes(item.id))
+            .map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id as any);
+                    setMobileMoreOpen(false);
+                  }}
+                  className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-12 rounded-xl text-[10px] font-semibold transition-all cursor-pointer ${
+                    isActive
+                      ? 'text-darkTeal dark:text-amber bg-darkTeal/10 dark:bg-white/10'
+                      : 'text-charcoal/70 dark:text-sage'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span className="truncate max-w-[64px]">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen(true)}
+            className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-12 rounded-xl text-[10px] font-semibold transition-all cursor-pointer ${
+              !mobilePrimaryIds.includes(activeTab)
+                ? 'text-darkTeal dark:text-amber bg-darkTeal/10 dark:bg-white/10'
+                : 'text-charcoal/70 dark:text-sage'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            <span>More</span>
+          </button>
+        </nav>
+      )}
+
+      {/* Mobile Slide-Up More Drawer */}
+      {mobileMoreOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            className="w-full bg-cream dark:bg-darkTealSurface rounded-t-3xl border-t border-charcoal/15 dark:border-darkTealBorder p-4 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-darkTeal dark:text-cream">
+                All VoxQuest Tools
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMoreOpen(false)}
+                className="p-1.5 rounded-lg bg-stone-200/70 dark:bg-darkTealElevated text-charcoal dark:text-cream cursor-pointer"
+                aria-label="Close menu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id as any);
+                      setMobileMoreOpen(false);
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-[11px] font-semibold cursor-pointer ${
+                      isActive
+                        ? 'bg-darkTeal text-white border-darkTeal'
+                        : 'bg-white dark:bg-darkTealElevated text-charcoal dark:text-cream border-charcoal/10'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-amber' : 'text-darkTeal dark:text-amber'}`} />
+                    <span className="text-center leading-tight">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

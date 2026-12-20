@@ -1,21 +1,26 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Video,
   Mic,
-  Radio,
   Copy,
   Check,
   Download,
-  ShieldCheck,
   Sparkles,
-  ChevronRight,
   Play,
   Square,
-  History,
   Trash2,
-  MessageSquare
+  MessageSquare,
+  Search,
+  FileAudio,
+  Plus,
+  ChevronLeft,
+  Calendar,
+  Users,
+  X,
+  Highlighter,
 } from 'lucide-react';
 import { safeInvoke } from '../lib/ipc';
+import { upsertTaskInSqlite } from '../lib/sqliteStore';
 
 interface MeetingUtterance {
   id: string;
@@ -57,34 +62,86 @@ interface MeetingSession {
 }
 
 const PLATFORMS = [
-  { id: 'google_meet', label: 'Google Meet' },
+  { id: 'google_meet', label: 'Meet' },
   { id: 'zoom', label: 'Zoom' },
-  { id: 'teams', label: 'Microsoft Teams' },
-  { id: 'slack', label: 'Slack Huddle' },
-  { id: 'in_person', label: 'In-Person / Room' },
+  { id: 'teams', label: 'Teams' },
+  { id: 'slack', label: 'Slack' },
+  { id: 'in_person', label: 'In-Person' },
 ];
 
+const HIGHLIGHT_RE =
+  /\b(decided|decision|launch|deadline|ship|approve|approved|agree|agreed|will\s+\w+|need\s+to|must|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+week|action|priority|important|blocker|budget|date|schedule)\b/i;
+
+function isImportantUtterance(text: string): boolean {
+  return HIGHLIGHT_RE.test(text);
+}
+
+function formatMeetingDateTime(epochMs: number): string {
+  if (!epochMs) return 'Draft';
+  const d = new Date(epochMs);
+  return d.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function getPlatformLabel(platformId: string): string {
+  return PLATFORMS.find((p) => p.id === platformId)?.label ?? platformId.replace(/_/g, ' ');
+}
+
+function summarizeSpeakers(utterances: MeetingUtterance[]): string {
+  const unique = Array.from(new Set(utterances.map((u) => u.speaker.trim()).filter(Boolean)));
+  if (unique.length === 0) return 'No speakers yet';
+  if (unique.length <= 2) return unique.join(', ');
+  return `${unique.slice(0, 2).join(', ')} + ${unique.length - 2}`;
+}
+
 export const MeetingAssistantTab: React.FC = () => {
-  const [copied, setCopied] = useState(false);
   const [fileTranscript, setFileTranscript] = useState<string | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState('');
+  const [highlightsOnly, setHighlightsOnly] = useState(false);
+  const [highlightedUttId, setHighlightedUttId] = useState<string | null>(null);
+  const [libraryQuery, setLibraryQuery] = useState('');
   const [isTranscribingFile, setIsTranscribingFile] = useState(false);
   const [activePlatform, setActivePlatform] = useState<string>('google_meet');
   const [meetingTitle, setMeetingTitle] = useState<string>('Product & Engineering Sync');
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [durationSecs, setDurationSecs] = useState<number>(0);
   const [currentSession, setCurrentSession] = useState<MeetingSession | null>(null);
-  const [activeTab, setActiveTab] = useState<'summary' | 'actions' | 'email' | 'ask'>('summary');
   const [pastMeetings, setPastMeetings] = useState<MeetingSession[]>([]);
+  const [activeTab, setActiveTab] = useState<'transcript' | 'notes' | 'summary' | 'actions' | 'email'>('transcript');
+  const [myNotes, setMyNotes] = useState('');
+  const [askOpen, setAskOpen] = useState(false);
   const [askQuery, setAskQuery] = useState('');
+  const [askSubmittedQuery, setAskSubmittedQuery] = useState<string | null>(null);
   const [askResults, setAskResults] = useState<MeetingUtterance[] | null>(null);
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
+  const [sentTaskIds, setSentTaskIds] = useState<Record<string, boolean>>({});
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const [mobileShowNote, setMobileShowNote] = useState(false);
+
+  const liveSpeakerRef = useRef<string>('You');
+  const transcriptContainerRef = useRef<HTMLDivElement>(null);
+  const prevUtteranceCountRef = useRef<number>(0);
 
   const loadPersistedMeetings = async () => {
     try {
       const list = await safeInvoke<MeetingSession[]>('list_persisted_meetings_cmd');
       if (Array.isArray(list)) {
         setPastMeetings(list);
+        setCurrentSession((prev) => {
+          if (prev) return prev;
+          const first = list[0];
+          if (first) {
+            setMeetingTitle(first.title);
+            setActivePlatform(first.platform);
+            setDurationSecs(first.duration_seconds);
+            return first;
+          }
+          return null;
+        });
       }
     } catch {
       // ignore if unavailable
@@ -94,17 +151,32 @@ export const MeetingAssistantTab: React.FC = () => {
   useEffect(() => {
     loadPersistedMeetings();
   }, [isRecording]);
-  const liveSpeakerRef = useRef<string>('Speaker');
-  const transcriptContainerRef = useRef<HTMLDivElement>(null);
-  const prevUtteranceCountRef = useRef<number>(0);
 
-  // Poll active session on mount
+  useEffect(() => {
+    const key = `voxquest_meeting_notes_${currentSession?.id ?? 'draft'}`;
+    try {
+      setMyNotes(localStorage.getItem(key) ?? '');
+    } catch {
+      setMyNotes('');
+    }
+  }, [currentSession?.id]);
+
+  const handleNotesChange = (val: string) => {
+    setMyNotes(val);
+    const key = `voxquest_meeting_notes_${currentSession?.id ?? 'draft'}`;
+    try {
+      localStorage.setItem(key, val);
+    } catch {}
+  };
+
   useEffect(() => {
     async function fetchActive() {
       try {
         const res = await safeInvoke<MeetingSession | null>('get_active_meeting_cmd');
         if (res) {
           setCurrentSession(res);
+          setMeetingTitle(res.title);
+          setActivePlatform(res.platform);
           setIsRecording(res.is_recording);
           setDurationSecs(res.duration_seconds);
         }
@@ -115,10 +187,9 @@ export const MeetingAssistantTab: React.FC = () => {
     fetchActive();
   }, []);
 
-  // Timer loop & live chunked transcription when recording
   useEffect(() => {
-    let interval: any = null;
-    let liveInterval: any = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let liveInterval: ReturnType<typeof setInterval> | null = null;
     let chunkInFlight = false;
 
     if (isRecording) {
@@ -151,25 +222,34 @@ export const MeetingAssistantTab: React.FC = () => {
     };
   }, [isRecording]);
 
-  // Scroll only inside the transcript feed box when new utterances arrive and user is near the bottom
   useEffect(() => {
     const count = currentSession?.utterances?.length ?? 0;
     const prevCount = prevUtteranceCountRef.current;
     prevUtteranceCountRef.current = count;
-
     if (count > prevCount && transcriptContainerRef.current) {
       const el = transcriptContainerRef.current;
-      const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-      if (isNearBottom) {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 100) {
         el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
       }
     }
   }, [currentSession?.utterances?.length]);
 
+  const formatTimer = (totalSecs: number) => {
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const handleCopy = (text: string, section: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedSection(section);
+    setTimeout(() => setCopiedSection(null), 1800);
+  };
+
   const handleStartMeeting = async () => {
     try {
       const res = await safeInvoke<MeetingSession>('start_meeting_recording_cmd', {
-        title: meetingTitle,
+        title: meetingTitle.trim() || 'Untitled Meeting',
         platform: activePlatform,
         meetingUrl: null,
       });
@@ -177,6 +257,8 @@ export const MeetingAssistantTab: React.FC = () => {
         setCurrentSession(res);
         setIsRecording(true);
         setDurationSecs(0);
+        setActiveTab('transcript');
+        setMobileShowNote(true);
       }
     } catch (err) {
       console.error('Failed to start meeting session', err);
@@ -186,7 +268,7 @@ export const MeetingAssistantTab: React.FC = () => {
 
   const handleStopMeeting = async () => {
     try {
-      const spk = liveSpeakerRef.current || 'Speaker';
+      const spk = liveSpeakerRef.current || 'You';
       const res = await safeInvoke<MeetingSession>('stop_meeting_recording_cmd', {
         speaker: spk,
         isUser: spk === 'You',
@@ -199,29 +281,23 @@ export const MeetingAssistantTab: React.FC = () => {
     } catch (err) {
       console.error('Failed to stop meeting', err);
       setIsRecording(false);
-      if (currentSession) {
-        setCurrentSession({ ...currentSession, is_recording: false });
-      }
     }
   };
 
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedSection(label);
-    setTimeout(() => setCopiedSection(null), 2500);
-  };
-
-  const handleCopyFullTranscript = () => {
-    if (!currentSession || currentSession.utterances.length === 0) return;
-    const formatted = currentSession.utterances
-      .map((utt) => {
-        const mins = Math.floor(utt.timestamp_offset_secs / 60);
-        const secs = (utt.timestamp_offset_secs % 60).toString().padStart(2, '0');
-        const label = utt.is_user && utt.speaker !== 'You' ? `${utt.speaker} (You)` : utt.speaker;
-        return `[${mins}:${secs}] ${label}: ${utt.text}`;
-      })
-      .join('\n');
-    handleCopy(formatted, 'transcript');
+  const handleTranscribeFile = async () => {
+    try {
+      const picked = await safeInvoke<string | null>('pick_audio_file_cmd');
+      if (!picked) return;
+      setIsTranscribingFile(true);
+      const text = await safeInvoke<string>('transcribe_audio_file_cmd', { path: picked });
+      setFileTranscript(text || 'No speech detected in audio file.');
+      setActiveTab('transcript');
+      setMobileShowNote(true);
+    } catch (err) {
+      setFileTranscript(`Transcription failed: ${err}`);
+    } finally {
+      setIsTranscribingFile(false);
+    }
   };
 
   const handleReassignUtteranceSpeaker = async (utteranceId: string, newSpeaker: string) => {
@@ -253,6 +329,21 @@ export const MeetingAssistantTab: React.FC = () => {
     );
   };
 
+  const handleGenerateSummary = async () => {
+    if (!currentSession) return;
+    try {
+      const summary = await safeInvoke<MeetingSummary>('generate_meeting_summary_cmd', {
+        sessionId: currentSession.id,
+      });
+      if (summary) {
+        setCurrentSession((prev) => (prev ? { ...prev, summary } : null));
+        setActiveTab('summary');
+      }
+    } catch (err) {
+      console.warn('Summary synthesis failed:', err);
+    }
+  };
+
   const handleExportMarkdown = async () => {
     if (!currentSession) return;
     try {
@@ -268,637 +359,656 @@ export const MeetingAssistantTab: React.FC = () => {
         link.click();
         URL.revokeObjectURL(url);
       }
-    } catch (err) {
-      const fallbackMd = `# Meeting Minutes: ${currentSession.title}\n\nGenerated by VoxMeeting 100% On-Device Sovereign Engine.\n`;
-      const blob = new Blob([fallbackMd], { type: 'text/markdown;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `meeting-notes.md`;
-      link.click();
-      URL.revokeObjectURL(url);
-    }
+    } catch {}
   };
 
-  const formatTimer = (totalSecs: number) => {
-    const mins = Math.floor(totalSecs / 60);
-    const secs = totalSecs % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  const filteredPastMeetings = pastMeetings.filter((m) => {
+    const q = libraryQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      m.title.toLowerCase().includes(q) ||
+      m.platform.toLowerCase().includes(q) ||
+      m.utterances.some((u) => u.text.toLowerCase().includes(q) || u.speaker.toLowerCase().includes(q))
+    );
+  });
+
+  const importantCount = useMemo(
+    () => (currentSession?.utterances ?? []).filter((u) => isImportantUtterance(u.text)).length,
+    [currentSession?.utterances]
+  );
+
+  const visibleUtterances = (currentSession?.utterances ?? []).filter((u) => {
+    if (highlightsOnly && !isImportantUtterance(u.text)) return false;
+    const q = transcriptQuery.trim().toLowerCase();
+    if (!q) return true;
+    return u.text.toLowerCase().includes(q) || u.speaker.toLowerCase().includes(q);
+  });
+
+  const runAsk = () => {
+    if (!currentSession) return;
+    const trimmed = askQuery.trim();
+    if (!trimmed) return;
+    setAskSubmittedQuery(trimmed);
+    const stop = new Set(['what', 'when', 'where', 'who', 'why', 'how', 'are', 'is', 'we', 'the', 'a', 'an', 'did', 'about', 'for', 'to', 'of', 'in', 'on']);
+    const terms = trimmed
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^a-z0-9]/g, ''))
+      .filter((w) => w.length >= 2 && !stop.has(w));
+    const hits =
+      terms.length === 0
+        ? currentSession.utterances.filter((u) => isImportantUtterance(u.text))
+        : currentSession.utterances.filter((u) =>
+            terms.some((t) => u.text.toLowerCase().includes(t) || u.speaker.toLowerCase().includes(t))
+          );
+    setAskResults(hits.slice(0, 5));
   };
+
+  const sessionDateLabel = currentSession?.start_time_epoch_ms
+    ? new Date(currentSession.start_time_epoch_ms).toLocaleDateString([], { month: 'short', day: 'numeric' })
+    : 'Today';
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-16 font-sans select-none animate-fadeIn">
-      {/* 1. Header Banner with Consistent Sovereign Styling */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder shadow-xs">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-darkTeal/10 dark:bg-darkTealElevated text-darkTeal dark:text-cream font-mono text-[11px] font-bold border border-darkTeal/20 dark:border-darkTealBorder">
-              <Radio className="w-3.5 h-3.5 text-amber animate-pulse" />
-              <span>VOXMEETING &middot; SOVEREIGN ON-DEVICE NOTETAKER</span>
-            </div>
-            <h2 className="text-2xl font-bold text-darkTeal dark:text-cream tracking-tight">
-              Meeting Assistant
+    <div className="relative flex flex-col md:flex-row gap-4 max-w-6xl mx-auto min-h-[calc(100vh-8rem)] pb-16 md:pb-6 font-sans select-none animate-fadeIn">
+      {/* LEFT PANE: Yogurt-Style "Your meetings" Library */}
+      <aside
+        className={`${
+          mobileShowNote ? 'hidden md:flex' : 'flex'
+        } md:w-64 lg:w-72 shrink-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder p-3.5 gap-3 shadow-sm`}
+      >
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-charcoal/10 dark:border-darkTealBorder">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="text-sm font-bold text-darkTeal dark:text-cream tracking-tight truncate">
+              Your meetings
             </h2>
-            <p className="text-xs text-charcoal/70 dark:text-sage leading-relaxed max-w-xl">
-              Live dual-channel meeting transcription, structured executive summaries, and action item checklists. Processed 100% locally on your machine with zero third-party audio transmission.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder text-xs font-mono font-bold text-darkTeal dark:text-cream">
-              <ShieldCheck className="w-4 h-4 text-amber" />
-              <span>Air-Gapped &middot; Local Only</span>
-            </div>
-            <span className="text-[10px] font-mono text-charcoal/60 dark:text-sage">
-              No cloud eavesdropping or retention
+            <span className="px-1.5 py-0.5 rounded-md bg-darkTeal/10 dark:bg-darkTealElevated text-[10px] font-mono font-bold text-darkTeal dark:text-amber">
+              {pastMeetings.length}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentSession(null);
+              setMeetingTitle('New Meeting');
+              setFileTranscript(null);
+              setAskResults(null);
+              setMobileShowNote(true);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal hover:bg-darkTeal/5 text-[11px] font-bold text-darkTeal dark:text-cream shadow-xs cursor-pointer transition-all active:scale-[0.97]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New</span>
+          </button>
         </div>
-      </div>
 
-      {/* 2. Meeting Controller Card with Generous Breathing Room */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder shadow-xs space-y-6">
-        {/* Top Row: Platform Selector */}
-        <div className="space-y-2">
-          <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage">
-            Select Platform
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            {PLATFORMS.map((plat) => (
+        {!isRecording ? (
+          <button
+            type="button"
+            onClick={handleStartMeeting}
+            className="w-full py-2.5 px-3.5 rounded-xl bg-darkTeal hover:bg-[#0D6E67] border border-darkTeal text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all active:scale-[0.98]"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Start recording</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleStopMeeting}
+            className="w-full py-2.5 px-3.5 rounded-xl bg-terracotta hover:bg-terracotta/90 border border-terracotta text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all"
+          >
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+            <Square className="w-3 h-3 fill-current" />
+            <span>Stop · {formatTimer(durationSecs)}</span>
+          </button>
+        )}
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-charcoal/45 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={libraryQuery}
+            onChange={(e) => setLibraryQuery(e.target.value)}
+            placeholder="Search meetings..."
+            className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder text-charcoal dark:text-cream focus:outline-none focus:border-darkTeal focus:bg-white transition-colors"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[180px] md:max-h-[calc(100vh-19rem)]">
+          {filteredPastMeetings.length === 0 ? (
+            <div className="py-10 px-3 text-center space-y-1.5 rounded-xl border border-dashed border-charcoal/15 bg-stone-50/50 dark:bg-darkTealElevated/30">
+              <Video className="w-6 h-6 text-charcoal/30 dark:text-sage/50 mx-auto" />
+              <p className="text-xs font-semibold text-charcoal/70 dark:text-sage">
+                {pastMeetings.length === 0 ? 'Your notes will show up here' : 'No matching meetings'}
+              </p>
+              <p className="text-[11px] text-charcoal/50 dark:text-sage/60">
+                Dual-stream Yogurt audio + Whisper runs 100% locally.
+              </p>
+            </div>
+          ) : (
+            filteredPastMeetings.map((m) => {
+              const selected = currentSession?.id === m.id;
+              return (
+                <div
+                  key={m.id}
+                  onClick={() => {
+                    setCurrentSession(m);
+                    setMeetingTitle(m.title);
+                    setActivePlatform(m.platform);
+                    setIsRecording(m.is_recording);
+                    setDurationSecs(m.duration_seconds);
+                    setAskResults(null);
+                    setHighlightedUttId(null);
+                    setMobileShowNote(true);
+                  }}
+                  className={`group p-3 rounded-xl cursor-pointer transition-all border flex items-start justify-between gap-2 ${
+                    selected
+                      ? 'bg-darkTeal/10 dark:bg-darkTealElevated border-darkTeal shadow-xs ring-1 ring-darkTeal/20'
+                      : 'bg-stone-50/80 dark:bg-darkTealElevated/40 border-charcoal/12 dark:border-darkTealBorder hover:bg-white dark:hover:bg-darkTealElevated/80 hover:border-darkTeal/40'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className={`text-xs font-bold truncate ${selected ? 'text-darkTeal dark:text-amber' : 'text-charcoal dark:text-cream'}`}>
+                      {m.title}
+                    </div>
+                    <div className="text-[10px] font-medium text-charcoal/60 dark:text-sage">
+                      {formatMeetingDateTime(m.start_time_epoch_ms)}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-darkTealSurface border border-charcoal/12 text-[10px] font-mono font-semibold text-darkTeal dark:text-amber">
+                        {formatTimer(m.duration_seconds)}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-darkTealSurface border border-charcoal/12 text-[10px] font-semibold text-charcoal/70 dark:text-cream">
+                        {getPlatformLabel(m.platform)}
+                      </span>
+                      <span className="text-[10px] font-mono text-charcoal/50 dark:text-sage truncate">
+                        {summarizeSpeakers(m.utterances)} · {m.utterances.length} lines
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    title="Delete meeting"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      await safeInvoke('delete_persisted_meeting_cmd', { id: m.id }).catch(() => {});
+                      if (currentSession?.id === m.id) setCurrentSession(null);
+                      loadPersistedMeetings();
+                    }}
+                    className="p-1.5 rounded-lg bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder text-charcoal/50 hover:text-terracotta hover:border-terracotta/50 hover:bg-terracotta/10 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </aside>
+
+      {/* RIGHT PANE: Calm Document-Style Note, Speakers & Transcript Workspace */}
+      <section
+        className={`${
+          !mobileShowNote ? 'hidden md:flex' : 'flex'
+        } relative flex-1 min-w-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder shadow-sm overflow-hidden`}
+      >
+        <div className="px-5 pt-4 pb-3 border-b border-charcoal/12 dark:border-darkTealBorder bg-stone-50/40 dark:bg-darkTealElevated/20 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileShowNote(false)}
+              className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/15 text-xs font-bold text-darkTeal dark:text-amber cursor-pointer shadow-xs"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>Meetings</span>
+            </button>
+            <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-semibold ${
+              isRecording
+                ? 'bg-terracotta/10 border-terracotta/30 text-terracotta'
+                : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${isRecording ? 'bg-terracotta animate-pulse' : 'bg-emerald-600'}`} />
+              <span>{isRecording ? `Recording · ${formatTimer(durationSecs)}` : 'Yogurt Dual-Stream Ready'}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
-                key={plat.id}
                 type="button"
-                onClick={() => setActivePlatform(plat.id)}
-                disabled={isRecording}
-                className={`px-4 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer ${
-                  activePlatform === plat.id
-                    ? 'bg-darkTeal dark:bg-darkTealAccent text-white border-darkTeal shadow-xs font-bold'
-                    : 'bg-stone-50 hover:bg-stone-100 dark:bg-darkTealElevated dark:hover:bg-darkTealCanvas text-charcoal dark:text-cream border-charcoal/15 dark:border-darkTealBorder'
-                } ${isRecording ? 'opacity-50 cursor-not-allowed' : ''}`}
+                onClick={() => setAskOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-bold shadow-xs cursor-pointer transition-all active:scale-[0.97] ${
+                  askOpen
+                    ? 'bg-darkTeal text-white border-darkTeal'
+                    : 'bg-white dark:bg-darkTealElevated border-charcoal/20 text-darkTeal dark:text-cream hover:border-darkTeal hover:bg-darkTeal/5'
+                }`}
               >
-                {plat.label}
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Ask</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleTranscribeFile}
+                disabled={isTranscribingFile}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated hover:border-darkTeal hover:bg-darkTeal/5 border border-charcoal/20 text-[11px] font-bold text-charcoal dark:text-cream shadow-xs cursor-pointer transition-all active:scale-[0.97] disabled:opacity-50"
+              >
+                <FileAudio className="w-3.5 h-3.5 text-darkTeal dark:text-amber" />
+                <span>{isTranscribingFile ? 'Transcribing...' : 'Import'}</span>
+              </button>
+              {currentSession && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleGenerateSummary}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated hover:border-darkTeal hover:bg-darkTeal/5 border border-charcoal/20 text-[11px] font-bold text-charcoal dark:text-cream shadow-xs cursor-pointer transition-all active:scale-[0.97]"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber" />
+                    <span>Summarize</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Export Markdown"
+                    onClick={handleExportMarkdown}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated hover:border-darkTeal hover:bg-darkTeal/5 border border-charcoal/20 text-[11px] font-bold text-charcoal dark:text-cream shadow-xs cursor-pointer transition-all active:scale-[0.97]"
+                  >
+                    <Download className="w-3.5 h-3.5 text-darkTeal dark:text-amber" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <input
+            type="text"
+            value={meetingTitle}
+            onChange={(e) => setMeetingTitle(e.target.value)}
+            disabled={isRecording}
+            placeholder="Meeting title..."
+            className="w-full text-xl sm:text-2xl font-bold text-darkTeal dark:text-cream bg-transparent border border-transparent hover:border-charcoal/15 focus:border-darkTeal focus:bg-white dark:focus:bg-darkTealElevated rounded-lg px-2 py-1 -mx-2 focus:outline-none placeholder:text-charcoal/30 transition-colors"
+          />
+
+          {/* Yogurt-Style Metadata Chips (Date · Speakers · Platform) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/12 text-[11px] font-semibold text-charcoal/80 dark:text-cream shadow-xs">
+              <Calendar className="w-3 h-3 text-darkTeal dark:text-amber" />
+              {sessionDateLabel}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/12 text-[11px] font-semibold text-charcoal/80 dark:text-cream shadow-xs">
+              <Users className="w-3 h-3 text-terracotta" />
+              {summarizeSpeakers(currentSession?.utterances ?? [])}
+            </span>
+            <div className="flex flex-wrap items-center gap-1">
+              {PLATFORMS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={isRecording}
+                  onClick={() => setActivePlatform(p.id)}
+                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-all ${
+                    activePlatform === p.id
+                      ? 'bg-darkTeal border-darkTeal text-white shadow-xs'
+                      : 'bg-white dark:bg-darkTealElevated border-charcoal/15 text-charcoal/70 dark:text-sage hover:border-darkTeal/50 hover:text-darkTeal'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Yogurt Tabs: Segmented Pill Navigation */}
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-darkTealElevated border border-charcoal/10 overflow-x-auto max-w-full">
+            {[
+              { id: 'transcript', label: `Transcript (${currentSession?.utterances.length || 0})` },
+              { id: 'notes', label: 'My notes' },
+              { id: 'summary', label: 'Summary' },
+              { id: 'actions', label: `Actions (${currentSession?.summary?.action_items.length || 0})` },
+              { id: 'email', label: 'Follow-up' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-darkTeal text-white shadow-xs'
+                    : 'text-charcoal/70 dark:text-sage hover:text-darkTeal hover:bg-white/70 dark:hover:bg-darkTealSurface/50'
+                }`}
+              >
+                {tab.label}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Middle Row: Meeting Title & Action Button */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-          <div className="md:col-span-8 space-y-1.5">
-            <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage">
-              Meeting Topic / Title
-            </label>
-            <input
-              type="text"
-              value={meetingTitle}
-              onChange={(e) => setMeetingTitle(e.target.value)}
-              disabled={isRecording}
-              placeholder="e.g. Sprint Planning, Customer Demo, 1:1 Sync"
-              className="w-full text-xs font-medium px-4 py-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/20 dark:border-darkTealBorder text-charcoal dark:text-cream focus:outline-hidden focus:border-darkTeal transition-colors"
-            />
-          </div>
-
-          <div className="md:col-span-4">
-            {!isRecording ? (
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  type="button"
-                  onClick={handleStartMeeting}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-darkTeal hover:bg-[#0D6E67] text-white font-mono text-xs font-bold whitespace-nowrap shadow-xs transition-all active:scale-95 cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-white shrink-0" />
-                  <span>Start Meeting</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isTranscribingFile}
-                  onClick={async () => {
-                    const path = window.prompt('Enter full path to audio/video file (.wav, .mp3, .m4a, .mp4):');
-                    if (!path || !path.trim()) return;
-                    setIsTranscribingFile(true);
-                    try {
-                      const text = await safeInvoke<string>('transcribe_audio_file_cmd', { filePath: path.trim() });
-                      setFileTranscript(text);
-                    } catch (err) {
-                      alert(`File transcription failed: ${err}`);
-                    } finally {
-                      setIsTranscribingFile(false);
+        {/* Reading Canvas */}
+        <div ref={transcriptContainerRef} className="flex-1 overflow-y-auto p-5 space-y-4">
+          {activeTab === 'transcript' && (
+            <div className="space-y-3">
+              {(currentSession?.utterances.length || 0) > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[160px]">
+                    <Search className="w-3.5 h-3.5 text-charcoal/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={transcriptQuery}
+                      onChange={(e) => setTranscriptQuery(e.target.value)}
+                      placeholder="Filter transcript or speaker..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-stone-50 dark:bg-darkTealElevated border border-charcoal/12 text-charcoal dark:text-cream"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHighlightsOnly((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                      highlightsOnly
+                        ? 'bg-amber/20 border-amber text-charcoal dark:text-amber'
+                        : 'bg-stone-50 dark:bg-darkTealElevated border-charcoal/12 text-charcoal dark:text-cream'
+                    }`}
+                  >
+                    <Highlighter className="w-3.5 h-3.5 text-amber" />
+                    <span>Key points ({importantCount})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        (currentSession?.utterances ?? [])
+                          .map((u) => `[${formatTimer(u.timestamp_offset_secs)}] ${u.speaker}: ${u.text}`)
+                          .join('\n'),
+                        'transcript'
+                      )
                     }
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-charcoal dark:text-cream font-mono text-xs font-bold whitespace-nowrap border border-charcoal/15 dark:border-darkTealBorder transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                  title="Transcribe an existing audio or video file locally"
-                >
-                  <span>{isTranscribingFile ? 'Transcribing...' : 'Import File'}</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleStopMeeting}
-                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-terracotta hover:bg-[#c95b3b] text-white font-mono text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer animate-pulse"
-              >
-                <Square className="w-4 h-4 fill-white" />
-                <span>Stop &amp; Synthesize ({formatTimer(durationSecs)})</span>
-              </button>
-            )}
-          </div>
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/12 text-xs font-semibold text-charcoal dark:text-cream cursor-pointer"
+                  >
+                    {copiedSection === 'transcript' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedSection === 'transcript' ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              )}
+
+              {fileTranscript && (
+                <div className="p-4 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 text-sm text-charcoal dark:text-cream leading-relaxed whitespace-pre-wrap">
+                  {fileTranscript}
+                </div>
+              )}
+
+              {visibleUtterances.length === 0 ? (
+                <div className="py-16 text-center space-y-2">
+                  <Mic className="w-7 h-7 text-charcoal/25 dark:text-sage/40 mx-auto" />
+                  <p className="text-sm font-semibold text-charcoal/65 dark:text-cream/80">
+                    {isRecording ? 'Listening to you + meeting audio...' : 'No meeting transcript yet'}
+                  </p>
+                  <p className="text-xs text-charcoal/45 dark:text-sage/70 max-w-sm mx-auto">
+                    Press <strong>Start recording</strong> to capture dual-stream audio via Yogurt. Key decisions, dates, and deadlines are highlighted automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-w-3xl">
+                  {visibleUtterances.map((u) => {
+                    const important = isImportantUtterance(u.text);
+                    const cited = highlightedUttId === u.id;
+                    return (
+                      <div
+                        key={u.id}
+                        className={`flex gap-3 items-start px-3 py-2 rounded-xl transition-all border-l-2 ${
+                          cited
+                            ? 'bg-darkTeal/10 border-darkTeal'
+                            : important
+                            ? 'bg-amber/10 border-amber'
+                            : 'border-transparent hover:bg-stone-50 dark:hover:bg-darkTealElevated/40'
+                        }`}
+                      >
+                        <span className="text-[11px] font-mono text-charcoal/45 dark:text-sage pt-0.5 w-12 shrink-0">
+                          {formatTimer(u.timestamp_offset_secs)}
+                        </span>
+                        <div className="flex-1 min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              defaultValue={u.speaker}
+                              title="Click to rename speaker (saved to SQLite)"
+                              onBlur={(e) => {
+                                const next = e.target.value.trim();
+                                if (next && next !== u.speaker) {
+                                  handleReassignUtteranceSpeaker(u.id, next);
+                                }
+                              }}
+                              className={`text-xs font-bold bg-transparent border-0 p-0 focus:outline-none w-36 ${
+                                u.is_user ? 'text-darkTeal dark:text-amber' : 'text-terracotta'
+                              }`}
+                            />
+                            {important && (
+                              <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-amber/25 text-charcoal dark:text-amber">
+                                Key point
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-charcoal/90 dark:text-cream leading-relaxed">{u.text}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'notes' && (
+            <textarea
+              value={myNotes}
+              onChange={(e) => handleNotesChange(e.target.value)}
+              placeholder="Write your own notes here while the meeting runs..."
+              className="w-full min-h-[320px] bg-transparent text-sm text-charcoal dark:text-cream leading-relaxed focus:outline-none resize-none max-w-3xl"
+            />
+          )}
+
+          {activeTab === 'summary' && (
+            <div className="space-y-5 max-w-3xl">
+              {currentSession?.summary ? (
+                <>
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage">
+                      Executive Summary
+                    </h3>
+                    <ul className="space-y-2 text-sm text-charcoal/90 dark:text-cream leading-relaxed list-disc pl-5">
+                      {currentSession.summary.executive_summary.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  {currentSession.summary.key_decisions.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage">
+                        Key Decisions
+                      </h3>
+                      <ul className="space-y-1.5 text-sm text-charcoal/90 dark:text-cream list-disc pl-5">
+                        {currentSession.summary.key_decisions.map((d, idx) => (
+                          <li key={idx}>{d}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-charcoal/50 dark:text-sage italic py-10 text-center">
+                  Stop recording or click <strong>Summarize</strong> to synthesize notes from this meeting.
+                </p>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'actions' && (
+            <div className="space-y-3 max-w-3xl">
+              {taskError && (
+                <div className="text-xs text-terracotta bg-terracotta/10 border border-terracotta/25 rounded-xl px-3 py-2">
+                  {taskError}
+                </div>
+              )}
+              {currentSession?.summary?.action_items?.length ? (
+                currentSession.summary.action_items.map((act) => {
+                  const stableId = `meeting-act-${currentSession.id}-${act.id}`;
+                  return (
+                    <div
+                      key={act.id}
+                      className="p-3.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-xs font-bold text-darkTeal dark:text-cream">
+                          {act.assignee} · <span className="font-mono font-normal text-charcoal/60 dark:text-sage">{act.priority} · {act.deadline}</span>
+                        </div>
+                        <p className="text-sm text-charcoal/90 dark:text-cream">{act.task}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setTaskError(null);
+                          try {
+                            await upsertTaskInSqlite({
+                              id: stableId,
+                              title: act.assignee ? `[${act.assignee}] ${act.task}` : act.task,
+                              entity_type: 'task',
+                              status: act.is_completed ? 'completed' : 'pending',
+                              priority: act.priority.toLowerCase() === 'high' ? 'high' : act.priority.toLowerCase() === 'low' ? 'low' : 'medium',
+                              due_date: null,
+                              recurrence: 'none',
+                              category: 'meeting',
+                              amount_minor: null,
+                              subtasks_json: '[]',
+                              source: 'meeting_action_item',
+                              created_at_ms: Date.now(),
+                              updated_at_ms: Date.now(),
+                              completed_at_ms: null,
+                              deleted_at_ms: null,
+                            });
+                            setSentTaskIds((prev) => ({ ...prev, [stableId]: true }));
+                            window.dispatchEvent(new Event('voxquest-utility-updated'));
+                          } catch (err) {
+                            setTaskError(err instanceof Error ? err.message : String(err));
+                          }
+                        }}
+                        className="shrink-0 px-3 py-1.5 rounded-lg bg-darkTeal text-white text-xs font-bold cursor-pointer hover:bg-[#0D6E67] inline-flex items-center gap-1"
+                      >
+                        {sentTaskIds[stableId] ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Saved to Tasks</span>
+                          </>
+                        ) : (
+                          <span>+ Send to Tasks</span>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-charcoal/50 dark:text-sage italic py-10 text-center">
+                  No action items synthesized yet.
+                </p>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'email' && (
+            <div className="space-y-3 max-w-3xl">
+              {currentSession?.summary?.follow_up_email ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(currentSession.summary!.follow_up_email, 'email')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-darkTealElevated text-xs font-semibold text-darkTeal dark:text-amber cursor-pointer"
+                  >
+                    {copiedSection === 'email' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedSection === 'email' ? 'Copied' : 'Copy Follow-up'}</span>
+                  </button>
+                  <div className="p-4 rounded-xl bg-stone-50 dark:bg-darkTealElevated text-sm font-mono text-charcoal/90 dark:text-cream whitespace-pre-wrap leading-relaxed">
+                    {currentSession.summary.follow_up_email}
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-charcoal/50 dark:text-sage italic py-10 text-center">
+                  Summarize the meeting to draft a follow-up email.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Bottom Audio Channels Status & Mechanism Explanation */}
-        {fileTranscript && (
-          <div className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-darkTeal dark:text-amber">File Transcript</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(fileTranscript);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1800);
-                  }}
-                  className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-darkTeal text-white cursor-pointer"
-                >
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFileTranscript(null)}
-                  className="text-[11px] font-mono text-charcoal/60 dark:text-sage cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-            <p className="text-xs text-charcoal dark:text-cream whitespace-pre-wrap select-text">{fileTranscript}</p>
-          </div>
-        )}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-charcoal/10 dark:border-darkTealBorder text-xs text-charcoal/70 dark:text-sage">
-          <div className="flex items-center gap-2">
-            <Radio className="w-3.5 h-3.5 text-amber shrink-0" />
-            <span>
-              <strong>Direct Machine Audio:</strong> Captures computer audio output (attendees) + microphone (you). <em>No external bot joins your call.</em>
-            </span>
-          </div>
-          <span className="font-mono text-[11px] text-charcoal/50 dark:text-sage/60 shrink-0">
-            {isRecording ? 'Listening live...' : '100% On-Device · Zero Cloud Leakage'}
-          </span>
-        </div>
-      </div>
-
-      {/* 3. Main Workspace: Verbatim Stream (Left) & AI Synthesis (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Live Verbatim Meeting Stream (7 cols) */}
-        <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder shadow-xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-charcoal/10 dark:border-darkTealBorder">
-            <div className="flex items-center gap-2">
-              <Mic className="w-4 h-4 text-darkTeal dark:text-amber" />
-              <h3 className="text-xs font-bold font-mono uppercase tracking-wider text-charcoal dark:text-cream">
-                Live Dual-Stream Verbatim Feed
-              </h3>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-darkTealElevated text-charcoal/70 dark:text-sage border border-charcoal/15 dark:border-darkTealBorder">
-                {currentSession?.utterances.length || 0} Exchanges
+        {/* Yogurt-Style Floating Ask Popover with Cited Underlined Moments */}
+        {askOpen && (
+          <div className="absolute right-4 bottom-4 z-20 w-[min(92%,380px)] rounded-2xl bg-white dark:bg-[#1E1E22] border border-charcoal/15 dark:border-white/15 shadow-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-darkTeal dark:text-cream truncate">
+                {askSubmittedQuery || `Ask ${meetingTitle}`}
               </span>
               <button
                 type="button"
-                onClick={handleCopyFullTranscript}
-                disabled={!currentSession || currentSession.utterances.length === 0}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 dark:hover:bg-darkTealBorder/60 disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-mono font-bold text-charcoal dark:text-cream border border-charcoal/15 dark:border-darkTealBorder transition-all cursor-pointer"
-                title="Copy entire transcript"
+                onClick={() => setAskOpen(false)}
+                className="p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-white/10 text-charcoal/60 dark:text-cream/60 cursor-pointer"
               >
-                {copiedSection === 'transcript' ? (
-                  <>
-                    <Check className="w-3 h-3 text-emerald-500" />
-                    <span>Copied</span>
-                  </>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {askResults !== null && (
+              <div className="space-y-2 max-h-48 overflow-y-auto text-sm">
+                {askResults.length === 0 ? (
+                  <p className="text-xs text-charcoal/50 dark:text-sage italic">
+                    No matching moments found in this meeting.
+                  </p>
                 ) : (
-                  <>
-                    <Copy className="w-3 h-3" />
-                    <span>Copy Transcript</span>
-                  </>
+                  askResults.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('transcript');
+                        setHighlightsOnly(false);
+                        setHighlightedUttId(u.id);
+                      }}
+                      className="block w-full text-left text-charcoal/90 dark:text-cream hover:bg-stone-50 dark:hover:bg-white/5 rounded-lg p-1.5 cursor-pointer"
+                    >
+                      <span className="underline decoration-dotted underline-offset-4">
+                        {u.text}
+                      </span>
+                      <span className="block text-[10px] font-mono text-charcoal/45 dark:text-sage mt-0.5">
+                        [{formatTimer(u.timestamp_offset_secs)}] {u.speaker}
+                      </span>
+                    </button>
+                  ))
                 )}
+                {askResults.length > 0 && (
+                  <div className="flex items-center justify-between pt-2 border-t border-charcoal/10 text-[10px] font-mono text-charcoal/50 dark:text-sage">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(askResults.map((r) => r.text).join(' '), 'ask')}
+                      className="inline-flex items-center gap-1 hover:text-darkTeal cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{copiedSection === 'ask' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                    <span>Searched {currentSession?.title || meetingTitle}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={askQuery}
+                onChange={(e) => setAskQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && runAsk()}
+                placeholder="When are we launching? Who owns..."
+                className="flex-1 px-3 py-1.5 rounded-xl text-xs bg-stone-50 dark:bg-white/10 border border-charcoal/12 text-charcoal dark:text-cream focus:outline-none focus:border-darkTeal"
+              />
+              <button
+                type="button"
+                onClick={runAsk}
+                className="px-3 py-1.5 rounded-xl bg-darkTeal text-white text-xs font-bold cursor-pointer hover:bg-[#0D6E67]"
+              >
+                Ask
               </button>
             </div>
           </div>
-
-          {/* Yogurt Transcript Find Bar */}
-          <input
-            type="text"
-            value={transcriptQuery}
-            onChange={(e) => setTranscriptQuery(e.target.value)}
-            placeholder="Search transcript utterances or speakers..."
-            className="w-full px-3 py-1.5 rounded-xl border border-charcoal/15 dark:border-darkTealBorder bg-stone-50 dark:bg-darkTealElevated text-xs text-charcoal dark:text-cream focus:border-darkTeal focus:outline-none"
-          />
-
-          {/* Transcript Feed Box */}
-          <div ref={transcriptContainerRef} className="h-[340px] overflow-y-auto space-y-3 pr-2 scrollbar-thin">
-            {!currentSession || currentSession.utterances.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-2 border border-dashed border-charcoal/15 dark:border-darkTealBorder rounded-xl bg-stone-50/50 dark:bg-darkTealElevated/30">
-                <Video className="w-8 h-8 text-charcoal/30 dark:text-sage/40" />
-                <p className="text-xs font-medium text-charcoal/60 dark:text-sage">
-                  No meeting audio recorded yet.
-                </p>
-                <p className="text-[11px] text-charcoal/40 dark:text-sage/60 max-w-sm">
-                  Click &ldquo;Start Capture&rdquo; to begin real-time meeting transcription and minutes.
-                </p>
-              </div>
-            ) : (
-              currentSession.utterances
-                .filter((utt) => {
-                  const q = transcriptQuery.trim().toLowerCase();
-                  if (!q) return true;
-                  return utt.text.toLowerCase().includes(q) || utt.speaker.toLowerCase().includes(q);
-                })
-                .map((utt) => (
-                <div
-                  key={utt.id}
-                  className={`p-3.5 rounded-xl border transition-all ${
-                    utt.is_user
-                      ? 'bg-amber/10 dark:bg-amber/15 border-amber/30 ml-4'
-                      : 'bg-stone-50 dark:bg-darkTealElevated border-charcoal/10 dark:border-darkTealBorder mr-4'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1 text-[11px] font-mono">
-                    <select
-                      aria-label="Utterance speaker"
-                      value={utt.speaker}
-                      onChange={(e) => handleReassignUtteranceSpeaker(utt.id, e.target.value)}
-                      className={`font-bold bg-transparent border border-transparent hover:border-charcoal/20 dark:hover:border-darkTealBorder rounded px-1 py-0.5 cursor-pointer focus:outline-hidden ${
-                        utt.is_user
-                          ? 'text-amber-800 dark:text-amber'
-                          : 'text-darkTeal dark:text-cream'
-                      }`}
-                    >
-                      {Array.from(new Set([utt.speaker, 'Speaker', 'You', 'Participant', 'Speaker 2', 'Lead Engineer', 'Product Manager', 'Security Architect'])).map((spk) => (
-                        <option key={spk} value={spk} className="bg-white dark:bg-darkTealSurface text-charcoal dark:text-cream">
-                          {spk}{spk === 'You' ? ' (You)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-charcoal/40 dark:text-sage/60 text-[10px]">
-                      {Math.floor(utt.timestamp_offset_secs / 60)}:
-                      {(utt.timestamp_offset_secs % 60).toString().padStart(2, '0')}
-                    </span>
-                  </div>
-                  <p className="text-xs text-charcoal dark:text-cream leading-relaxed">
-                    {utt.text}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-
-        </div>
-
-        {/* Right Column: AI Meeting Synthesis & Action Items (5 cols) */}
-        <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-charcoal/10 dark:border-darkTealBorder">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber" />
-              <h3 className="text-xs font-bold font-mono uppercase tracking-wider text-charcoal dark:text-cream">
-                AI Meeting Synthesis
-              </h3>
-            </div>
-            {currentSession && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const text = currentSession.utterances
-                      .map((u) => `${u.speaker}: ${u.text}`)
-                      .join('\n');
-                    navigator.clipboard.writeText(text);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1800);
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-[11px] font-mono font-bold text-charcoal dark:text-cream transition-all cursor-pointer"
-                  title="Copy full transcript"
-                >
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportMarkdown}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-darkTealElevated hover:bg-stone-200 text-[11px] font-mono font-bold text-charcoal dark:text-cream transition-all cursor-pointer"
-                  title="Export minutes to Markdown"
-                >
-                  <Download className="w-3.5 h-3.5 text-darkTeal dark:text-amber" />
-                  <span>Export .md</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Sub-tabs */}
-          <div className="flex items-center gap-1.5 bg-stone-50 dark:bg-darkTealElevated p-1 rounded-xl border border-charcoal/10 dark:border-darkTealBorder">
-            <button
-              type="button"
-              onClick={() => setActiveTab('summary')}
-              className={`flex-1 py-1.5 px-2 text-[11px] font-mono font-bold rounded-lg transition-all cursor-pointer ${
-                activeTab === 'summary'
-                  ? 'bg-darkTeal dark:bg-darkTealAccent text-white shadow-xs'
-                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
-              }`}
-            >
-              Summary
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('actions')}
-              className={`flex-1 py-1.5 px-2 text-[11px] font-mono font-bold rounded-lg transition-all cursor-pointer ${
-                activeTab === 'actions'
-                  ? 'bg-darkTeal dark:bg-darkTealAccent text-white shadow-xs'
-                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
-              }`}
-            >
-              Actions ({currentSession?.summary?.action_items.length || 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('email')}
-              className={`flex-1 py-1.5 px-2 text-[11px] font-mono font-bold rounded-lg transition-all cursor-pointer ${
-                activeTab === 'email'
-                  ? 'bg-darkTeal dark:bg-darkTealAccent text-white shadow-xs'
-                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
-              }`}
-            >
-              Follow-up
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('ask')}
-              className={`flex-1 py-1.5 px-2 text-[11px] font-mono font-bold rounded-lg transition-all cursor-pointer inline-flex items-center justify-center gap-1 ${
-                activeTab === 'ask'
-                  ? 'bg-darkTeal dark:bg-darkTealAccent text-white shadow-xs'
-                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
-              }`}
-            >
-              <MessageSquare className="w-3 h-3" />
-              <span>Ask</span>
-            </button>
-          </div>
-
-          {/* Content Pane */}
-          <div className="min-h-[290px]">
-            {activeTab === 'summary' && (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage">
-                    Executive Key Points
-                  </span>
-                  <div className="space-y-1.5">
-                    {currentSession?.summary?.executive_summary ? (
-                      currentSession.summary.executive_summary.map((point, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder text-xs text-charcoal dark:text-cream leading-relaxed flex items-start gap-2"
-                        >
-                          <ChevronRight className="w-3.5 h-3.5 text-amber shrink-0 mt-0.5" />
-                          <span>{point}</span>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-xs text-charcoal/50 dark:text-sage/60 italic p-3">
-                        Stop meeting capture to auto-generate executive summary.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage">
-                    Key Decisions Logged
-                  </span>
-                  <div className="space-y-1.5">
-                    {currentSession?.summary?.key_decisions ? (
-                      currentSession.summary.key_decisions.map((decision, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-xl bg-darkTeal/5 dark:bg-darkTealElevated border border-darkTeal/15 dark:border-darkTealBorder text-xs text-darkTeal dark:text-cream leading-relaxed flex items-start gap-2"
-                        >
-                          <Check className="w-3.5 h-3.5 text-amber shrink-0 mt-0.5" />
-                          <span>{decision}</span>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-xs text-charcoal/50 dark:text-sage/60 italic p-3">
-                        Decisions will be itemized here automatically.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'actions' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage">
-                    Action Items &amp; Deliverables
-                  </span>
-                  {currentSession?.summary && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          currentSession.summary!.action_items
-                            .map((a) => `[${a.assignee}] ${a.task} (Due: ${a.deadline})`)
-                            .join('\n'),
-                          'actions'
-                        )
-                      }
-                      className="inline-flex items-center gap-1 text-[10px] font-mono text-darkTeal dark:text-amber hover:underline cursor-pointer"
-                    >
-                      {copiedSection === 'actions' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedSection === 'actions' ? 'Copied!' : 'Copy List'}</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  {currentSession?.summary?.action_items && currentSession.summary.action_items.length > 0 ? (
-                    currentSession.summary.action_items.map((act) => (
-                      <div
-                        key={act.id}
-                        className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between text-[11px] font-mono">
-                          <span className="font-bold text-charcoal dark:text-cream">
-                            {act.assignee}
-                          </span>
-                          <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber/20 text-charcoal dark:text-amber border border-amber/30">
-                            {act.priority} &middot; {act.deadline}
-                          </span>
-                        </div>
-                        <p className="text-xs text-charcoal/80 dark:text-sage leading-relaxed">
-                          {act.task}
-                        </p>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-xs text-charcoal/50 dark:text-sage/60 italic p-4 text-center">
-                      No action items synthesized yet.
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'email' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage">
-                    Draft Follow-up Email
-                  </span>
-                  {currentSession?.summary?.follow_up_email && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(currentSession.summary!.follow_up_email, 'email')
-                      }
-                      className="inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-1 rounded bg-stone-100 dark:bg-darkTealElevated text-darkTeal dark:text-amber border border-charcoal/10 hover:border-darkTeal cursor-pointer"
-                    >
-                      {copiedSection === 'email' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedSection === 'email' ? 'Copied Email' : 'Copy'}</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder text-xs font-mono text-charcoal/80 dark:text-cream leading-relaxed whitespace-pre-wrap max-h-[290px] overflow-y-auto">
-                  {currentSession?.summary?.follow_up_email ||
-                    'Stop or synthesize the meeting session to draft your attendee follow-up email.'}
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'ask' && (
-              <div className="space-y-3">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/60 dark:text-sage block">
-                  Ask Meeting Transcript (Cited Moments)
-                </span>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={askQuery}
-                    onChange={(e) => setAskQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && currentSession) {
-                        const terms = askQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-                        if (terms.length === 0) {
-                          setAskResults([]);
-                          return;
-                        }
-                        setAskResults(
-                          currentSession.utterances.filter((u) =>
-                            terms.some((t) => u.text.toLowerCase().includes(t) || u.speaker.toLowerCase().includes(t))
-                          )
-                        );
-                      }
-                    }}
-                    placeholder="Ask about decisions, names, or topics discussed..."
-                    className="flex-1 bg-stone-50 dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder rounded-xl px-3 py-2 text-xs text-charcoal dark:text-cream"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!currentSession) return;
-                      const terms = askQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-                      if (terms.length === 0) {
-                        setAskResults([]);
-                        return;
-                      }
-                      setAskResults(
-                        currentSession.utterances.filter((u) =>
-                          terms.some((t) => u.text.toLowerCase().includes(t) || u.speaker.toLowerCase().includes(t))
-                        )
-                      );
-                    }}
-                    className="px-3 py-2 rounded-xl bg-darkTeal text-white text-xs font-bold cursor-pointer hover:bg-darkTeal/90"
-                  >
-                    Find
-                  </button>
-                </div>
-                <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                  {askResults === null ? (
-                    <p className="text-xs text-charcoal/50 dark:text-sage/60 italic p-3 text-center">
-                      Search cited utterances from the active or selected meeting transcript.
-                    </p>
-                  ) : askResults.length === 0 ? (
-                    <p className="text-xs text-charcoal/50 dark:text-sage/60 italic p-3 text-center">
-                      No matching utterances found in this meeting.
-                    </p>
-                  ) : (
-                    askResults.map((u) => (
-                      <div key={u.id} className="p-2.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 text-xs">
-                        <div className="text-[10px] font-mono font-bold text-darkTeal dark:text-amber mb-0.5">
-                          [{formatTimer(u.timestamp_offset_secs)}] {u.speaker}
-                        </div>
-                        <p className="text-charcoal/85 dark:text-cream">{u.text}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Persisted Past Meetings (SQLite) */}
-      <div className="bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/10 dark:border-darkTealBorder p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold text-charcoal dark:text-cream">
-            <History className="w-4 h-4 text-darkTeal dark:text-amber" />
-            <span>Saved Meetings ({pastMeetings.length})</span>
-          </div>
-        </div>
-        {pastMeetings.length === 0 ? (
-          <p className="text-xs text-charcoal/50 dark:text-sage/60 italic">
-            Completed meetings will appear here automatically and persist across restarts.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {pastMeetings.map((m) => (
-              <div
-                key={m.id}
-                onClick={() => {
-                  setCurrentSession(m);
-                  setIsRecording(m.is_recording);
-                  setDurationSecs(m.duration_seconds);
-                  setAskResults(null);
-                }}
-                className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-2 ${
-                  currentSession?.id === m.id
-                    ? 'border-darkTeal bg-darkTeal/5 dark:bg-darkTeal/20'
-                    : 'border-charcoal/10 dark:border-darkTealBorder hover:border-darkTeal/50'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-charcoal dark:text-cream truncate">{m.title}</div>
-                  <div className="text-[10px] font-mono text-charcoal/55 dark:text-sage mt-0.5">
-                    {m.platform} · {formatTimer(m.duration_seconds)} · {m.utterances.length} exchanges
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  title="Delete meeting"
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    await safeInvoke('delete_persisted_meeting_cmd', { id: m.id }).catch(() => {});
-                    if (currentSession?.id === m.id) setCurrentSession(null);
-                    loadPersistedMeetings();
-                  }}
-                  className="p-1 text-charcoal/40 hover:text-terracotta rounded cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

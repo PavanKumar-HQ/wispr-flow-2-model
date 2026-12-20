@@ -1,0 +1,781 @@
+{
+  "_type": "Project",
+  "_id": "f5a0bac9-9066-449f-be39-4bfbcf9af74d",
+  "name": "LoanApplicationProject",
+  "ownedElements": [
+    {
+      "_type": "UMLModel",
+      "_id": "3648558f-021e-4021-b4b9-aafed5debde0",
+      "_parent": {
+        "$ref": "f5a0bac9-9066-449f-be39-4bfbcf9af74d"
+      },
+      "name": "Model",
+      "ownedElements": [
+        {
+          "_type": "UMLActivity",
+          "_id": "175bbcfc-5796-41f8-9ebe-db0210a081a5",
+          "_parent": {
+            "$ref": "3648558f-021e-4021-b4b9-aafed5debde0"
+          },
+          "name": "LoanApplicationActivity",
+          "nodes": [
+            {
+              "_type": "UMLInitialNode",
+              "_id": "c4413f78-b6f6-4eda-a33f-e5e1a808a2af",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Start",
+              "group": {
+                "$ref": "642bb44f-4887-497a-8e50-ec0e4c0ec378"
+              }
+            },
+            {
+              "_type": "UMLAction",
+              "_id": "9b645720-b91c-4738-9168-4b40803abeba",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Fill out Application",
+              "group": {
+                "$ref": "642bb44f-4887-497a-8e50-ec0e4c0ec378"
+              }
+            },
+            {
+              "_type": "UMLAction",
+              "_id": "7b33a7aa-4b8a-429d-8b3a-6eaed42df7c7",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Submit documents",
+              "group": {
+                "$ref": "642bb44f-4887-497a-8e50-ec0e4c0ec378"
+              }
+            },
+            {
+              "_type": "UMLAction",
+              "_id": "5478b291-b788-4598-bcde-16c0e7446576",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Receive loan",
+              "group": {
+                "$ref": "642bb44f-4887-497a-8e50-ec0e4c0ec378"
+              }
+            },
+            {
+              "_type": "UMLActivityFinalNode",
+              "_id": "32fc597f-73b3-4f71-835b-bc09378e039a",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "EndApproved",
+              "group": {
+                "$ref": "642bb44f-4887-497a-8e50-ec0e4c0ec378"
+              }
+            },
+            {
+              "_type": "UMLDecisionNode",
+              "_id": "84bc4b0e-ae13-40f2-9e3e-9319f872fffa",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Verify document",
+              "group": {
+                "$ref": "36a6798a-8dff-49aa-81cc-cba1960032ab"
+              }
+            },
+            {
+              "_type": "UMLAction",
+              "_id": "4440fd9a-497e-4ca1-a251-86d0ed268dc9",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Get Credit Report",
+              "group": {
+                "$ref": "36a6798a-8dff-49aa-81cc-cba1960032ab"
+              }
+            },
+            {
+              "_type": "UMLAction",
+              "_id": "a63616a7-5a35-4fec-8eed-b019f529dabe",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Run credit check",
+              "group": {
+                "$ref": "36a6798a-8dff-49aa-81cc-cba1960032ab"
+              }
+            },
+            {
+              "_type": "UMLDecisionNode",
+              "_id": "e6db605d-b2bd-4c0f-a319-3b32b6336295",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Decide loan approval",
+              "group": {
+                "$ref": "36a6798a-8dff-49aa-81cc-cba1960032ab"
+              }
+            },
+            {
+              "_type": "UMLAction",
+              "_id": "805fc111-9c88-4fd7-b239-d2e8e260cfd2",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Disburse funds",
+              "group": {
+                "$ref": "36a6798a-8dff-49aa-81cc-cba1960032ab"
+              }
+            },
+            {
+              "_type": "UMLActivityFinalNode",
+              "_id": "352cbeed-cc9d-475d-b47e-33bd1dd52cc4",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "EndRejected",
+              "group": {
+                "$ref": "36a6798a-8dff-49aa-81cc-cba1960032ab"
+              }
+            },
+            {
+              "_type": "UMLAction",
+              "_id": "8233e113-1bb9-4b1b-8d92-214afeee50e4",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Provide Credit Report",
+              "group": {
+                "$ref": "f724de1e-eb40-4faa-a9f3-a9c8f76a187c"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "_type": "UMLControlFlow",
+              "_id": "da81c73c-b678-49f2-b4db-2c279eb180c2",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "c4413f78-b6f6-4eda-a33f-e5e1a808a2af"
+              },
+              "target": {
+                "$ref": "9b645720-b91c-4738-9168-4b40803abeba"
+              },
+              "guard": ""
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "4243792e-d19f-4127-b361-66e3e00a4be8",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "9b645720-b91c-4738-9168-4b40803abeba"
+              },
+              "target": {
+                "$ref": "7b33a7aa-4b8a-429d-8b3a-6eaed42df7c7"
+              },
+              "guard": ""
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "18f0ebcb-ec74-4574-bf1f-c40eed373962",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "7b33a7aa-4b8a-429d-8b3a-6eaed42df7c7"
+              },
+              "target": {
+                "$ref": "84bc4b0e-ae13-40f2-9e3e-9319f872fffa"
+              },
+              "guard": ""
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "d1e329ff-85fa-45da-818f-51993c2190fd",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "84bc4b0e-ae13-40f2-9e3e-9319f872fffa"
+              },
+              "target": {
+                "$ref": "7b33a7aa-4b8a-429d-8b3a-6eaed42df7c7"
+              },
+              "guard": "[Incomplete]"
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "2355d249-36ba-4a56-bbc6-d6d44db9bb10",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "84bc4b0e-ae13-40f2-9e3e-9319f872fffa"
+              },
+              "target": {
+                "$ref": "4440fd9a-497e-4ca1-a251-86d0ed268dc9"
+              },
+              "guard": "[Complete]"
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "1ef2e3ed-10d2-4a8d-9ac2-d1ee9f6fcde6",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "4440fd9a-497e-4ca1-a251-86d0ed268dc9"
+              },
+              "target": {
+                "$ref": "8233e113-1bb9-4b1b-8d92-214afeee50e4"
+              },
+              "guard": ""
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "2713daf6-1a93-4788-8c24-d166bbad1a2c",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "8233e113-1bb9-4b1b-8d92-214afeee50e4"
+              },
+              "target": {
+                "$ref": "a63616a7-5a35-4fec-8eed-b019f529dabe"
+              },
+              "guard": ""
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "91d0eaef-ec0f-4fae-9b8f-b4b65d61da72",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "a63616a7-5a35-4fec-8eed-b019f529dabe"
+              },
+              "target": {
+                "$ref": "e6db605d-b2bd-4c0f-a319-3b32b6336295"
+              },
+              "guard": ""
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "96657df4-3a32-4c5d-99fd-233561b75a9f",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "e6db605d-b2bd-4c0f-a319-3b32b6336295"
+              },
+              "target": {
+                "$ref": "352cbeed-cc9d-475d-b47e-33bd1dd52cc4"
+              },
+              "guard": "[Reject]"
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "02dc8211-4c97-4207-9a95-5bf1867663d5",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "e6db605d-b2bd-4c0f-a319-3b32b6336295"
+              },
+              "target": {
+                "$ref": "805fc111-9c88-4fd7-b239-d2e8e260cfd2"
+              },
+              "guard": "[Loan Approve]"
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "74e2f08d-4a53-4ae0-9e6e-d94e79ac067d",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "805fc111-9c88-4fd7-b239-d2e8e260cfd2"
+              },
+              "target": {
+                "$ref": "5478b291-b788-4598-bcde-16c0e7446576"
+              },
+              "guard": ""
+            },
+            {
+              "_type": "UMLControlFlow",
+              "_id": "0152da61-d274-476f-8e0e-ab7bccbfdb32",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "source": {
+                "$ref": "5478b291-b788-4598-bcde-16c0e7446576"
+              },
+              "target": {
+                "$ref": "32fc597f-73b3-4f71-835b-bc09378e039a"
+              },
+              "guard": ""
+            }
+          ],
+          "groups": [
+            {
+              "_type": "UMLActivityPartition",
+              "_id": "642bb44f-4887-497a-8e50-ec0e4c0ec378",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Applicant"
+            },
+            {
+              "_type": "UMLActivityPartition",
+              "_id": "36a6798a-8dff-49aa-81cc-cba1960032ab",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Bank"
+            },
+            {
+              "_type": "UMLActivityPartition",
+              "_id": "f724de1e-eb40-4faa-a9f3-a9c8f76a187c",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "Credit Bureau"
+            }
+          ],
+          "ownedElements": [
+            {
+              "_type": "UMLActivityDiagram",
+              "_id": "27597fb5-fc53-4a4d-bf62-fce527ecab67",
+              "_parent": {
+                "$ref": "175bbcfc-5796-41f8-9ebe-db0210a081a5"
+              },
+              "name": "LoanSwimlaneDiagram",
+              "ownedViews": [
+                {
+                  "_type": "UMLActivityPartitionView",
+                  "_id": "d4f26a20-edf5-4670-8f39-4e2170805926",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "642bb44f-4887-497a-8e50-ec0e4c0ec378"
+                  },
+                  "left": 20,
+                  "top": 20,
+                  "right": 280,
+                  "bottom": 960
+                },
+                {
+                  "_type": "UMLActivityPartitionView",
+                  "_id": "6fcb9490-f83c-4da3-9ea1-84cc8273fd5b",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "36a6798a-8dff-49aa-81cc-cba1960032ab"
+                  },
+                  "left": 280,
+                  "top": 20,
+                  "right": 640,
+                  "bottom": 960
+                },
+                {
+                  "_type": "UMLActivityPartitionView",
+                  "_id": "4e5a7db8-f00c-4a1c-8909-19fbaf806695",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "f724de1e-eb40-4faa-a9f3-a9c8f76a187c"
+                  },
+                  "left": 640,
+                  "top": 20,
+                  "right": 900,
+                  "bottom": 960
+                },
+                {
+                  "_type": "UMLInitialNodeView",
+                  "_id": "d79c7177-c315-43af-9151-dae21484e1dc",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "c4413f78-b6f6-4eda-a33f-e5e1a808a2af"
+                  },
+                  "left": 130,
+                  "top": 70,
+                  "right": 150,
+                  "bottom": 90
+                },
+                {
+                  "_type": "UMLActionView",
+                  "_id": "fc514717-9684-4366-8999-f686b93511b2",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "9b645720-b91c-4738-9168-4b40803abeba"
+                  },
+                  "left": 55,
+                  "top": 135,
+                  "right": 225,
+                  "bottom": 179
+                },
+                {
+                  "_type": "UMLActionView",
+                  "_id": "ce84d0dd-d123-4813-8587-9740383d2a6a",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "7b33a7aa-4b8a-429d-8b3a-6eaed42df7c7"
+                  },
+                  "left": 55,
+                  "top": 235,
+                  "right": 225,
+                  "bottom": 279
+                },
+                {
+                  "_type": "UMLActionView",
+                  "_id": "954b4dba-c235-4994-8856-22f350a87908",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "5478b291-b788-4598-bcde-16c0e7446576"
+                  },
+                  "left": 55,
+                  "top": 760,
+                  "right": 225,
+                  "bottom": 804
+                },
+                {
+                  "_type": "UMLActivityFinalNodeView",
+                  "_id": "df6e8531-b342-4b53-8da2-756e52293a8a",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "32fc597f-73b3-4f71-835b-bc09378e039a"
+                  },
+                  "left": 128,
+                  "top": 865,
+                  "right": 152,
+                  "bottom": 889
+                },
+                {
+                  "_type": "UMLDecisionNodeView",
+                  "_id": "64e74a48-0a34-49de-bf50-b33ffcb93fff",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "84bc4b0e-ae13-40f2-9e3e-9319f872fffa"
+                  },
+                  "left": 435,
+                  "top": 235,
+                  "right": 479,
+                  "bottom": 279
+                },
+                {
+                  "_type": "UMLActionView",
+                  "_id": "fe71da5e-478c-4ef7-b8a1-665426a055e2",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "4440fd9a-497e-4ca1-a251-86d0ed268dc9"
+                  },
+                  "left": 370,
+                  "top": 355,
+                  "right": 540,
+                  "bottom": 399
+                },
+                {
+                  "_type": "UMLActionView",
+                  "_id": "eff537dd-832d-4e21-9e2d-4c4f8ec9cfa7",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "a63616a7-5a35-4fec-8eed-b019f529dabe"
+                  },
+                  "left": 370,
+                  "top": 545,
+                  "right": 540,
+                  "bottom": 589
+                },
+                {
+                  "_type": "UMLDecisionNodeView",
+                  "_id": "d3d61c41-323e-4ac2-abe5-f94bba49bde2",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "e6db605d-b2bd-4c0f-a319-3b32b6336295"
+                  },
+                  "left": 435,
+                  "top": 650,
+                  "right": 479,
+                  "bottom": 694
+                },
+                {
+                  "_type": "UMLActionView",
+                  "_id": "84b3120b-5699-4828-a045-95f8d79c8a1a",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "805fc111-9c88-4fd7-b239-d2e8e260cfd2"
+                  },
+                  "left": 370,
+                  "top": 760,
+                  "right": 540,
+                  "bottom": 804
+                },
+                {
+                  "_type": "UMLActivityFinalNodeView",
+                  "_id": "ea5c0b54-63d5-42eb-a92a-095ec4fa4d0f",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "352cbeed-cc9d-475d-b47e-33bd1dd52cc4"
+                  },
+                  "left": 560,
+                  "top": 660,
+                  "right": 584,
+                  "bottom": 684
+                },
+                {
+                  "_type": "UMLActionView",
+                  "_id": "54bd0922-4794-4ecf-8c9f-50c1779264be",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "8233e113-1bb9-4b1b-8d92-214afeee50e4"
+                  },
+                  "left": 685,
+                  "top": 450,
+                  "right": 855,
+                  "bottom": 494
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "d5268b24-e1a8-40da-8746-c65076ff15fc",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "da81c73c-b678-49f2-b4db-2c279eb180c2"
+                  },
+                  "source": {
+                    "$ref": "d79c7177-c315-43af-9151-dae21484e1dc"
+                  },
+                  "target": {
+                    "$ref": "fc514717-9684-4366-8999-f686b93511b2"
+                  },
+                  "name": ""
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "c92097bb-992a-4d70-ac2b-60f0fcf75498",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "4243792e-d19f-4127-b361-66e3e00a4be8"
+                  },
+                  "source": {
+                    "$ref": "fc514717-9684-4366-8999-f686b93511b2"
+                  },
+                  "target": {
+                    "$ref": "ce84d0dd-d123-4813-8587-9740383d2a6a"
+                  },
+                  "name": ""
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "e02e6bc6-eeba-47fa-99c5-ef029dcdb0d1",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "18f0ebcb-ec74-4574-bf1f-c40eed373962"
+                  },
+                  "source": {
+                    "$ref": "ce84d0dd-d123-4813-8587-9740383d2a6a"
+                  },
+                  "target": {
+                    "$ref": "64e74a48-0a34-49de-bf50-b33ffcb93fff"
+                  },
+                  "name": ""
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "b623ab41-c057-483a-b951-04817d0e0a6a",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "d1e329ff-85fa-45da-818f-51993c2190fd"
+                  },
+                  "source": {
+                    "$ref": "64e74a48-0a34-49de-bf50-b33ffcb93fff"
+                  },
+                  "target": {
+                    "$ref": "ce84d0dd-d123-4813-8587-9740383d2a6a"
+                  },
+                  "name": "[Incomplete]"
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "cb2b0f6a-2c30-40e2-ad4e-ac62a21951b2",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "2355d249-36ba-4a56-bbc6-d6d44db9bb10"
+                  },
+                  "source": {
+                    "$ref": "64e74a48-0a34-49de-bf50-b33ffcb93fff"
+                  },
+                  "target": {
+                    "$ref": "fe71da5e-478c-4ef7-b8a1-665426a055e2"
+                  },
+                  "name": "[Complete]"
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "b2dba6ce-4a2b-466d-8065-9a1f22ac4fa4",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "1ef2e3ed-10d2-4a8d-9ac2-d1ee9f6fcde6"
+                  },
+                  "source": {
+                    "$ref": "fe71da5e-478c-4ef7-b8a1-665426a055e2"
+                  },
+                  "target": {
+                    "$ref": "54bd0922-4794-4ecf-8c9f-50c1779264be"
+                  },
+                  "name": ""
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "e046a9d0-8b71-4e20-9b62-a871105447b5",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "2713daf6-1a93-4788-8c24-d166bbad1a2c"
+                  },
+                  "source": {
+                    "$ref": "54bd0922-4794-4ecf-8c9f-50c1779264be"
+                  },
+                  "target": {
+                    "$ref": "eff537dd-832d-4e21-9e2d-4c4f8ec9cfa7"
+                  },
+                  "name": ""
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "fe46a9ba-47bb-45c2-be30-63f63068536a",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "91d0eaef-ec0f-4fae-9b8f-b4b65d61da72"
+                  },
+                  "source": {
+                    "$ref": "eff537dd-832d-4e21-9e2d-4c4f8ec9cfa7"
+                  },
+                  "target": {
+                    "$ref": "d3d61c41-323e-4ac2-abe5-f94bba49bde2"
+                  },
+                  "name": ""
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "19a74c4f-a006-410d-98e2-e0144545ca5c",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "96657df4-3a32-4c5d-99fd-233561b75a9f"
+                  },
+                  "source": {
+                    "$ref": "d3d61c41-323e-4ac2-abe5-f94bba49bde2"
+                  },
+                  "target": {
+                    "$ref": "ea5c0b54-63d5-42eb-a92a-095ec4fa4d0f"
+                  },
+                  "name": "[Reject]"
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "7e47be80-d1a3-46a4-86e1-831ad9e92c8a",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "02dc8211-4c97-4207-9a95-5bf1867663d5"
+                  },
+                  "source": {
+                    "$ref": "d3d61c41-323e-4ac2-abe5-f94bba49bde2"
+                  },
+                  "target": {
+                    "$ref": "84b3120b-5699-4828-a045-95f8d79c8a1a"
+                  },
+                  "name": "[Loan Approve]"
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "edebd9d1-563b-48ac-96f4-2c534d3c04a0",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "74e2f08d-4a53-4ae0-9e6e-d94e79ac067d"
+                  },
+                  "source": {
+                    "$ref": "84b3120b-5699-4828-a045-95f8d79c8a1a"
+                  },
+                  "target": {
+                    "$ref": "954b4dba-c235-4994-8856-22f350a87908"
+                  },
+                  "name": ""
+                },
+                {
+                  "_type": "UMLControlFlowView",
+                  "_id": "1a8eff10-25ae-452a-97c2-7959db6e881c",
+                  "_parent": {
+                    "$ref": "27597fb5-fc53-4a4d-bf62-fce527ecab67"
+                  },
+                  "model": {
+                    "$ref": "0152da61-d274-476f-8e0e-ab7bccbfdb32"
+                  },
+                  "source": {
+                    "$ref": "954b4dba-c235-4994-8856-22f350a87908"
+                  },
+                  "target": {
+                    "$ref": "df6e8531-b342-4b53-8da2-756e52293a8a"
+                  },
+                  "name": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

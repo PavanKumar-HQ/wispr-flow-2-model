@@ -1426,11 +1426,36 @@ impl HistoryDatabase {
             "Clear, natural professional dictation with accurate punctuation and spelling."
         };
 
+        let active_domain = if is_developer_ctx {
+            "code"
+        } else if app_lower.contains("mail") || app_lower.contains("gmail") || app_lower.contains("outlook") {
+            "email"
+        } else if app_lower.contains("meet") || app_lower.contains("zoom") || app_lower.contains("teams") {
+            "meeting"
+        } else {
+            "general"
+        };
+
         let mut custom_terms = Vec::new();
         if let Ok(vocab) = self.list_personal_vocabulary(Some("active")) {
-            let mut sorted = vocab;
-            sorted.sort_by(|a, b| (b.recognition_count + b.application_count).cmp(&(a.recognition_count + a.application_count)));
-            for v in sorted.iter().take(10) {
+            let mut sorted: Vec<_> = vocab
+                .into_iter()
+                .filter(|v| match v.context_domain.as_deref().map(str::trim) {
+                    None | Some("") | Some("general") => true,
+                    Some(d) => d.eq_ignore_ascii_case(active_domain),
+                })
+                .collect();
+            // Prioritize user-added / learned names and recent corrections first so names like "Sathvik"
+            // are never crowded out of Whisper's initial_prompt by pre-bundled entries.
+            sorted.sort_by(|a, b| {
+                let a_user = if a.source == "manual" || a.source == "learned" || a.entry_type == "name" { 1 } else { 0 };
+                let b_user = if b.source == "manual" || b.source == "learned" || b.entry_type == "name" { 1 } else { 0 };
+                b_user
+                    .cmp(&a_user)
+                    .then_with(|| b.updated_at.cmp(&a.updated_at))
+                    .then_with(|| (b.recognition_count + b.application_count).cmp(&(a.recognition_count + a.application_count)))
+            });
+            for v in sorted.iter().take(16) {
                 let term = v.preferred_text.trim();
                 if !term.is_empty() && !base_context.contains(term) && !custom_terms.iter().any(|c: &String| c.eq_ignore_ascii_case(term)) {
                     custom_terms.push(term.to_string());
@@ -1904,5 +1929,29 @@ mod tests {
             Some("meeting"),
         );
         assert!(!after_rev.contains("Sathvik K."));
+
+        // User-added name with 0 recognition_count must still be prioritized in Whisper biasing prompt
+        let conn = history.open_conn().unwrap();
+        conn.execute(
+            "INSERT INTO personal_vocabulary (original_text, preferred_text, entry_type, context_domain, confidence, positive_count, negative_count, status, recognition_count, correction_count, application_count, last_used_at, created_at, updated_at, source)
+             VALUES ('satyajita', 'Sathvik', 'name', 'general', 0.95, 1, 0, 'active', 0, 1, 0, NULL, ?1, ?1, 'manual')",
+            params![now + 1000],
+        ).unwrap();
+        drop(conn);
+        let prompt = history.get_active_biasing_prompt(None, None).unwrap();
+        assert!(prompt.contains("Sathvik"), "User-added Indian name must appear in Whisper initial_prompt, got: {}", prompt);
+
+        // Domain-scoped biasing prompt check: a "meeting"-only term must appear for Zoom, NOT for Cursor (code)
+        let conn = history.open_conn().unwrap();
+        conn.execute(
+            "INSERT INTO personal_vocabulary (original_text, preferred_text, entry_type, context_domain, confidence, positive_count, negative_count, status, recognition_count, correction_count, application_count, last_used_at, created_at, updated_at, source)
+             VALUES ('qbr sync', 'QBR_Meeting_Only', 'term', 'meeting', 0.95, 1, 0, 'active', 0, 1, 0, NULL, ?1, ?1, 'manual')",
+            params![now + 2000],
+        ).unwrap();
+        drop(conn);
+        let zoom_prompt = history.get_active_biasing_prompt(Some("Zoom"), None).unwrap();
+        let code_prompt = history.get_active_biasing_prompt(Some("Cursor"), Some("main.rs")).unwrap();
+        assert!(zoom_prompt.contains("QBR_Meeting_Only"), "Meeting-scoped term must appear in Zoom prompt");
+        assert!(!code_prompt.contains("QBR_Meeting_Only"), "Meeting-scoped term must NOT leak into Cursor code prompt");
     }
 }

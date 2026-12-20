@@ -63,28 +63,23 @@ export const FocusTimerWidget: React.FC = () => {
     } catch {}
   }, [isRunning, mode]);
 
-  // Timer ticker only active when running to preserve battery / 0% CPU idle
+  // Timestamp-based ticker so background throttling/hidden windows never drift
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | null = null;
-    if (isRunning && secondsLeft > 0) {
-      interval = setInterval(() => {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            setIsRunning(false);
-            safeInvoke('send_system_notification_cmd', {
-              title: 'Focus Timer Complete',
-              message: mode === 'focus' ? 'Deep Focus session complete! Time for a break.' : 'Break finished! Ready to resume.',
-            });
-            return 0;
-          }
-          return prev - 1;
+    if (!isRunning || secondsLeft <= 0) return;
+    const endAt = Date.now() + secondsLeft * 1000;
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining <= 0) {
+        setIsRunning(false);
+        safeInvoke('send_system_notification_cmd', {
+          title: 'Focus Timer Complete',
+          message: mode === 'focus' ? 'Deep Focus session complete! Time for a break.' : 'Break finished! Ready to resume.',
         });
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isRunning, secondsLeft, mode]);
+      }
+    }, 500);
+    return () => clearInterval(interval);
+  }, [isRunning, mode]);
 
   const applyDuration = (val: number, nextUnit: 'min' | 'sec' = unit, nextMode: 'focus' | 'break' = mode) => {
     const clamped = Math.max(1, Math.min(nextUnit === 'sec' ? 3600 : 180, val || 1));

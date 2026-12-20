@@ -932,7 +932,11 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
             (sess.target_app.clone(), sess.target_window.clone())
         };
         let lang = if settings.language == "auto" { None } else { Some(settings.language.as_str()) };
-        let dict_prompt = state.history.get_active_biasing_prompt(target_app_ctx.as_deref(), target_win_ctx.as_deref()).ok();
+        let dict_prompt = if settings.enable_personal_dictionary {
+            state.history.get_active_biasing_prompt(target_app_ctx.as_deref(), target_win_ctx.as_deref()).ok()
+        } else {
+            None
+        };
 
         match crate::cloud_speech_service::transcribe_cloud(&trimmed_samples, &cloud_cfg, lang, dict_prompt.as_deref()) {
             Ok(text) => {
@@ -974,7 +978,11 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
             let sess = lock_or_recover(&state.active_session);
             (sess.target_app.clone(), sess.target_window.clone())
         };
-        let dict_prompt = state.history.get_active_biasing_prompt(target_app_ctx.as_deref(), target_win_ctx.as_deref()).ok();
+        let dict_prompt = if settings.enable_personal_dictionary {
+            state.history.get_active_biasing_prompt(target_app_ctx.as_deref(), target_win_ctx.as_deref()).ok()
+        } else {
+            None
+        };
         let effective_prompt: Option<String> = if settings.language == "en-IN" || settings.language == "en" {
             dict_prompt.filter(|dp| !dp.trim().is_empty())
         } else if settings.language == "kn" {
@@ -1143,9 +1151,13 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
             "general"
         }
     });
-    let (mut formatted_transcript, _applied_vocab) = state
-        .history
-        .apply_personalization_pipeline_for_context(&formatted_transcript, inferred_ctx_domain);
+    let (mut formatted_transcript, _applied_vocab) = if settings.enable_personal_dictionary {
+        state
+            .history
+            .apply_personalization_pipeline_for_context(&formatted_transcript, inferred_ctx_domain)
+    } else {
+        (formatted_transcript, Vec::new())
+    };
     formatted_transcript = crate::formatter::normalize_contraction_casing(&formatted_transcript);
     // Strip any stray leading punctuation left behind by filler removal or Whisper punctuation
     formatted_transcript = formatted_transcript
@@ -2271,7 +2283,12 @@ pub fn polish_transcript_cmd(
     reinsert: Option<bool>,
 ) -> Result<String, String> {
     let polished = crate::formatter::polish_text(&text);
-    let (mut personalized, _) = state.history.apply_personalization_pipeline(&polished);
+    let enable_dict = lock_or_recover(&state.settings).enable_personal_dictionary;
+    let (mut personalized, _) = if enable_dict {
+        state.history.apply_personalization_pipeline(&polished)
+    } else {
+        (polished, Vec::new())
+    };
     personalized = crate::formatter::normalize_contraction_casing(&personalized);
 
     // Keep polished text on system clipboard
@@ -2765,6 +2782,7 @@ pub fn ingest_project_context_capsule_cmd(
 
 static YOGURT_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
 static YOGURT_THEM_SAMPLES: std::sync::Mutex<Vec<f32>> = std::sync::Mutex::new(Vec::new());
+static YOGURT_THEM_EMBEDDINGS: std::sync::Mutex<Vec<(String, Vec<f32>)>> = std::sync::Mutex::new(Vec::new());
 
 #[tauri::command]
 pub fn start_meeting_recording_cmd(
@@ -2776,6 +2794,9 @@ pub fn start_meeting_recording_cmd(
     let session = state.meeting.start_meeting(title, platform, meeting_url)?;
     if let Ok(mut buf) = YOGURT_THEM_SAMPLES.lock() {
         buf.clear();
+    }
+    if let Ok(mut embs) = YOGURT_THEM_EMBEDDINGS.lock() {
+        embs.clear();
     }
     // Launch Yogurt dual-stream native recorder (me.m4a + them.m4a + live PCM stdout)
     let mut candidate_bins = vec![
@@ -2801,9 +2822,17 @@ pub fn start_meeting_recording_cmd(
             .args(["record", "--dir", &out_dir.to_string_lossy()])
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
             .spawn()
         {
+            if let Some(stderr) = child.stderr.take() {
+                std::thread::spawn(move || {
+                    use std::io::{BufRead, BufReader};
+                    for line in BufReader::new(stderr).lines().flatten() {
+                        eprintln!("[yogurt-audio] {}", line);
+                    }
+                });
+            }
             if let Some(stdout) = child.stdout.take() {
                 std::thread::spawn(move || {
                     use std::io::{BufRead, BufReader, Read};
@@ -3048,21 +3077,39 @@ fn transcribe_meeting_samples(
                 let cleaned_trim = cleaned.trim();
                 if !cleaned_trim.is_empty() {
                     let detected_speaker = detect_speaker_name_from_text(cleaned_trim)
+                        .and_then(|s| crate::meeting_service::sanitize_speaker_name(&s))
                         .unwrap_or_else(|| speaker.to_string());
                     let detected_is_user = if detected_speaker != speaker {
                         false
                     } else {
                         is_user
                     };
+                    let remote_emb = if !detected_is_user && speaker == "Attendee" {
+                        crate::meeting_service::extract_voice_embedding(&trimmed)
+                    } else {
+                        None
+                    };
                     // Split multi-sentence meeting speech into individual transcript utterances
                     for part in cleaned_trim.split_inclusive(['.', '!', '?']) {
                         let p = part.trim();
                         if !p.is_empty() {
-                            let _ = state.meeting.add_utterance(
+                            if let Ok(session) = state.meeting.add_utterance(
                                 detected_speaker.clone(),
                                 p.to_string(),
                                 detected_is_user,
-                            );
+                            ) {
+                                if let (Some(ref emb), Some(last_utt)) = (&remote_emb, session.utterances.last()) {
+                                    if let Ok(mut embs) = YOGURT_THEM_EMBEDDINGS.lock() {
+                                        embs.push((last_utt.id.clone(), emb.clone()));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if remote_emb.is_some() {
+                        let snapshot = YOGURT_THEM_EMBEDDINGS.lock().ok().map(|g| g.clone()).unwrap_or_default();
+                        if snapshot.len() >= 3 {
+                            let _ = state.meeting.apply_remote_speaker_clusters(&snapshot);
                         }
                     }
                 }
@@ -3142,6 +3189,14 @@ pub fn stop_meeting_recording_cmd(
     transcribe_meeting_samples(&state, &samples, spk, user_flag);
     if !them_samples.is_empty() {
         transcribe_meeting_samples(&state, &them_samples, "Attendee", false);
+    }
+    let final_embs = YOGURT_THEM_EMBEDDINGS
+        .lock()
+        .ok()
+        .map(|mut g| std::mem::take(&mut *g))
+        .unwrap_or_default();
+    if final_embs.len() >= 3 {
+        let _ = state.meeting.apply_remote_speaker_clusters(&final_embs);
     }
     let session = state.meeting.stop_meeting()?;
     let _ = persist_meeting_session(&state.store, &session, "completed");

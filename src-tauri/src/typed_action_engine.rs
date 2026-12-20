@@ -214,9 +214,15 @@ pub fn plan_action_from_text(
 
     // 3. Schedule / Create meeting
     if lower.starts_with("schedule ") || lower.contains("schedule a meeting") {
+        let has_explicit_time = lower.contains(" at ") || lower.contains(':');
         let dt = resolve_relative_datetime(trimmed, 15, 0);
+        if has_explicit_time && dt.is_none() {
+            return Ok(PlannedAction::Unsupported {
+                reason: format!("Invalid or unsupported time expression in '{}'.", trimmed),
+            });
+        }
         let time_str = dt.as_ref().map(|d| format!("{:02}:{:02}", d.hour_24, d.minute));
-        let duration_mins = dt.and_then(|d| d.duration_mins).unwrap_or(30) as i64;
+        let duration_mins = dt.as_ref().and_then(|d| d.duration_mins).unwrap_or(30) as i64;
         return Ok(PlannedAction::CreateMeeting {
             title: trimmed.to_string(),
             platform: if lower.contains("zoom") {
@@ -224,7 +230,7 @@ pub fn plan_action_from_text(
             } else {
                 "Google Meet".to_string()
             },
-            day_key: Some(if lower.contains("tomorrow") {
+            day_key: Some(if dt.as_ref().map(|d| d.day_offset).unwrap_or(0) >= 1 || lower.contains("tomorrow") {
                 "tomorrow".to_string()
             } else {
                 "today".to_string()
@@ -236,9 +242,20 @@ pub fn plan_action_from_text(
 
     // 4. Create reminder
     if lower.starts_with("remind me ") || lower.starts_with("create reminder ") {
+        let has_explicit_time = lower.contains(" at ") || lower.contains(':');
+        let dt = resolve_relative_datetime(trimmed, 9, 0);
+        if has_explicit_time && dt.is_none() {
+            return Ok(PlannedAction::Unsupported {
+                reason: format!("Invalid or unsupported time expression in '{}'.", trimmed),
+            });
+        }
+        let remind_at_ms = match dt {
+            Some(ref d) if d.day_offset > 0 => now + d.day_offset * 86_400 * 1000,
+            _ => now + 3600 * 1000,
+        };
         return Ok(PlannedAction::CreateReminder {
             title: trimmed.to_string(),
-            remind_at_ms: now + 3600 * 1000,
+            remind_at_ms,
             timezone: "local".to_string(),
         });
     }
@@ -990,6 +1007,49 @@ mod tests {
         .unwrap();
         assert!(!ambig.clarification_candidates.is_empty());
         assert_eq!(store.list_commitments(false).unwrap().len(), 2);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_invalid_time_rejected_and_reminder_uses_parsed_datetime() {
+        let (store, path) = temp_store("invalid_time_reminder");
+        let mut ctx = ConversationContext::new();
+
+        // "Schedule at 25:99." must be rejected without mutating commitments
+        let bad = plan_action_from_text("Schedule at 25:99.", &mut ctx, &store).unwrap();
+        assert!(
+            matches!(bad, PlannedAction::Unsupported { .. }),
+            "Invalid time 25:99 must be rejected, got {:?}",
+            bad
+        );
+        assert!(store.list_commitments(false).unwrap().is_empty());
+
+        // "Do something impossible." must not mutate any table
+        let impossible = plan_action_from_text("Do something impossible.", &mut ctx, &store).unwrap();
+        assert!(matches!(impossible, PlannedAction::Unsupported { .. }));
+        assert!(store.list_commitments(false).unwrap().is_empty());
+        assert!(store.list_tasks(false).unwrap().is_empty());
+        assert!(store.list_reminders(false).unwrap().is_empty());
+
+        // "Remind me to call the client tomorrow at 10 AM." must compute remind_at_ms > now + 2 hours (not hardcoded +1h)
+        let before = now_ms();
+        let rem = plan_action_from_text(
+            "Remind me to call the client tomorrow at 10 AM.",
+            &mut ctx,
+            &store,
+        )
+        .unwrap();
+        match rem {
+            PlannedAction::CreateReminder { remind_at_ms, .. } => {
+                assert!(
+                    remind_at_ms > before + 2 * 3600 * 1000,
+                    "Expected tomorrow reminder > +2h from now, got delta {} ms",
+                    remind_at_ms - before
+                );
+            }
+            other => panic!("Expected CreateReminder, got {:?}", other),
+        }
 
         let _ = std::fs::remove_file(&path);
     }
