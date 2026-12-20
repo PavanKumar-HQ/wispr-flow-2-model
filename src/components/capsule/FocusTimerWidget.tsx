@@ -147,9 +147,9 @@ export const FocusTimerWidget: React.FC = () => {
                   type="button"
                   onClick={() => applyDuration(Math.max(1, customVal - 5), unit, mode)}
                   aria-label="Decrease timer"
-                  className="w-6 h-6 rounded-md bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 cursor-pointer flex items-center justify-center"
+                  className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
                 >
-                  -
+                  −
                 </button>
                 <input
                   type="number"
@@ -161,13 +161,14 @@ export const FocusTimerWidget: React.FC = () => {
                     if (!isNaN(v)) applyDuration(v, unit, mode);
                   }}
                   aria-label="Timer value"
-                  className="w-9 text-center font-mono font-bold text-xs bg-transparent focus:outline-none text-charcoal dark:text-cream [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  title="Type custom duration"
+                  className="w-12 py-1 text-center font-mono font-bold text-xs bg-white dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder focus:border-darkTeal rounded-lg focus:outline-none text-darkTeal dark:text-cream shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <button
                   type="button"
                   onClick={() => applyDuration(Math.min(unit === 'sec' ? 3600 : 180, customVal + 5), unit, mode)}
                   aria-label="Increase timer"
-                  className="w-6 h-6 rounded-md bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 cursor-pointer flex items-center justify-center"
+                  className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
                 >
                   +
                 </button>
@@ -175,7 +176,7 @@ export const FocusTimerWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => applyDuration(customVal, unit === 'min' ? 'sec' : 'min', mode)}
-                className="text-darkTeal dark:text-mint font-bold hover:underline cursor-pointer"
+                className="px-2 py-1 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal text-darkTeal dark:text-mint font-mono font-bold cursor-pointer shadow-2xs"
                 title="Switch between seconds and minutes"
               >
                 {unit}
@@ -215,22 +216,24 @@ export const FocusTimerWidget: React.FC = () => {
         />
       </div>
 
-      {/* Subtle Quick-Time Shortcuts (Seconds & Minutes) */}
-      <div className="flex items-center gap-3 text-[10px] text-charcoal/55 dark:text-sage">
+      {/* Quick-Time Preset Buttons */}
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
         {[
           { val: 5, u: 'min' as const, label: '5m' },
+          { val: 10, u: 'min' as const, label: '10m' },
           { val: 15, u: 'min' as const, label: '15m' },
           { val: 25, u: 'min' as const, label: '25m' },
           { val: 45, u: 'min' as const, label: '45m' },
+          { val: 60, u: 'min' as const, label: '60m' },
         ].map((item) => (
           <button
             key={item.label}
             type="button"
             onClick={() => applyDuration(item.val, item.u, item.u === 'min' && item.val <= 5 && mode === 'break' ? 'break' : 'focus')}
-            className={`font-mono cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 rounded-lg border font-mono font-bold cursor-pointer transition-all active:scale-95 ${
               customVal === item.val && unit === item.u
-                ? 'font-bold text-darkTeal dark:text-mint underline underline-offset-4'
-                : 'hover:text-charcoal dark:hover:text-cream'
+                ? 'bg-darkTeal text-white border-darkTeal shadow-xs'
+                : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50 hover:text-darkTeal'
             }`}
           >
             {item.label}
