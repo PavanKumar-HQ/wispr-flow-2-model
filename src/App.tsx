@@ -981,15 +981,18 @@ export default function App() {
     <div className="flex flex-col md:flex-row h-screen bg-cream dark:bg-darkTealCanvas text-charcoal dark:text-cream overflow-hidden font-sans">
       {/* Desktop Left Sidebar (hidden on mobile and in full-bleed Saral workspace) */}
       {!isFullWorkspace && (
-      <aside className="hidden md:flex relative z-50 w-56 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex-col justify-between p-4 select-none shrink-0 h-full transition-all">
-        <div className="space-y-6">
+      <aside className="hidden md:flex relative z-50 w-60 bg-[#E9E9E1] dark:bg-darkTealSurface border-r border-[#CFCFC2] dark:border-darkTealBorder flex-col justify-between p-3.5 select-none shrink-0 h-full transition-all shadow-[1px_0_0_rgba(255,255,255,0.45)]">
+        <div className="space-y-5">
           {/* Logo / Brand Header */}
-          <div className="flex items-center justify-start gap-2.5 px-2 pt-1">
+          <div className="flex items-center justify-start gap-2.5 px-2.5 py-2 rounded-2xl bg-white/70 dark:bg-darkTealElevated/60 border border-charcoal/10 dark:border-darkTealBorder shadow-2xs">
             <Mascot size={32} />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-sm text-darkTeal dark:text-white tracking-wide">VOXQUEST</span>
                 <span className="w-2 h-2 rounded-full bg-amber animate-pulse" />
+              </div>
+              <div className="text-[10px] font-semibold text-charcoal/55 dark:text-sage leading-tight truncate">
+                Local Voice Studio
               </div>
             </div>
           </div>
@@ -1004,13 +1007,16 @@ export default function App() {
                   key={item.id}
                   onClick={() => setActiveTab(item.id as any)}
                   title={item.label}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all relative cursor-pointer ${isActive
-                    ? 'bg-darkTeal dark:bg-[#0D6E67] text-white shadow-sm border border-transparent dark:border-[#34A89E]/40'
-                    : 'text-charcoal hover:text-darkTeal hover:bg-black/5 dark:text-[#DFDFD4] dark:hover:text-white dark:hover:bg-white/10'
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all relative cursor-pointer border ${isActive
+                    ? 'bg-darkTeal dark:bg-[#0D6E67] text-white shadow-sm border-darkTeal dark:border-[#34A89E]/40'
+                    : 'border-transparent text-charcoal/85 hover:text-darkTeal hover:bg-white/60 hover:border-charcoal/10 dark:text-[#DFDFD4] dark:hover:text-white dark:hover:bg-white/10'
                     }`}
                 >
+                  {isActive && (
+                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-amber" />
+                  )}
                   <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber' : 'text-charcoal/80 dark:text-[#DFDFD4]/80'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber' : 'text-charcoal/70 dark:text-[#DFDFD4]/80'}`} />
                     <span>{item.label}</span>
                   </div>
                   {item.badge && (
@@ -1029,30 +1035,32 @@ export default function App() {
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-2xs active:scale-95 cursor-pointer"
             title="Open VoxQuest User Guide"
           >
             <HelpCircle className="w-3.5 h-3.5 shrink-0" />
             <span>User Guide</span>
           </button>
 
-          <button
-            onClick={() => safeInvoke('center_pill_window')}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
-            title="Summon the floating pill to the front of your screen"
-          >
-            <LocateFixed className="w-3.5 h-3.5 shrink-0" />
-            <span>Summon Pill</span>
-          </button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              onClick={() => safeInvoke('center_pill_window')}
+              className="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-bold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-2xs active:scale-95 cursor-pointer"
+              title="Summon the floating pill to the front of your screen"
+            >
+              <LocateFixed className="w-3.5 h-3.5 shrink-0" />
+              <span>Pill</span>
+            </button>
 
-          <button
-            onClick={() => safeInvoke('show_companion_window')}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
-            title="Summon VoxBot desktop companion"
-          >
-            <Bot className="w-3.5 h-3.5 shrink-0 text-amber" />
-            <span>Summon VoxBot</span>
-          </button>
+            <button
+              onClick={() => safeInvoke('show_companion_window')}
+              className="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-bold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-2xs active:scale-95 cursor-pointer"
+              title="Summon VoxBot desktop companion"
+            >
+              <Bot className="w-3.5 h-3.5 shrink-0 text-amber" />
+              <span>VoxBot</span>
+            </button>
+          </div>
 
           <div className="flex px-1 items-center justify-between text-[10px] text-charcoal/70 dark:text-sage font-medium">
             <span className="flex items-center gap-1 font-semibold text-darkTeal dark:text-cream">
