@@ -1124,7 +1124,7 @@ export default function App() {
             </div>
           </header>
         )}
-        <div className={isFullWorkspace ? 'flex-1 min-h-0 overflow-hidden w-full' : 'max-w-5xl mx-auto w-full'}>
+        <div className={isFullWorkspace ? 'flex-1 min-h-0 overflow-hidden w-full' : 'max-w-6xl mx-auto w-full'}>
           {updateAvailableVersion && (
             <div className="mb-4 p-3 bg-darkTeal text-white rounded-xl shadow-xs flex items-center justify-between gap-3 text-xs font-semibold animate-fadeIn">
               <div className="flex items-center gap-2">

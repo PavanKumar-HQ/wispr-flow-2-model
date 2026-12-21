@@ -101,6 +101,7 @@ function summarizeSpeakers(utterances: MeetingUtterance[]): string {
 export const MeetingAssistantTab: React.FC = () => {
   const [fileTranscript, setFileTranscript] = useState<string | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState('');
+  const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>('all');
   const [highlightsOnly, setHighlightsOnly] = useState(false);
   const [highlightedUttId, setHighlightedUttId] = useState<string | null>(null);
   const [libraryQuery, setLibraryQuery] = useState('');
@@ -377,7 +378,13 @@ export const MeetingAssistantTab: React.FC = () => {
     [currentSession?.utterances]
   );
 
+  const uniqueSpeakers = useMemo(
+    () => Array.from(new Set((currentSession?.utterances ?? []).map((u) => u.speaker.trim()).filter(Boolean))),
+    [currentSession?.utterances]
+  );
+
   const visibleUtterances = (currentSession?.utterances ?? []).filter((u) => {
+    if (selectedSpeakerFilter !== 'all' && u.speaker !== selectedSpeakerFilter) return false;
     if (highlightsOnly && !isImportantUtterance(u.text)) return false;
     const q = transcriptQuery.trim().toLowerCase();
     if (!q) return true;
@@ -469,8 +476,18 @@ export const MeetingAssistantTab: React.FC = () => {
             value={libraryQuery}
             onChange={(e) => setLibraryQuery(e.target.value)}
             placeholder="Search meetings..."
-            className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder text-charcoal dark:text-cream focus:outline-none focus:border-darkTeal focus:bg-white transition-colors"
+            className="w-full pl-8 pr-8 py-2 rounded-xl text-xs bg-stone-50 dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder text-charcoal dark:text-cream focus:outline-none focus:border-darkTeal focus:bg-white transition-colors"
           />
+          {libraryQuery && (
+            <button
+              type="button"
+              onClick={() => setLibraryQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-charcoal/45 hover:text-darkTeal cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[180px] md:max-h-[calc(100vh-19rem)]">
@@ -498,6 +515,7 @@ export const MeetingAssistantTab: React.FC = () => {
                     setDurationSecs(m.duration_seconds);
                     setAskResults(null);
                     setHighlightedUttId(null);
+                    setSelectedSpeakerFilter('all');
                     setMobileShowNote(true);
                   }}
                   className={`group p-3 rounded-xl cursor-pointer transition-all border flex items-start justify-between gap-2 ${
@@ -720,6 +738,35 @@ export const MeetingAssistantTab: React.FC = () => {
                     {copiedSection === 'transcript' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedSection === 'transcript' ? 'Copied' : 'Copy'}</span>
                   </button>
+                  {uniqueSpeakers.length > 1 && (
+                    <div className="w-full flex flex-wrap items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSpeakerFilter('all')}
+                        className={`px-2.5 py-1 rounded-lg border text-[10.5px] font-bold cursor-pointer transition-all ${
+                          selectedSpeakerFilter === 'all'
+                            ? 'bg-darkTeal text-white border-darkTeal'
+                            : 'bg-white dark:bg-darkTealElevated text-charcoal/70 dark:text-sage border-charcoal/15 hover:border-darkTeal/50'
+                        }`}
+                      >
+                        All speakers ({currentSession?.utterances.length || 0})
+                      </button>
+                      {uniqueSpeakers.map((spk) => (
+                        <button
+                          key={spk}
+                          type="button"
+                          onClick={() => setSelectedSpeakerFilter(spk)}
+                          className={`px-2.5 py-1 rounded-lg border text-[10.5px] font-bold cursor-pointer transition-all ${
+                            selectedSpeakerFilter === spk
+                              ? 'bg-terracotta text-white border-terracotta'
+                              : 'bg-white dark:bg-darkTealElevated text-charcoal/75 dark:text-cream border-charcoal/15 hover:border-terracotta/50'
+                          }`}
+                        >
+                          {spk}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -836,16 +883,37 @@ export const MeetingAssistantTab: React.FC = () => {
               value={myNotes}
               onChange={(e) => handleNotesChange(e.target.value)}
               placeholder="Write your own notes here while the meeting runs..."
-              className="w-full min-h-[320px] bg-transparent text-sm text-charcoal dark:text-cream leading-relaxed focus:outline-none resize-none max-w-3xl"
+              className="w-full min-h-[340px] p-4 rounded-2xl bg-stone-50/70 dark:bg-darkTealElevated/40 border border-charcoal/15 dark:border-darkTealBorder focus:border-darkTeal focus:bg-white text-sm text-charcoal dark:text-cream leading-relaxed focus:outline-none resize-y max-w-3xl transition-colors"
             />
           )}
 
           {activeTab === 'summary' && (
-            <div className="space-y-5 max-w-3xl">
+            <div className="space-y-4 max-w-3xl">
               {currentSession?.summary ? (
                 <>
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          [
+                            'Executive Summary:',
+                            ...currentSession.summary!.executive_summary.map((i) => `- ${i}`),
+                            '',
+                            'Key Decisions:',
+                            ...currentSession.summary!.key_decisions.map((d) => `- ${d}`),
+                          ].join('\n'),
+                          'summary'
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-darkTealElevated border border-charcoal/20 text-xs font-bold text-darkTeal dark:text-cream shadow-2xs cursor-pointer hover:border-darkTeal"
+                    >
+                      {copiedSection === 'summary' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedSection === 'summary' ? 'Copied summary' : 'Copy Summary'}</span>
+                    </button>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-stone-50/80 dark:bg-darkTealElevated/50 border border-charcoal/15 dark:border-darkTealBorder space-y-2.5">
+                    <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-darkTeal dark:text-amber">
                       Executive Summary
                     </h3>
                     <ul className="space-y-2 text-sm text-charcoal/90 dark:text-cream leading-relaxed list-disc pl-5">
@@ -855,9 +923,9 @@ export const MeetingAssistantTab: React.FC = () => {
                     </ul>
                   </div>
                   {currentSession.summary.key_decisions.length > 0 && (
-                    <div className="space-y-2">
-                      <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage">
-                        Key Decisions
+                    <div className="p-4 rounded-2xl bg-amber/10 border border-amber/40 space-y-2.5">
+                      <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-charcoal dark:text-amber">
+                        ★ Key Decisions
                       </h3>
                       <ul className="space-y-1.5 text-sm text-charcoal/90 dark:text-cream list-disc pl-5">
                         {currentSession.summary.key_decisions.map((d, idx) => (
@@ -868,9 +936,12 @@ export const MeetingAssistantTab: React.FC = () => {
                   )}
                 </>
               ) : (
-                <p className="text-xs text-charcoal/50 dark:text-sage italic py-10 text-center">
-                  Stop recording or click <strong>Summarize</strong> to synthesize notes from this meeting.
-                </p>
+                <div className="py-12 px-4 rounded-2xl border border-dashed border-charcoal/20 bg-stone-50/50 text-center space-y-2">
+                  <Sparkles className="w-6 h-6 text-amber mx-auto" />
+                  <p className="text-xs font-semibold text-charcoal/70 dark:text-sage">
+                    Stop recording or click <strong>Summarize</strong> to synthesize notes from this meeting.
+                  </p>
+                </div>
               )}
             </div>
           )}
@@ -885,16 +956,31 @@ export const MeetingAssistantTab: React.FC = () => {
               {currentSession?.summary?.action_items?.length ? (
                 currentSession.summary.action_items.map((act) => {
                   const stableId = `meeting-act-${currentSession.id}-${act.id}`;
+                  const isHigh = act.priority.toLowerCase() === 'high';
                   return (
                     <div
                       key={act.id}
-                      className="p-3.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="p-4 rounded-2xl bg-white dark:bg-darkTealElevated border border-charcoal/15 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="text-xs font-bold text-darkTeal dark:text-cream">
-                          {act.assignee} · <span className="font-mono font-normal text-charcoal/60 dark:text-sage">{act.priority} · {act.deadline}</span>
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-extrabold text-darkTeal dark:text-cream">
+                            {act.assignee || 'Unassigned'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              isHigh
+                                ? 'bg-terracotta/15 text-terracotta border-terracotta/30'
+                                : 'bg-amber/20 text-charcoal dark:text-amber border-amber/40'
+                            }`}
+                          >
+                            {act.priority}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-stone-100 dark:bg-darkTealSurface text-charcoal/70 dark:text-sage border border-charcoal/10">
+                            Due: {act.deadline}
+                          </span>
                         </div>
-                        <p className="text-sm text-charcoal/90 dark:text-cream">{act.task}</p>
+                        <p className="text-sm text-charcoal/90 dark:text-cream leading-snug">{act.task}</p>
                       </div>
                       <button
                         type="button"
