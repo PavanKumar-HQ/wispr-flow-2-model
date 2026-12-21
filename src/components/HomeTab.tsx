@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { InsightsData, HistoryRecord, SessionSnapshot } from '../types';
 import { AudioWaveform } from './AudioWaveform';
-import { Mascot } from './Mascot';
+import { VoxQuestLogo } from './VoxQuestLogo';
 import { EnhanceReviewCard } from './EnhanceReviewCard';
 import { WpmSpeedometer, WordMilestoneBar, SevenDayStreakStrip } from './MetricsVisuals';
 import { safeInvoke } from '../lib/ipc';
@@ -141,9 +141,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       <div className="bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="relative shrink-0">
-            <Mascot size={46} />
+            <VoxQuestLogo size={48} className="drop-shadow-[0_6px_12px_rgba(7,81,76,0.18)]" />
             <span
-              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-darkTealSurface ${
+              className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-darkTealSurface ${
                 isRecording
                   ? 'bg-terracotta animate-ping'
                   : isTranscribing
