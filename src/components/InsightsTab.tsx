@@ -69,7 +69,15 @@ function NativeAppIcon({ name }: { name: string }) {
   return <FallbackAppIcon name={name} />;
 }
 
-const BAR_SHADES = ['#07514C', '#1D7C74', '#2E938A', '#4AAEA5', '#68C1B8', '#83CFC7'];
+function getBarStyle(percentage: number, maxPercentage: number): { bg: string; text: string } {
+  const ratio = maxPercentage > 0 ? Math.max(0, Math.min(1, percentage / maxPercentage)) : 0;
+  if (ratio >= 0.75) return { bg: '#07514C', text: '#FFFFFF' };
+  if (ratio >= 0.45) return { bg: '#1D7C74', text: '#FFFFFF' };
+  if (ratio >= 0.25) return { bg: '#2E938A', text: '#FFFFFF' };
+  if (ratio >= 0.14) return { bg: '#4AAEA5', text: '#FFFFFF' };
+  if (ratio >= 0.06) return { bg: '#79C4BC', text: '#073B37' };
+  return { bg: '#B4DDD8', text: '#073B37' };
+}
 
 function getWordMilestoneQuip(words: number): string {
   if (words <= 0) return 'Your keyboard is nervously waiting — dictate your first line!';
@@ -330,44 +338,54 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
-                {appUsage.slice(0, 7).map((item, idx) => {
-                  const shade = BAR_SHADES[idx % BAR_SHADES.length];
-                  const pctLabel = item.percentage > 0 && item.percentage < 1 ? '<1%' : `${Math.round(item.percentage)}%`;
-                  const barWidth = Math.max(16, Math.min(100, item.percentage));
-                  return (
-                    <div key={item.app_name} className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div
-                            className="w-7 h-7 rounded-lg bg-stone-50 dark:bg-darkTealElevated border border-charcoal/12 flex items-center justify-center text-darkTeal dark:text-mint shrink-0 shadow-2xs overflow-hidden"
-                            title={item.app_name}
-                          >
-                            <NativeAppIcon name={item.app_name} />
+                {(() => {
+                  const maxPct = Math.max(...appUsage.map((a) => a.percentage), 1);
+                  return appUsage.slice(0, 7).map((item) => {
+                    const { bg, text } = getBarStyle(item.percentage, maxPct);
+                    const pctLabel = item.percentage > 0 && item.percentage < 1 ? '<1%' : `${Math.round(item.percentage)}%`;
+                    const relWidth = Math.max(3, Math.min(100, (item.percentage / maxPct) * 100));
+                    const labelInside = relWidth >= 14;
+                    return (
+                      <div key={item.app_name} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div
+                              className="w-7 h-7 rounded-lg bg-stone-50 dark:bg-darkTealElevated border border-charcoal/12 flex items-center justify-center text-darkTeal dark:text-mint shrink-0 shadow-2xs overflow-hidden"
+                              title={item.app_name}
+                            >
+                              <NativeAppIcon name={item.app_name} />
+                            </div>
+                            <span className="font-bold text-charcoal dark:text-cream truncate">
+                              {item.app_name}
+                            </span>
                           </div>
-                          <span className="font-bold text-charcoal dark:text-cream truncate">
-                            {item.app_name}
+                          <span className="text-[11px] font-mono font-semibold text-charcoal/65 dark:text-sage shrink-0">
+                            {item.word_count.toLocaleString()} words
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono font-semibold text-charcoal/65 dark:text-sage shrink-0">
-                          {item.word_count.toLocaleString()} words
-                        </span>
-                      </div>
-                      <div className="w-full h-5 rounded-lg bg-stone-100 dark:bg-darkTealElevated overflow-hidden p-0.5">
-                        <div
-                          className="h-full rounded-md flex items-center justify-end pr-2 text-[9.5px] font-mono font-bold text-white transition-all duration-500"
-                          style={{
-                            width: `${barWidth}%`,
-                            minWidth: '34px',
-                            backgroundColor: shade,
-                          }}
-                          title={`${item.app_name}: ${item.word_count.toLocaleString()} words (${pctLabel})`}
-                        >
-                          {pctLabel}
+                        <div className="w-full h-5 rounded-lg bg-stone-100 dark:bg-darkTealElevated overflow-hidden p-0.5 flex items-center gap-1.5">
+                          <div
+                            className="h-full rounded-md flex items-center justify-end pr-2 text-[9.5px] font-mono font-bold transition-all duration-500 shrink-0"
+                            style={{
+                              width: `${relWidth}%`,
+                              minWidth: labelInside ? '38px' : '10px',
+                              backgroundColor: bg,
+                              color: text,
+                            }}
+                            title={`${item.app_name}: ${item.word_count.toLocaleString()} words (${pctLabel})`}
+                          >
+                            {labelInside ? pctLabel : null}
+                          </div>
+                          {!labelInside && (
+                            <span className="text-[9.5px] font-mono font-bold text-darkTeal/80 dark:text-mint">
+                              {pctLabel}
+                            </span>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
               </div>
             )}
           </div>
