@@ -1954,4 +1954,32 @@ mod tests {
         assert!(zoom_prompt.contains("QBR_Meeting_Only"), "Meeting-scoped term must appear in Zoom prompt");
         assert!(!code_prompt.contains("QBR_Meeting_Only"), "Meeting-scoped term must NOT leak into Cursor code prompt");
     }
+
+    #[test]
+    fn test_reset_personalization_clears_all_learning_tables_and_preserves_history() {
+        let history = HistoryDatabase::new_test().unwrap();
+        // 1. Seed a normal dictation history record (must survive profile reset)
+        let rec_id = history
+            .insert_record("hello world", "Hello world.", 1.5, "inserted", Some("Notes"), None, Some("sess-keep"))
+            .unwrap();
+
+        // 2. Seed dictionary, personal vocabulary, and correction events
+        history.add_dictionary_entry("voxq", "VoxQuest", "product").unwrap();
+        history.record_correction_event(Some("sess-keep"), "meet sathvick", "meet Sathvik").unwrap();
+        let (applied_before, _) = history.apply_personalization_pipeline_for_context("open voxq", Some("general"));
+        assert!(applied_before.contains("VoxQuest"), "Rule must apply before reset");
+
+        // 3. Reset personalization profile
+        history.reset_personalization().unwrap();
+
+        // 4. Verify all learned entries are gone and no longer affect prompts or post-processing
+        assert!(history.list_personal_vocabulary(None).unwrap().is_empty());
+        assert!(history.list_dictionary_entries().unwrap().is_empty());
+        let (applied_after, _) = history.apply_personalization_pipeline_for_context("open voxq", Some("general"));
+        assert!(!applied_after.contains("VoxQuest"), "Rule must NOT apply after reset");
+
+        // 5. Verify ordinary dictation history is intact
+        let kept = history.get_record(rec_id).unwrap();
+        assert!(kept.is_some(), "reset_personalization must preserve dictation history");
+    }
 }

@@ -1942,19 +1942,25 @@ pub fn get_recovery_records(state: State<'_, AppState>) -> Result<Vec<crate::his
 #[tauri::command]
 pub fn update_recovery_text(app: AppHandle, state: State<'_, AppState>, id: i64, new_text: String) -> Result<(), String> {
     if let Ok(Some(record)) = state.history.get_record(id) {
-        let base_text = record.user_edited_text.as_deref()
-            .unwrap_or(&record.formatted_text);
-        let _ = state.history.record_correction_event(record.session_id.as_deref(), base_text, &new_text);
-        if base_text != record.original_text {
-            let _ = state.history.record_correction_event(record.session_id.as_deref(), &record.original_text, &new_text);
+        let (learning_enabled, dataset_enabled, speaker_id) = {
+            let s = lock_or_recover(&state.settings);
+            (
+                s.enable_correction_learning,
+                s.enable_student_dataset_mode,
+                s.student_speaker_id.clone(),
+            )
+        };
+        if learning_enabled {
+            let base_text = record.user_edited_text.as_deref()
+                .unwrap_or(&record.formatted_text);
+            let _ = state.history.record_correction_event(record.session_id.as_deref(), base_text, &new_text);
+            if base_text != record.original_text {
+                let _ = state.history.record_correction_event(record.session_id.as_deref(), &record.original_text, &new_text);
+            }
         }
 
-        // Student cohort dataset harvester: pair raw whisper speech + student correction with audio
-        let (dataset_enabled, speaker_id) = {
-            let s = lock_or_recover(&state.settings);
-            (s.enable_student_dataset_mode, s.student_speaker_id.clone())
-        };
-        if dataset_enabled {
+        // Student cohort dataset harvester: only pairs raw whisper speech + correction when BOTH dataset mode and correction learning are enabled
+        if dataset_enabled && learning_enabled {
             let sess_id = record.session_id.as_deref().unwrap_or("unknown");
             let audio_path = dirs::data_local_dir().and_then(|d| {
                 let p = d.join("VoxQuest").join("dataset").join("audio").join(format!("{}.wav", sess_id));
@@ -2592,6 +2598,13 @@ pub fn submit_transcript_correction(
     original_text: String,
     final_text: String,
 ) -> Result<Vec<crate::personalization_service::PersonalVocabularyEntry>, String> {
+    let learning_enabled = {
+        let s = lock_or_recover(&state.settings);
+        s.enable_correction_learning
+    };
+    if !learning_enabled {
+        return Ok(Vec::new());
+    }
     let entries = state.history.record_correction_event(session_id.as_deref(), &original_text, &final_text)?;
     let _ = app.emit("dictionary-updated", ());
     Ok(entries)

@@ -20,6 +20,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [confirmResetProfile, setConfirmResetProfile] = useState(false);
+  const [resetProfileMsg, setResetProfileMsg] = useState<string | null>(null);
   const [overlayMode, setOverlayMode] = useState<'both' | 'pill' | 'robot'>(() => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('voxquest_desktop_overlay_mode') : null;
     return saved === 'pill' || saved === 'robot' || saved === 'both' ? saved : 'both';
@@ -701,6 +703,40 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </span>
             </label>
           </div>
+
+          <div className="pt-3 border-t border-charcoal/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="text-[11px] text-charcoal/60 dark:text-sage leading-snug">
+              Active adaptation: local vocabulary biasing &amp; context-scoped correction rules. Acoustic weight fine-tuning is deferred — saving a word does not retrain Whisper model weights.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!confirmResetProfile) {
+                  setConfirmResetProfile(true);
+                  setTimeout(() => setConfirmResetProfile(false), 4000);
+                  return;
+                }
+                setConfirmResetProfile(false);
+                try {
+                  await safeInvoke('reset_personalization');
+                  setResetProfileMsg('Learned vocabulary and corrections cleared.');
+                  setTimeout(() => setResetProfileMsg(null), 3500);
+                } catch (err) {
+                  setResetProfileMsg(`Reset failed: ${err}`);
+                }
+              }}
+              className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                confirmResetProfile
+                  ? 'bg-terracotta text-white border-terracotta'
+                  : 'bg-stone-50 dark:bg-darkTealElevated text-terracotta border-terracotta/30 hover:bg-terracotta/10'
+              }`}
+            >
+              {confirmResetProfile ? 'Confirm Clear Profile?' : 'Reset Learned Profile'}
+            </button>
+          </div>
+          {resetProfileMsg && (
+            <p className="text-[11px] font-semibold text-darkTeal dark:text-mint">{resetProfileMsg}</p>
+          )}
         </div>
 
         {/* Privacy & Storage */}

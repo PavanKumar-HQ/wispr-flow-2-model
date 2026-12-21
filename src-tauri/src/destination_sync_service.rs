@@ -205,22 +205,39 @@ impl DestinationSyncService {
                                     continue;
                                 }
 
-                                // B. Trigger Vocabulary Correction Learning
-                                // Record correction from what was actually inserted into the app to the user's manual edit
-                                let mut candidates = history.record_correction_event(
-                                    Some(&current_state.session_id),
-                                    &current_state.initial_inserted_text,
-                                    &new_text,
-                                ).unwrap_or_default();
+                                // B. Trigger Vocabulary Correction Learning ONLY if enabled in backend settings
+                                let learning_enabled = tauri::Manager::try_state::<crate::AppState>(&app)
+                                    .map(|st| {
+                                        st.settings
+                                            .lock()
+                                            .unwrap_or_else(|e| e.into_inner())
+                                            .enable_correction_learning
+                                    })
+                                    .unwrap_or(false);
 
-                                if current_state.initial_inserted_text != current_state.original_text {
-                                    let extra = history.record_correction_event(
-                                        Some(&current_state.session_id),
-                                        &current_state.original_text,
-                                        &new_text,
-                                    ).unwrap_or_default();
-                                    candidates.extend(extra);
-                                }
+                                let candidates = if learning_enabled {
+                                    let mut learned = history
+                                        .record_correction_event(
+                                            Some(&current_state.session_id),
+                                            &current_state.initial_inserted_text,
+                                            &new_text,
+                                        )
+                                        .unwrap_or_default();
+
+                                    if current_state.initial_inserted_text != current_state.original_text {
+                                        let extra = history
+                                            .record_correction_event(
+                                                Some(&current_state.session_id),
+                                                &current_state.original_text,
+                                                &new_text,
+                                            )
+                                            .unwrap_or_default();
+                                        learned.extend(extra);
+                                    }
+                                    learned
+                                } else {
+                                    Vec::new()
+                                };
 
                                 let _ = app.emit("dictionary-updated", ());
 

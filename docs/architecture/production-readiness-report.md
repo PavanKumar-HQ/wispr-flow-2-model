@@ -1,8 +1,8 @@
 # VoxQuest — Final Release Candidate Production Readiness Report
 
-**Date:** 2026-12-20  
+**Date:** 2026-12-21  
 **Environment Verified:** macOS on `Apple M4` (`16 GB` RAM / `17179869184` bytes)  
-**Overall Release Verdict:** **NOT READY FOR FULL PRODUCTION RELEASE** — All automated build, persistence, security, context, voice-routing, conflict-mapping, listener-cleanup, timer, Yogurt speaker-clustering, dictionary-learning visibility, and saved-meeting SQLite fallback checks pass (`pnpm build`: exit 0; `cargo test --lib`: **164 passed, 0 failed, 1 ignored**). Live interactive macOS `.app` TCC/GUI verification and real-speech WER measurement on consented recordings (`local_eval_corpus/`) remain `BLOCKED` pending manual execution / corpus collection.
+**Overall Release Verdict:** **NOT READY FOR FULL PRODUCTION RELEASE** — Automated build, persistence, security, context, voice-routing, conflict-mapping, listener-cleanup, timer, speaker-clustering, dictionary-learning visibility, backend `enable_correction_learning` gating, `reset_personalization` isolation, native macOS app-icon lookup, and Whisper long-dictation fixes pass. Live interactive macOS `.app` TCC/GUI verification and real-speech WER measurement on consented recordings (`local_eval_corpus/`) remain `BLOCKED` pending manual execution / corpus collection.
 
 ---
 
