@@ -26,7 +26,7 @@ const SECTIONS = [
   {
     icon: Sparkles,
     title: 'Voice Commands (Not Just Dictation)',
-    body: 'Explicit action commands are routed to the SQLite-backed action engine instead of pasted as text. Consequential actions (like canceling a meeting) always pause for your confirmation.',
+    body: 'Explicit action commands are routed to the local action engine instead of pasted as text. Consequential actions (like canceling a meeting) always pause for your confirmation.',
     examples: [
       '"Schedule a meeting with Sathvik tomorrow at 3 PM"',
       '"Make it 45 minutes" / "Move it to Friday"',
@@ -36,8 +36,8 @@ const SECTIONS = [
   },
   {
     icon: Video,
-    title: 'Meetings (Yogurt Dual-Stream)',
-    body: 'Captures your mic ("You") and remote system audio ("Attendee / Speaker N") locally via yogurt-audio. Key decisions, dates, and deadlines are highlighted automatically, and speaker renames + summaries persist in SQLite.',
+    title: 'Meetings (Dual-Stream Audio)',
+    body: 'Captures your mic ("You") and remote system audio ("Attendee / Speaker N") locally on your device. Key decisions, dates, and deadlines are highlighted automatically, and speaker renames and summaries are saved locally.',
     examples: [
       'Click any speaker name in Transcript to rename it',
       'Use "Key points" filter or "Ask" to jump to cited moments',
@@ -53,7 +53,7 @@ const SECTIONS = [
   {
     icon: Calendar,
     title: 'Utilities, Timer & Calendar',
-    body: 'Includes a drift-resistant Focus & Stopwatch timer, Calendar with AM/PM TimePicker and quick presets, Schedule & Commitments with conflict detection, and SQLite-backed Tasks.',
+    body: 'Includes a drift-resistant Focus & Stopwatch timer, Calendar with AM/PM TimePicker and quick presets, and Schedule & Commitments with conflict detection and automatic 15-minute reminders.',
     examples: ['Use exact Hour / Minute boxes and one-click AM | PM toggle', 'Preset buttons: 5m, 10m, 15m, 25m, 45m, 60m'],
   },
   {
@@ -63,7 +63,7 @@ const SECTIONS = [
     examples: [
       'Microphone — required for dictation and meeting capture',
       'Accessibility — required for safe text insertion into other apps',
-      'Screen & System Audio Recording — required for remote meeting audio (Yogurt)',
+      'Screen & System Audio Recording — required for remote meeting audio',
       'Notifications — optional for timer and reminder alerts',
     ],
   },
@@ -154,7 +154,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ open, onClose })
         {/* Footer */}
         <div className="px-5 py-3 bg-white dark:bg-darkTealElevated border-t border-charcoal/15 dark:border-darkTealBorder flex items-center justify-between gap-3">
           <span className="text-[10.5px] font-mono text-charcoal/60 dark:text-sage">
-            100% local-first · SQLite + Whisper + Yogurt
+            100% local-first · On-device storage & transcription
           </span>
           <button
             type="button"

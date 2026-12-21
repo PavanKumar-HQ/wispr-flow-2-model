@@ -409,7 +409,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               </span>
             </div>
             <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber/20 text-charcoal dark:text-amber border border-amber/30">
-              SQUIRREL RULES
+              SMART CLEANUP
             </span>
           </div>
           <p className="text-[11px] text-charcoal/70 dark:text-sage leading-relaxed mb-3">

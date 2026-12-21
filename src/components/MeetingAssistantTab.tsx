@@ -410,7 +410,7 @@ export const MeetingAssistantTab: React.FC = () => {
 
   return (
     <div className="relative flex flex-col md:flex-row gap-4 max-w-6xl mx-auto min-h-[calc(100vh-8rem)] pb-16 md:pb-6 font-sans select-none animate-fadeIn">
-      {/* LEFT PANE: Yogurt-Style "Your meetings" Library */}
+      {/* LEFT PANE: Meetings Library */}
       <aside
         className={`${
           mobileShowNote ? 'hidden md:flex' : 'flex'
@@ -481,7 +481,7 @@ export const MeetingAssistantTab: React.FC = () => {
                 {pastMeetings.length === 0 ? 'Your notes will show up here' : 'No matching meetings'}
               </p>
               <p className="text-[11px] text-charcoal/50 dark:text-sage/60">
-                Dual-stream Yogurt audio + Whisper runs 100% locally.
+                Dual-stream local audio transcription runs 100% on-device.
               </p>
             </div>
           ) : (
@@ -567,7 +567,7 @@ export const MeetingAssistantTab: React.FC = () => {
                 : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300'
             }`}>
               <span className={`w-2 h-2 rounded-full ${isRecording ? 'bg-terracotta animate-pulse' : 'bg-emerald-600'}`} />
-              <span>{isRecording ? `Recording · ${formatTimer(durationSecs)}` : 'Yogurt Dual-Stream Ready'}</span>
+              <span>{isRecording ? `Recording · ${formatTimer(durationSecs)}` : 'Dual-Stream Audio Ready'}</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -623,7 +623,7 @@ export const MeetingAssistantTab: React.FC = () => {
             className="w-full text-xl sm:text-2xl font-bold text-darkTeal dark:text-cream bg-transparent border border-transparent hover:border-charcoal/15 focus:border-darkTeal focus:bg-white dark:focus:bg-darkTealElevated rounded-lg px-2 py-1 -mx-2 focus:outline-none placeholder:text-charcoal/30 transition-colors"
           />
 
-          {/* Yogurt-Style Metadata Chips (Date · Speakers · Platform) */}
+          {/* Metadata Chips (Date · Speakers · Platform) */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/12 text-[11px] font-semibold text-charcoal/80 dark:text-cream shadow-xs">
               <Calendar className="w-3 h-3 text-darkTeal dark:text-amber" />
@@ -652,7 +652,7 @@ export const MeetingAssistantTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Yogurt Tabs: Segmented Pill Navigation */}
+          {/* Segmented Pill Navigation */}
           <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-darkTealElevated border border-charcoal/10 overflow-x-auto max-w-full">
             {[
               { id: 'transcript', label: `Transcript (${currentSession?.utterances.length || 0})` },
@@ -736,7 +736,7 @@ export const MeetingAssistantTab: React.FC = () => {
                     {isRecording ? 'Listening to you + meeting audio...' : 'No meeting transcript yet'}
                   </p>
                   <p className="text-xs text-charcoal/45 dark:text-sage/70 max-w-sm mx-auto">
-                    Press <strong>Start recording</strong> to capture dual-stream audio via Yogurt. Key decisions, dates, and deadlines are highlighted automatically.
+                    Press <strong>Start recording</strong> to capture your mic and meeting audio locally. Key decisions, dates, and deadlines are highlighted automatically.
                   </p>
                 </div>
               ) : (
@@ -763,7 +763,7 @@ export const MeetingAssistantTab: React.FC = () => {
                             <input
                               type="text"
                               defaultValue={u.speaker}
-                              title="Click to rename speaker (saved to SQLite)"
+                              title="Click to rename speaker"
                               onBlur={(e) => {
                                 const next = e.target.value.trim();
                                 if (next && next !== u.speaker) {
@@ -930,7 +930,7 @@ export const MeetingAssistantTab: React.FC = () => {
           )}
         </div>
 
-        {/* Yogurt-Style Floating Ask Popover with Cited Underlined Moments */}
+        {/* Floating Ask Popover with Cited Moments */}
         {askOpen && (
           <div className="absolute right-4 bottom-4 z-20 w-[min(92%,380px)] rounded-2xl bg-white dark:bg-[#1E1E22] border border-charcoal/15 dark:border-white/15 shadow-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
