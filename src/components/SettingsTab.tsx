@@ -112,12 +112,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
   return (
     <div className="space-y-6 animate-fadeIn select-none pb-16">
-      <div className="p-5 rounded-2xl border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl font-bold text-darkTeal dark:text-cream">App &amp; Voice Settings</h2>
-          <span className="text-[10px] font-bold text-darkTeal dark:text-mint bg-darkTeal/10 dark:bg-darkTealElevated border border-darkTeal/20 dark:border-darkTealBorder px-2.5 py-0.5 rounded-full font-mono">Config</span>
+      {/* Hero Header (matches Home design language) */}
+      <div className="relative overflow-hidden px-5 py-5 rounded-2xl bg-gradient-to-br from-[#07514C] via-[#085E58] to-[#053D39] text-cream border border-white/15 shadow-lg flex flex-col gap-1">
+        <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber/15 blur-3xl" />
+        <div className="relative flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">App &amp; Voice Settings</h2>
+          <span className="text-[10px] font-bold text-amber bg-black/30 border border-amber/30 px-2.5 py-0.5 rounded-full font-mono uppercase">Config</span>
         </div>
-        <p className="text-xs text-charcoal/70 dark:text-cream/70">
+        <p className="relative text-xs text-cream/80">
           Customize your voice shortcut, language, and smart formatting preferences.
         </p>
       </div>

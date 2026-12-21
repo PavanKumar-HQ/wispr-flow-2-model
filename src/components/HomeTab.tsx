@@ -601,45 +601,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
         )}
       </div>
-
-      {/* 5. Vocabulary & Learning */}
-      <div className="arcade-panel p-4 space-y-2.5 border-t-2 border-t-darkTeal">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-            </div>
-            <span className="text-xs font-extrabold text-charcoal dark:text-cream">Vocabulary &amp; Learning</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('dictionary')}
-            className="px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-darkTealElevated border border-charcoal/20 text-[11px] font-bold text-darkTeal dark:text-amber inline-flex items-center gap-1 cursor-pointer shadow-2xs"
-          >
-            <span>Manage</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-charcoal dark:text-cream">Tech &amp; Finance Bias</span>
-              <span className="px-2 py-0.5 rounded-full bg-darkTeal/10 text-darkTeal text-[10px] font-bold">Active</span>
-            </div>
-            <p className="text-[10px] text-charcoal/55 dark:text-sage mt-0.5">VS Code, Terminal, Zerodha &amp; Kite</p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder flex items-center justify-between">
-            <span className="text-xs font-bold text-charcoal dark:text-cream">Personalization Active</span>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('train')}
-              className="px-2.5 py-1 rounded-lg bg-darkTeal border border-darkTeal text-white text-[10px] font-bold cursor-pointer shadow-2xs"
-            >
-              Train
-            </button>
-          </div>
-        </div>
-      </div>
     </div>
   );
 };

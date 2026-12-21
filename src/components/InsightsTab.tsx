@@ -201,13 +201,14 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
 
   return (
     <div className="space-y-6 animate-fadeIn select-none">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-charcoal/15 dark:border-darkTealBorder pb-3">
-        <div>
-          <h2 className="text-xl font-bold text-darkTeal dark:text-cream tracking-tight">Voice Analytics</h2>
-          <p className="text-xs text-charcoal/70 dark:text-cream/80 mt-1">Dictation speed, volume, and daily typing productivity.</p>
+      {/* Hero Header (matches Home design language) */}
+      <div className="relative overflow-hidden px-5 py-5 rounded-2xl bg-gradient-to-br from-[#07514C] via-[#085E58] to-[#053D39] text-cream border border-white/15 shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber/15 blur-3xl" />
+        <div className="relative">
+          <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">Voice Analytics</h2>
+          <p className="text-xs text-cream/80 mt-0.5">Dictation speed, volume, app usage, and daily productivity.</p>
         </div>
-        <span className="text-xs font-semibold text-darkTeal dark:text-mint bg-darkTeal/10 dark:bg-darkTeal/30 px-3 py-1 rounded-full border border-darkTeal/20 dark:border-darkTealBorder">
+        <span className="relative text-xs font-bold text-amber bg-black/30 px-3 py-1.5 rounded-full border border-amber/30 font-mono">
           Today: {today.toLocaleDateString('default', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
         </span>
       </div>

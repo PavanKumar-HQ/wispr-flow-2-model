@@ -29,15 +29,16 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
 
   return (
     <div className="space-y-6 w-full max-w-6xl mx-auto select-none animate-fadeIn pb-16 font-sans">
-      {/* Header */}
-      <div className="px-5 py-4 rounded-2xl border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-darkTeal dark:bg-[#0D6E67] text-white rounded-xl shadow-xs">
+      {/* Hero Header (matches Home design language) */}
+      <div className="relative overflow-hidden px-5 py-5 rounded-2xl bg-gradient-to-br from-[#07514C] via-[#085E58] to-[#053D39] text-cream border border-white/15 shadow-lg flex flex-wrap items-center justify-between gap-4">
+        <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber/15 blur-3xl" />
+        <div className="relative flex items-center gap-3.5">
+          <div className="p-2.5 bg-white/12 border border-white/15 rounded-xl shadow-xs">
             <LayoutGrid className="w-5 h-5 text-amber" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-darkTeal dark:text-cream leading-tight">Utilities</h2>
-            <p className="text-xs text-charcoal/65 dark:text-sage">
+            <h2 className="text-lg font-extrabold text-white leading-tight tracking-tight">Utilities</h2>
+            <p className="text-xs text-cream/80 mt-0.5">
               Voice-connected calendar, focus timer, commitments, clipboard, and system storage cleaner.
             </p>
           </div>
@@ -46,10 +47,10 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
         <button
           type="button"
           onClick={handleFloatPill}
-          className="text-xs font-bold text-darkTeal dark:text-cream hover:text-deepTeal dark:hover:text-white flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-50 hover:bg-stone-100 dark:bg-darkTealSurface dark:hover:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder shadow-2xs transition-all active:scale-95 cursor-pointer shrink-0"
+          className="relative text-xs font-bold text-charcoal bg-amber hover:bg-amber/90 flex items-center gap-1.5 px-3.5 py-2 rounded-xl shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
           title="Float mini capsule pill over your active windows"
         >
-          <LocateFixed className="w-3.5 h-3.5 text-terracotta" />
+          <LocateFixed className="w-3.5 h-3.5 text-charcoal" />
           <span>Float on Screen</span>
         </button>
       </div>

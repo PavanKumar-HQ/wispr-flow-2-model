@@ -85,14 +85,18 @@ export const ModelManagerTab: React.FC<ModelManagerProps> = ({
 
   return (
     <div className="space-y-6 animate-fadeIn select-none">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl font-bold text-charcoal dark:text-cream">Dictation Accuracy Modes</h2>
-          <span className="text-[10px] font-bold text-charcoal dark:text-mint bg-darkTeal/10 dark:bg-darkTealElevated border border-darkTeal/20 dark:border-darkTealBorder px-2.5 py-0.5 rounded-full">Profiles</span>
+      {/* Hero Header (matches Home design language) */}
+      <div className="relative overflow-hidden px-5 py-5 rounded-2xl bg-gradient-to-br from-[#07514C] via-[#085E58] to-[#053D39] text-cream border border-white/15 shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber/15 blur-3xl" />
+        <div className="relative flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">Dictation Accuracy Modes</h2>
+            <span className="text-[10px] font-bold text-amber bg-black/30 border border-amber/30 px-2.5 py-0.5 rounded-full font-mono uppercase">Profiles</span>
+          </div>
+          <p className="text-xs text-cream/80">
+            Select your speech profile. Everything runs 100% locally on your device.
+          </p>
         </div>
-        <p className="text-xs text-charcoal/80 dark:text-cream/80">
-          Select your speech profile. Everything runs 100% locally on your device.
-        </p>
       </div>
 
       {onToggleAutoRouting && (

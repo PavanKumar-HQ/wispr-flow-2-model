@@ -126,11 +126,17 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
 
   return (
     <div className="space-y-6 select-none animate-fadeIn">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-darkTeal">History & Recovery</h2>
-          <p className="text-xs text-charcoal/70 mt-1">
+      {/* Hero Header (matches Home design language) */}
+      <div className="relative overflow-hidden px-5 py-5 rounded-2xl bg-gradient-to-br from-[#07514C] via-[#085E58] to-[#053D39] text-cream border border-white/15 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber/15 blur-3xl" />
+        <div className="relative">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">History &amp; Recovery</h2>
+            <span className="text-[10px] font-bold text-amber bg-black/30 border border-amber/30 px-2.5 py-0.5 rounded-full font-mono">
+              {history.length}
+            </span>
+          </div>
+          <p className="text-xs text-cream/80 mt-0.5">
             Your personal speech history. All voice dictations stay strictly private on your device.
           </p>
         </div>
@@ -138,10 +144,10 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
         {history.length > 0 && (
           <button
             onClick={handleClearClick}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all self-start sm:self-auto shadow-xs active:scale-95 ${
+            className={`relative flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border transition-all self-start sm:self-auto shadow-sm active:scale-95 cursor-pointer ${
               confirmingClear
                 ? 'bg-terracotta text-white border-terracotta animate-pulse'
-                : 'border-charcoal/20 bg-white text-terracotta hover:border-terracotta hover:bg-terracotta/10'
+                : 'border-white/20 bg-white/10 text-white hover:bg-terracotta hover:border-terracotta'
             }`}
           >
             <Trash2 className="w-3.5 h-3.5" />
