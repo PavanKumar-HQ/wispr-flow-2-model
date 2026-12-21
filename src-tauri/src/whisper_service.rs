@@ -145,8 +145,10 @@ impl WhisperEngine {
         let mut rolling_prompt = initial_prompt.map(|p| p.to_string());
 
         for chunk in chunks {
-            let chunk_gate = crate::audio_service::evaluate_speech_gate(chunk, 16000);
-            if !chunk_gate.allowed {
+            // The full recording already passed the strict speech gate and AGC.
+            // Use only a minimal silence floor per chunk so quiet tail words are never dropped.
+            let chunk_rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len().max(1) as f32).sqrt();
+            if chunk.len() < 1600 || chunk_rms < 0.001 {
                 continue;
             }
             let text = Self::transcribe_chunk(
@@ -201,8 +203,9 @@ impl WhisperEngine {
         params.set_single_segment(false);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        params.set_no_speech_thold(0.78);
-        params.set_logprob_thold(-1.50);
+        // Slightly less aggressive thresholds so fast or softer phrases are not skipped.
+        params.set_no_speech_thold(0.88);
+        params.set_logprob_thold(-2.00);
         params.set_entropy_thold(2.40);
         params.set_temperature(0.0);
         params.set_temperature_inc(0.2);
@@ -224,7 +227,9 @@ impl WhisperEngine {
             if let Some(segment) = state.get_segment(i) {
                 let t0 = segment.start_timestamp();
                 let t1 = segment.end_timestamp();
-                if t1 <= t0 && t0 > 0 {
+                // Only drop strictly inverted timestamps; keep zero-duration trailing segments
+                // that carry real final words.
+                if t1 < t0 {
                     continue;
                 }
                 if let Ok(text) = segment.to_str() {
