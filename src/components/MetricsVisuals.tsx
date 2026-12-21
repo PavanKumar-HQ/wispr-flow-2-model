@@ -3,74 +3,127 @@ import { Flame } from 'lucide-react';
 import { HistoryRecord } from '../types';
 
 /**
- * Clean minimal SVG semicircle WPM speedometer (40 WPM keyboard baseline -> 160 WPM max).
+ * Crisp precision SVG semicircle WPM speedometer (0 → 180 WPM, 40 WPM keyboard baseline).
  * Zero external charting libraries.
  */
 export const WpmSpeedometer: React.FC<{ wpm: number; size?: number }> = ({ wpm, size = 104 }) => {
-  const maxWpm = 160;
+  const maxWpm = 180;
   const pct = Math.max(0, Math.min(1, wpm / maxWpm));
-  const r = 38;
+  const r = 36;
   const cx = 50;
   const cy = 50;
-  const endAngle = Math.PI * (1 - pct);
-  const needleX = cx + r * 0.78 * Math.cos(endAngle);
-  const needleY = cy - r * 0.78 * Math.sin(endAngle);
-
   const arcLen = Math.PI * r;
   const dashOffset = arcLen * (1 - pct);
+  const gradId = React.useId();
 
-  // Typing benchmark tick at 40 WPM (25% of arc)
-  const benchAngle = Math.PI * (1 - 40 / maxWpm);
-  const bx1 = cx + (r - 5) * Math.cos(benchAngle);
-  const by1 = cy - (r - 5) * Math.sin(benchAngle);
-  const bx2 = cx + (r + 5) * Math.cos(benchAngle);
-  const by2 = cy - (r + 5) * Math.sin(benchAngle);
+  // Graduated tick marks every 20 WPM (0..180)
+  const ticks = Array.from({ length: 10 }, (_, i) => {
+    const val = i * 20;
+    const tPct = val / maxWpm;
+    const angle = Math.PI * (1 - tPct);
+    const isMajor = val % 40 === 0 || val === 180;
+    const isTypingBench = val === 40;
+    const inner = r - (isMajor ? 9.5 : 7);
+    const outer = r - (isMajor ? 5 : 5.2);
+    return {
+      val,
+      isTypingBench,
+      isMajor,
+      x1: cx + inner * Math.cos(angle),
+      y1: cy - inner * Math.sin(angle),
+      x2: cx + outer * Math.cos(angle),
+      y2: cy - outer * Math.sin(angle),
+    };
+  });
 
-  const arcColor = wpm >= 110 ? '#07514C' : wpm >= 60 ? '#1E8F86' : '#E59A24';
+  // Tapered needle polygon points rotated around (cx, cy)
+  const needleDeg = -90 + pct * 180;
 
   return (
     <svg
       width={size}
-      height={Math.round(size * 0.6)}
-      viewBox="0 0 100 60"
+      height={Math.round(size * 0.64)}
+      viewBox="0 0 100 64"
       aria-label={`Speedometer ${wpm} WPM`}
       className="shrink-0 overflow-visible"
     >
+      <defs>
+        <linearGradient id={gradId} x1="14" y1="50" x2="86" y2="50" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E59A24" />
+          <stop offset="42%" stopColor="#1E8F86" />
+          <stop offset="100%" stopColor="#07514C" />
+        </linearGradient>
+      </defs>
+
+      {/* Subtle outer halo ring */}
+      <path
+        d={`M ${cx - (r + 5)} ${cy} A ${r + 5} ${r + 5} 0 0 1 ${cx + (r + 5)} ${cy}`}
+        fill="none"
+        stroke="#07514C"
+        strokeOpacity="0.06"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+
       {/* Background track */}
       <path
         d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
         fill="none"
-        stroke="#E6E4DC"
-        strokeWidth="8"
+        stroke="#EAE8E0"
+        strokeWidth="7.5"
         strokeLinecap="round"
       />
-      {/* Active speed arc */}
+
+      {/* Active gradient speed arc */}
       {pct > 0 && (
         <path
           d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
           fill="none"
-          stroke={arcColor}
-          strokeWidth="8"
+          stroke={`url(#${gradId})`}
+          strokeWidth="7.5"
           strokeLinecap="round"
           strokeDasharray={arcLen}
           strokeDashoffset={dashOffset}
-          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          style={{ transition: 'stroke-dashoffset 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       )}
-      {/* 40 WPM typing benchmark tick */}
-      <line x1={bx1} y1={by1} x2={bx2} y2={by2} stroke="#9A9E99" strokeWidth="1.5" strokeLinecap="round" />
-      {/* Needle */}
-      <line
-        x1={cx}
-        y1={cy}
-        x2={needleX}
-        y2={needleY}
-        stroke="#1A1D1B"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        style={{ transition: 'all 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-      />
-      <circle cx={cx} cy={cy} r="3.5" fill="#07514C" />
+
+      {/* Graduated dial ticks */}
+      {ticks.map((t) => (
+        <line
+          key={t.val}
+          x1={t.x1}
+          y1={t.y1}
+          x2={t.x2}
+          y2={t.y2}
+          stroke={t.isTypingBench ? '#E59A24' : t.isMajor ? '#6B726E' : '#B8BCB8'}
+          strokeWidth={t.isTypingBench ? 2 : t.isMajor ? 1.4 : 0.9}
+          strokeLinecap="round"
+        />
+      ))}
+
+      {/* Crisp scale labels */}
+      <text x="14" y="61" textAnchor="middle" fill="#8A8E8A" fontSize="6.5" fontFamily="monospace" fontWeight="700">
+        0
+      </text>
+      <text x="27" y="29" textAnchor="middle" fill="#C47D10" fontSize="5.8" fontFamily="monospace" fontWeight="700">
+        40
+      </text>
+      <text x="86" y="61" textAnchor="middle" fill="#8A8E8A" fontSize="6.5" fontFamily="monospace" fontWeight="700">
+        180
+      </text>
+
+      {/* Tapered precision needle */}
+      <g
+        transform={`rotate(${needleDeg} ${cx} ${cy})`}
+        style={{ transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+      >
+        <polygon points={`${cx - 2.1},${cy} ${cx},${cy - 28} ${cx + 2.1},${cy}`} fill="#1A1D1B" />
+      </g>
+
+      {/* Pivot hub */}
+      <circle cx={cx} cy={cy} r="5" fill="#07514C" stroke="#FFFFFF" strokeWidth="1.5" />
+      <circle cx={cx} cy={cy} r="2" fill="#E59A24" />
     </svg>
   );
 };
