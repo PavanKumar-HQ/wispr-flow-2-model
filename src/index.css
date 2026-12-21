@@ -1355,16 +1355,16 @@ aside nav button.bg-darkTeal svg {
 
 /* Remove splash keyframes; Light Editorial canvas (Granola / Notion style) */
 :root {
-  --vq-cream: #F8F7F3;
+  --vq-cream: #DFDFD4;
   --vq-surface: #FFFFFF;
-  --vq-hairline: #E6E4DC;
-  --vq-ink: #1A1D1B;
-  --vq-muted: #666B66;
+  --vq-hairline: #D1D1C5;
+  --vq-ink: #212121;
+  --vq-muted: #5C5F5C;
 }
 
 body {
-  background-color: #F8F7F3 !important;
-  color: #1A1D1B !important;
+  background-color: #DFDFD4 !important;
+  color: #212121 !important;
   background-image: none;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
@@ -1374,15 +1374,30 @@ body.pill-window {
 }
 
 .bg-cream {
-  background-color: #F8F7F3 !important;
+  background-color: #DFDFD4 !important;
 }
 
-/* Softer, calmer editorial shadows & hairlines on cards */
 .arcade-panel {
   background-color: #FFFFFF;
-  border: 1px solid #E6E4DC;
+  border: 1px solid #D1D1C5;
   border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(26, 29, 27, 0.035);
+  box-shadow: 0 1px 2px rgba(33, 33, 33, 0.04);
+}
+
+/* Minimal 5-bar voice waveform animations (used on launch reveal) */
+@keyframes vqWaveBar {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+.vq-wave-bar {
+  transform-origin: center;
+  animation: vqWaveBar 700ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 
