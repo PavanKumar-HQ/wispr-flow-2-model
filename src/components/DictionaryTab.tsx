@@ -374,7 +374,7 @@ export const DictionaryTab: React.FC = () => {
 
       {/* Sub Tabs Navigation - Responsive horizontal rail on mobile, clean wrap on desktop */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-charcoal/15 dark:border-darkTealBorder pb-2.5">
-        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 -mx-1 px-1">
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0 -mx-1 px-1">
           <button
             type="button"
             onClick={() => setActiveSubTab('active')}

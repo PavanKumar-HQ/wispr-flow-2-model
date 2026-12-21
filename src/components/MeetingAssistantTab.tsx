@@ -490,9 +490,9 @@ export const MeetingAssistantTab: React.FC = () => {
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[180px] md:max-h-[calc(100vh-19rem)]">
+        <div className="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[180px] flex flex-col md:max-h-[calc(100vh-19rem)]">
           {filteredPastMeetings.length === 0 ? (
-            <div className="py-10 px-3 text-center space-y-1.5 rounded-xl border border-dashed border-charcoal/15 bg-stone-50/50 dark:bg-darkTealElevated/30">
+            <div className="flex-1 flex flex-col items-center justify-center py-10 px-4 text-center space-y-2 rounded-xl border border-dashed border-charcoal/15 bg-stone-50/50 dark:bg-darkTealElevated/30">
               <Video className="w-6 h-6 text-charcoal/30 dark:text-sage/50 mx-auto" />
               <p className="text-xs font-semibold text-charcoal/70 dark:text-sage">
                 {pastMeetings.length === 0 ? 'Your notes will show up here' : 'No matching meetings'}
@@ -670,8 +670,8 @@ export const MeetingAssistantTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Segmented Pill Navigation */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-darkTealElevated border border-charcoal/10 overflow-x-auto max-w-full">
+          {/* Segmented Pill Navigation (zero ugly scrollbar, fits cleanly) */}
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-darkTealElevated border border-charcoal/10 w-fit max-w-full no-scrollbar">
             {[
               { id: 'transcript', label: `Transcript (${currentSession?.utterances.length || 0})` },
               { id: 'notes', label: 'My notes' },
@@ -683,10 +683,10 @@ export const MeetingAssistantTab: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-darkTeal text-white shadow-xs'
-                    : 'text-charcoal/70 dark:text-sage hover:text-darkTeal hover:bg-white/70 dark:hover:bg-darkTealSurface/50'
+                    : 'text-charcoal/75 dark:text-sage hover:text-darkTeal hover:bg-white/70 dark:hover:bg-darkTealSurface/50'
                 }`}
               >
                 {tab.label}

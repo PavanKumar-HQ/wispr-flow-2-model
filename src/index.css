@@ -1309,5 +1309,14 @@ aside nav button.bg-darkTeal svg {
   }
 }
 
+/* Hide ugly native scrollbars on pill/tab rails while keeping scrollability */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 
 

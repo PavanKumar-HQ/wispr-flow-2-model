@@ -55,7 +55,7 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
       </div>
 
       {/* Responsive Section Filter Rail */}
-      <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
         {[
           { id: 'all', label: 'All Tools' },
           { id: 'schedule', label: 'Calendar & Schedule' },
