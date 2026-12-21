@@ -581,12 +581,13 @@ pub fn run() {
             {
                 let rem_handle = app.handle().clone();
                 std::thread::spawn(move || loop {
+                    use tauri::Emitter;
                     std::thread::sleep(std::time::Duration::from_secs(30));
                     let now_ms = std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)
                         .unwrap_or_default()
                         .as_millis() as i64;
-                    let state = rem_handle.state::<commands::AppState>();
+                    let state = rem_handle.state::<AppState>();
                     if let Ok(due) = state.store.claim_due_reminders(now_ms) {
                         let any = !due.is_empty();
                         for rem in due {

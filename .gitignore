@@ -36,5 +36,6 @@ local_eval_corpus/
 # Reference repos cloned locally for integration
 yogurt-ref/
 todo-ref/
+mac storage/
 src-tauri/bin/yogurt-audio
 src-tauri/bin/squirrel-cli

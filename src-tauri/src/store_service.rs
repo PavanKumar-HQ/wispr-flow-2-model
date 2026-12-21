@@ -1270,7 +1270,7 @@ mod tests {
 
     #[test]
     fn test_claim_due_reminders_fires_once_and_skips_future() {
-        let path = temp_db_path("due_reminders");
+        let path = temp_db("due_reminders");
         let store = StoreService::new_at_path(path.clone()).unwrap();
         let now = 1_700_000_000_000i64;
         store
