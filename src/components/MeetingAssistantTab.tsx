@@ -421,7 +421,7 @@ export const MeetingAssistantTab: React.FC = () => {
       <aside
         className={`${
           mobileShowNote ? 'hidden md:flex' : 'flex'
-        } md:w-64 lg:w-72 shrink-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder p-3.5 gap-3 shadow-sm`}
+        } md:w-56 lg:w-64 xl:w-72 shrink-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder p-3.5 gap-3 shadow-sm`}
       >
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-charcoal/10 dark:border-darkTealBorder">
           <div className="flex items-center gap-2 min-w-0">
@@ -670,20 +670,20 @@ export const MeetingAssistantTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Segmented Pill Navigation (zero ugly scrollbar, fits cleanly) */}
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-darkTealElevated border border-charcoal/10 w-fit max-w-full no-scrollbar">
+          {/* Single-row 5-tab segmented bar (never wraps, never scrolls on desktop or mobile) */}
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-darkTealElevated border border-charcoal/10 w-full">
             {[
-              { id: 'transcript', label: `Transcript (${currentSession?.utterances.length || 0})` },
-              { id: 'notes', label: 'My notes' },
+              { id: 'transcript', label: 'Transcript' },
+              { id: 'notes', label: 'Notes' },
               { id: 'summary', label: 'Summary' },
-              { id: 'actions', label: `Actions (${currentSession?.summary?.action_items.length || 0})` },
-              { id: 'email', label: 'Follow-up' },
+              { id: 'actions', label: 'Actions' },
+              { id: 'email', label: 'Email' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-1.5 py-1.5 rounded-lg text-[11px] font-bold text-center truncate transition-all cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-darkTeal text-white shadow-xs'
                     : 'text-charcoal/75 dark:text-sage hover:text-darkTeal hover:bg-white/70 dark:hover:bg-darkTealSurface/50'
@@ -789,7 +789,7 @@ export const MeetingAssistantTab: React.FC = () => {
                       Everything is transcribed and organized privately on your device — no bot joins your call.
                     </p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-2.5 text-left">
                     {[
                       { num: '1', title: 'Dual-stream audio', desc: 'Your mic and remote attendees captured separately.' },
                       { num: '2', title: 'Speaker labels', desc: 'Click any speaker pill to rename and save.' },
@@ -797,13 +797,15 @@ export const MeetingAssistantTab: React.FC = () => {
                     ].map((step) => (
                       <div
                         key={step.num}
-                        className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated/50 border border-charcoal/12 dark:border-darkTealBorder space-y-1"
+                        className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated/50 border border-charcoal/12 dark:border-darkTealBorder flex items-start gap-2.5 xl:flex-col xl:gap-1"
                       >
-                        <span className="inline-flex w-5 h-5 items-center justify-center rounded-md bg-darkTeal text-white text-[10px] font-bold">
+                        <span className="inline-flex w-6 h-6 items-center justify-center rounded-lg bg-darkTeal text-white text-[10px] font-bold shrink-0">
                           {step.num}
                         </span>
-                        <div className="text-xs font-bold text-charcoal dark:text-cream">{step.title}</div>
-                        <p className="text-[11px] text-charcoal/60 dark:text-sage leading-snug">{step.desc}</p>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-charcoal dark:text-cream">{step.title}</div>
+                          <p className="text-[11px] text-charcoal/60 dark:text-sage leading-snug mt-0.5">{step.desc}</p>
+                        </div>
                       </div>
                     ))}
                   </div>

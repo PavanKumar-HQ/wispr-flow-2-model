@@ -235,7 +235,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           {/* Main Action Button */}
           <button
             onClick={onToggleDictation}
-            className={`tactile-btn px-6 py-3.5 text-xs font-bold transition-all shadow-md active:scale-95 ${
+            className={`tactile-btn w-full sm:w-auto justify-center px-6 py-3.5 text-xs font-bold transition-all shadow-md active:scale-95 ${
               isRecording
                 ? 'tactile-btn-danger animate-pulse'
                 : isTranscribing
