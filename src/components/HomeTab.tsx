@@ -318,7 +318,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* Words Dictated + Milestone Meter */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2.5"
+          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -331,31 +331,57 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               <FileText className="w-4 h-4" />
             </div>
           </div>
+          <p className="text-[11px] font-medium text-charcoal/70 dark:text-cream/80 leading-snug">
+            {totalWords <= 0
+              ? 'Your keyboard is nervously waiting — say hi!'
+              : totalWords < 1000
+              ? 'Warming up! That’s already a solid email thread.'
+              : totalWords < 10000
+              ? 'Rolling fast — already a full essay by voice!'
+              : totalWords < 50000
+              ? 'Basically a novella. Keep speaking!'
+              : totalWords < 100000
+              ? 'You’re on track to write a whole book!'
+              : `${Math.floor(totalWords / 50000)} complete books — legend!`}
+          </p>
           <WordMilestoneBar totalWords={totalWords} />
         </div>
 
         {/* Speedometer Gauge */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center justify-between gap-2"
+          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
         >
-          <div>
-            <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Speed</div>
-            <div className="text-2xl font-extrabold text-[#1A1D1B] dark:text-cream font-mono leading-tight mt-0.5">
-              {avgWpm > 0 ? avgWpm : '—'}
-              <span className="text-xs font-medium text-[#666B66] ml-1">WPM</span>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Speed</div>
+              <div className="text-2xl font-extrabold text-[#1A1D1B] dark:text-cream font-mono leading-tight mt-0.5">
+                {avgWpm > 0 ? avgWpm : '—'}
+                <span className="text-xs font-medium text-[#666B66] ml-1">WPM</span>
+              </div>
+              <div className="text-[10.5px] font-bold text-amber-700 dark:text-amber mt-1">
+                {avgWpm > 0 ? `${(avgWpm / 40).toFixed(1)}× vs typing` : '40 WPM baseline'}
+              </div>
             </div>
-            <div className="text-[10.5px] font-bold text-amber-700 dark:text-amber mt-1">
-              {avgWpm > 0 ? `${(avgWpm / 40).toFixed(1)}× vs typing` : '40 WPM baseline'}
-            </div>
+            <WpmSpeedometer wpm={avgWpm} size={88} />
           </div>
-          <WpmSpeedometer wpm={avgWpm} size={92} />
+          <p className="text-[11px] font-medium text-charcoal/70 dark:text-cream/80 leading-snug">
+            {avgWpm <= 0
+              ? 'Speak a line to rev up your speedometer!'
+              : avgWpm < 60
+              ? 'Cruising nicely — already beating typing.'
+              : avgWpm < 110
+              ? 'Nice pace! Your fingers are taking a break.'
+              : avgWpm < 160
+              ? 'Whoa — leaving your keyboard in the dust!'
+              : 'Turbo mode! Are you even breathing?'}
+          </p>
         </div>
 
         {/* 7-Day Streak Strip */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2.5"
+          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -369,6 +395,17 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               <Flame className="w-4 h-4 fill-terracotta" />
             </div>
           </div>
+          <p className="text-[11px] font-medium text-charcoal/70 dark:text-cream/80 leading-snug">
+            {streakDays <= 0
+              ? 'One quick sentence starts the streak!'
+              : streakDays < 3
+              ? 'Day by day — nice spark going!'
+              : streakDays < 7
+              ? 'Heating up! Keep the flame alive.'
+              : streakDays < 30
+              ? 'Habit locked in. Keyboard is jealous.'
+              : 'Unstoppable streak — pure voice legend!'}
+          </p>
           <SevenDayStreakStrip history={history} streakDays={streakDays} />
         </div>
       </div>
