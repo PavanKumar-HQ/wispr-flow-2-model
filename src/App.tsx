@@ -996,9 +996,9 @@ export default function App() {
   return (
     <div className="flex flex-col md:flex-row h-screen bg-[#DFDFD4] dark:bg-darkTealCanvas text-[#212121] dark:text-cream overflow-hidden font-sans">
       {!isOverlayWindow && !isPillOnlyWindow && !isCompanionWindow && <AppSplash />}
-      {/* Desktop Left Sidebar — Wider, crisp active state, cream palette */}
+      {/* Desktop Left Sidebar — breathes on narrow windows, widens on large monitors */}
       {!isFullWorkspace && (
-      <aside className="hidden md:flex relative z-50 w-56 lg:w-64 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex-col justify-between p-3.5 lg:p-4 select-none shrink-0 h-full transition-all">
+      <aside className="hidden md:flex relative z-50 w-48 lg:w-52 xl:w-60 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex-col justify-between p-3 lg:p-3.5 select-none shrink-0 h-full transition-all">
         <div className="space-y-4 overflow-y-auto no-scrollbar min-h-0 flex-1">
           {/* Editorial Wordmark */}
           <div className="flex items-center justify-between px-1.5 pt-1">
@@ -1140,7 +1140,7 @@ export default function App() {
       )}
 
       {/* Main Tab Content (Full-bleed in Saral workspace; fluid padded container otherwise) */}
-      <main className={isFullWorkspace ? 'flex-1 flex flex-col overflow-hidden bg-[#DFDFD4] dark:bg-darkTealCanvas' : 'flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-4 pb-20 sm:px-6 sm:py-6 md:px-8 md:py-7 md:pb-8 bg-[#DFDFD4] dark:bg-darkTealCanvas'}>
+      <main className={isFullWorkspace ? 'flex-1 min-w-0 flex flex-col overflow-hidden bg-[#DFDFD4] dark:bg-darkTealCanvas' : 'flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3.5 py-4 pb-20 sm:px-5 sm:py-5 lg:px-7 lg:py-6 md:pb-8 bg-[#DFDFD4] dark:bg-darkTealCanvas'}>
         {isFullWorkspace && (
           <header className="shrink-0 h-10 px-4 bg-[#EBEBE4] dark:bg-darkTealSurface border-b border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-between gap-2">
             <button

@@ -121,7 +121,7 @@ export const MeetingAssistantTab: React.FC = () => {
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
   const [sentTaskIds, setSentTaskIds] = useState<Record<string, boolean>>({});
   const [taskError, setTaskError] = useState<string | null>(null);
-  const [mobileShowNote, setMobileShowNote] = useState(false);
+  const [mobileShowNote, setMobileShowNote] = useState(true);
 
   const liveSpeakerRef = useRef<string>('You');
   const transcriptContainerRef = useRef<HTMLDivElement>(null);
@@ -416,12 +416,12 @@ export const MeetingAssistantTab: React.FC = () => {
     : 'Today';
 
   return (
-    <div className="relative flex flex-col md:flex-row gap-4 max-w-6xl mx-auto min-h-[calc(100vh-8rem)] pb-16 md:pb-6 font-sans select-none animate-fadeIn">
-      {/* LEFT PANE: Meetings Library */}
+    <div className="relative flex flex-col xl:flex-row gap-4 max-w-6xl mx-auto w-full min-w-0 min-h-[calc(100vh-8rem)] pb-16 md:pb-6 font-sans select-none animate-fadeIn">
+      {/* LEFT PANE: Meetings Library (side-by-side on wide screens; toggled full view on narrow windows) */}
       <aside
         className={`${
-          mobileShowNote ? 'hidden md:flex' : 'flex'
-        } md:w-60 lg:w-64 xl:w-72 shrink-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder p-3.5 gap-3 shadow-sm`}
+          mobileShowNote ? 'hidden xl:flex' : 'flex'
+        } w-full xl:w-64 shrink-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder p-3.5 gap-3 shadow-sm`}
       >
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-charcoal/10 dark:border-darkTealBorder">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -566,7 +566,7 @@ export const MeetingAssistantTab: React.FC = () => {
       {/* RIGHT PANE: Calm Document-Style Note, Speakers & Transcript Workspace */}
       <section
         className={`${
-          !mobileShowNote ? 'hidden md:flex' : 'flex'
+          !mobileShowNote ? 'hidden xl:flex' : 'flex'
         } relative flex-1 min-w-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder shadow-sm overflow-hidden`}
       >
         <div className="px-5 pt-4 pb-3 border-b border-charcoal/12 dark:border-darkTealBorder bg-stone-50/40 dark:bg-darkTealElevated/20 space-y-3">
@@ -574,10 +574,10 @@ export const MeetingAssistantTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileShowNote(false)}
-              className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/15 text-xs font-bold text-darkTeal dark:text-amber cursor-pointer shadow-xs"
+              className="xl:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/15 text-xs font-bold text-darkTeal dark:text-amber cursor-pointer shadow-xs"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Meetings</span>
+              <span>Meetings ({pastMeetings.length})</span>
             </button>
             <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-semibold ${
               isRecording
