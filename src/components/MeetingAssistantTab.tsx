@@ -421,14 +421,14 @@ export const MeetingAssistantTab: React.FC = () => {
       <aside
         className={`${
           mobileShowNote ? 'hidden md:flex' : 'flex'
-        } md:w-56 lg:w-64 xl:w-72 shrink-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder p-3.5 gap-3 shadow-sm`}
+        } md:w-60 lg:w-64 xl:w-72 shrink-0 flex-col bg-white dark:bg-darkTealSurface rounded-2xl border border-charcoal/15 dark:border-darkTealBorder p-3.5 gap-3 shadow-sm`}
       >
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-charcoal/10 dark:border-darkTealBorder">
-          <div className="flex items-center gap-2 min-w-0">
-            <h2 className="text-sm font-bold text-darkTeal dark:text-cream tracking-tight truncate">
-              Your meetings
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h2 className="text-sm font-bold text-darkTeal dark:text-cream tracking-tight whitespace-nowrap">
+              Meetings
             </h2>
-            <span className="px-1.5 py-0.5 rounded-md bg-darkTeal/10 dark:bg-darkTealElevated text-[10px] font-mono font-bold text-darkTeal dark:text-amber">
+            <span className="px-1.5 py-0.5 rounded-md bg-darkTeal/10 dark:bg-darkTealElevated text-[10px] font-mono font-bold text-darkTeal dark:text-amber shrink-0">
               {pastMeetings.length}
             </span>
           </div>
@@ -441,7 +441,7 @@ export const MeetingAssistantTab: React.FC = () => {
               setAskResults(null);
               setMobileShowNote(true);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal hover:bg-darkTeal/5 text-[11px] font-bold text-darkTeal dark:text-cream shadow-xs cursor-pointer transition-all active:scale-[0.97]"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal hover:bg-darkTeal/5 text-[11px] font-bold text-darkTeal dark:text-cream shadow-xs cursor-pointer transition-all active:scale-[0.97] shrink-0 whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New</span>
@@ -642,15 +642,16 @@ export const MeetingAssistantTab: React.FC = () => {
           />
 
           {/* Metadata Chips (Date · Speakers · Platform) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/12 text-[11px] font-semibold text-charcoal/80 dark:text-cream shadow-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/12 text-[11px] font-semibold text-charcoal/80 dark:text-cream shadow-xs whitespace-nowrap">
               <Calendar className="w-3 h-3 text-darkTeal dark:text-amber" />
               {sessionDateLabel}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/12 text-[11px] font-semibold text-charcoal/80 dark:text-cream shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/12 text-[11px] font-semibold text-charcoal/80 dark:text-cream shadow-xs whitespace-nowrap">
               <Users className="w-3 h-3 text-terracotta" />
               {summarizeSpeakers(currentSession?.utterances ?? [])}
             </span>
+            <span className="hidden sm:inline-block w-px h-4 bg-charcoal/15 mx-0.5" />
             <div className="flex flex-wrap items-center gap-1">
               {PLATFORMS.map((p) => (
                 <button
@@ -658,7 +659,7 @@ export const MeetingAssistantTab: React.FC = () => {
                   type="button"
                   disabled={isRecording}
                   onClick={() => setActivePlatform(p.id)}
-                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-all ${
+                  className={`px-2 py-1 rounded-lg border text-[10.5px] font-bold cursor-pointer transition-all whitespace-nowrap ${
                     activePlatform === p.id
                       ? 'bg-darkTeal border-darkTeal text-white shadow-xs'
                       : 'bg-white dark:bg-darkTealElevated border-charcoal/15 text-charcoal/70 dark:text-sage hover:border-darkTeal/50 hover:text-darkTeal'
