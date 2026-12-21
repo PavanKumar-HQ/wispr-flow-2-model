@@ -994,7 +994,7 @@ export default function App() {
   const mobilePrimaryIds = ['home', 'meetings', 'utilities', 'dictionary'];
 
   return (
-    <div className="flex flex-col md:flex-row h-screen bg-[#DFDFD4] dark:bg-darkTealCanvas text-[#212121] dark:text-cream overflow-hidden font-sans">
+    <div className="flex flex-col md:flex-row h-screen bg-transparent dark:bg-darkTealCanvas text-[#212121] dark:text-cream overflow-hidden font-sans">
       {!isOverlayWindow && !isPillOnlyWindow && !isCompanionWindow && <AppSplash />}
       {/* Desktop Left Sidebar — breathes on narrow windows, widens on large monitors */}
       {!isFullWorkspace && (
