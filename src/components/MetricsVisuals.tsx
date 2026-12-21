@@ -141,18 +141,35 @@ export const WordMilestoneBar: React.FC<{ totalWords: number }> = ({ totalWords 
     Math.min(100, Math.round(((totalWords - prevMilestone) / span) * 100))
   );
   const remaining = Math.max(0, nextMilestone - totalWords);
+  const tierLabel =
+    nextMilestone <= 1000
+      ? 'Starter'
+      : nextMilestone <= 10000
+      ? 'Essayist'
+      : nextMilestone <= 50000
+      ? 'Novella'
+      : 'Author';
 
   return (
-    <div className="space-y-1 w-full">
-      <div className="h-1.5 w-full rounded-full bg-[#EAE8E0] overflow-hidden">
+    <div className="space-y-1.5 w-full">
+      <div className="relative h-2.5 w-full rounded-full bg-[#EAE8E0] dark:bg-darkTealElevated p-0.5 shadow-inner">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-darkTeal to-[#2CA399] transition-all duration-500"
+          className="relative h-full rounded-full bg-gradient-to-r from-[#E59A24] via-[#1E8F86] to-[#07514C] transition-all duration-700"
           style={{ width: `${progressPct}%` }}
-        />
+        >
+          {progressPct >= 6 && (
+            <span className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white border-2 border-darkTeal shadow-xs" />
+          )}
+        </div>
       </div>
-      <div className="flex items-center justify-between text-[10px] font-mono text-[#666B66]">
-        <span>{progressPct}%</span>
-        <span>
+      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#666B66] dark:text-sage">
+        <span className="inline-flex items-center gap-1 font-bold text-darkTeal dark:text-mint">
+          <span>{progressPct}%</span>
+          <span className="px-1.5 py-0.5 rounded bg-darkTeal/8 text-[8.5px] uppercase tracking-wider font-sans">
+            {tierLabel}
+          </span>
+        </span>
+        <span className="truncate">
           {remaining > 0 ? `${remaining.toLocaleString()} to ${nextMilestone.toLocaleString()}` : 'Max tier!'}
         </span>
       </div>
@@ -182,19 +199,33 @@ export const SevenDayStreakStrip: React.FC<{ history: HistoryRecord[]; streakDay
   });
 
   return (
-    <div className="flex items-center gap-1 pt-0.5" title={`${streakDays} consecutive day streak`}>
+    <div className="grid grid-cols-7 gap-1.5 pt-0.5 w-full" title={`${streakDays} consecutive day streak`}>
       {days.map((day) => (
-        <div
-          key={day.key}
-          className={`w-5 h-5 rounded-md flex items-center justify-center text-[9px] font-bold border transition-all ${
-            day.active
-              ? 'bg-terracotta text-white border-terracotta'
-              : day.isToday
-              ? 'bg-stone-100 text-charcoal/70 border-charcoal/25'
-              : 'bg-[#F2F1EC] text-[#9A9E99] border-transparent'
-          }`}
-        >
-          {day.active ? <Flame className="w-2.5 h-2.5 fill-current" /> : day.label}
+        <div key={day.key} className="flex flex-col items-center gap-1">
+          <div
+            className={`w-full h-7 rounded-lg flex items-center justify-center border transition-all ${
+              day.active
+                ? 'bg-gradient-to-br from-[#F28C5E] to-[#D95A2B] text-white border-[#C94E22] shadow-xs'
+                : day.isToday
+                ? 'bg-stone-100 text-charcoal/60 border-dashed border-terracotta/50'
+                : 'bg-[#F2F1EC] text-[#9A9E99] border-charcoal/8'
+            }`}
+          >
+            {day.active ? (
+              <Flame className="w-3.5 h-3.5 fill-current drop-shadow-2xs" />
+            ) : (
+              <span className="w-1.5 h-1.5 rounded-full bg-charcoal/15" />
+            )}
+          </div>
+          <span
+            className={`text-[9px] font-mono leading-none ${
+              day.isToday
+                ? 'font-extrabold text-darkTeal dark:text-amber'
+                : 'font-semibold text-[#7A7F7A] dark:text-sage'
+            }`}
+          >
+            {day.label}
+          </span>
         </div>
       ))}
     </div>
