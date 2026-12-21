@@ -1350,7 +1350,44 @@ aside nav button.bg-darkTeal svg {
   }
 }
 .animate-fadeIn {
-  animation: vqFadeLift 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: vqFadeLift 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Native-app launch splash animations */
+@keyframes vqSplashPop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes vqSplashBar {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+.vq-splash-pop {
+  animation: vqSplashPop 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.vq-splash-bar {
+  animation: vqSplashBar 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Softer ambient background depth so light cream canvas feels alive, not flat */
+body {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(7, 81, 76, 0.045), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 95% 100%, rgba(245, 166, 35, 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+body.pill-window {
+  background-image: none !important;
 }
 
 

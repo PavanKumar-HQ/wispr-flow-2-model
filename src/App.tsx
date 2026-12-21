@@ -15,6 +15,7 @@ import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
 import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic } from 'lucide-react';
 import { UserGuideModal } from './components/UserGuideModal';
+import { AppSplash } from './components/AppSplash';
 
 import SaralApp from './saral/App';
 import { applyTheme } from './lib/theme';
@@ -979,6 +980,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col md:flex-row h-screen bg-cream dark:bg-darkTealCanvas text-charcoal dark:text-cream overflow-hidden font-sans">
+      {!isOverlayWindow && !isPillOnlyWindow && !isCompanionWindow && <AppSplash />}
       {/* Desktop Left Sidebar (hidden on mobile and in full-bleed Saral workspace) */}
       {!isFullWorkspace && (
       <aside className="hidden md:flex relative z-50 w-60 bg-[#E9E9E1] dark:bg-darkTealSurface border-r border-[#CFCFC2] dark:border-darkTealBorder flex-col justify-between p-3.5 select-none shrink-0 h-full transition-all shadow-[1px_0_0_rgba(255,255,255,0.45)]">
