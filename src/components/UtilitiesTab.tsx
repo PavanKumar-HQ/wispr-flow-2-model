@@ -30,7 +30,7 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
   return (
     <div className="space-y-6 w-full max-w-6xl mx-auto select-none animate-fadeIn pb-16 font-sans">
       {/* Header */}
-      <div className="px-5 py-4 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-xs flex items-center justify-between gap-4">
+      <div className="px-5 py-4 rounded-2xl border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-darkTeal dark:bg-[#0D6E67] text-white rounded-xl shadow-xs">
             <LayoutGrid className="w-5 h-5 text-amber" />

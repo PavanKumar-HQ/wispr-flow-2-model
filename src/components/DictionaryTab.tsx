@@ -341,7 +341,7 @@ export const DictionaryTab: React.FC = () => {
   return (
     <div className="space-y-6 w-full max-w-6xl mx-auto select-none animate-fadeIn pb-16">
       {/* Header Banner */}
-      <div className="p-5 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="p-2 bg-[#EAF2F1] dark:bg-darkTealElevated text-[#07514C] dark:text-mint rounded-xl border border-[#07514C]/20 dark:border-darkTealBorder shadow-xs shrink-0">

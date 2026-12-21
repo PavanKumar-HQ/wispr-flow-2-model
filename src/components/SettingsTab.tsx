@@ -111,10 +111,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn select-none">
-      <div className="flex flex-col gap-1">
+    <div className="space-y-6 animate-fadeIn select-none pb-16">
+      <div className="p-5 rounded-2xl border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <h2 className="text-xl font-bold text-charcoal dark:text-cream">App & Voice Settings</h2>
+          <h2 className="text-xl font-bold text-darkTeal dark:text-cream">App &amp; Voice Settings</h2>
           <span className="text-[10px] font-bold text-darkTeal dark:text-mint bg-darkTeal/10 dark:bg-darkTealElevated border border-darkTeal/20 dark:border-darkTealBorder px-2.5 py-0.5 rounded-full font-mono">Config</span>
         </div>
         <p className="text-xs text-charcoal/70 dark:text-cream/70">
