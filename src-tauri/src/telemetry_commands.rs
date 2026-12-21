@@ -394,8 +394,13 @@ pub fn send_system_notification_cmd(app: tauri::AppHandle, title: String, messag
 
     #[cfg(target_os = "macos")]
     {
-        let clean_title = title.replace('"', "\\\"").replace('\'', "\\'");
-        let clean_msg = message.replace('"', "\\\"").replace('\'', "\\'");
+        let escape_as = |s: &str| {
+            s.replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace(['\r', '\n'], " ")
+        };
+        let clean_title = escape_as(&title);
+        let clean_msg = escape_as(&message);
         let script = format!(
             "display notification \"{}\" with title \"{}\" sound name \"Glass\"",
             clean_msg, clean_title
