@@ -475,16 +475,16 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
         }
     };
 
-    // Generous safety pad of ~360ms (18 frames) to fully preserve rapid word boundaries and consonant transients.
-    // If speech started within the first 240ms (12 frames), keep from frame 0 so initial consonants/words are never clipped.
-    let pad_frames = 18;
-    let safe_start_frame = if start_frame <= 12 {
+    // Generous safety pad of ~500ms (25 frames) so rapid opening/trailing syllables are never clipped.
+    // If speech started within the first 300ms (15 frames), keep from frame 0.
+    let pad_frames = 25;
+    let safe_start_frame = if start_frame <= 15 {
         0
     } else {
         start_frame.saturating_sub(pad_frames)
     };
     // If speech ended near the close of recording, preserve to the final frame so trailing syllables are never cut off.
-    let safe_end_frame = if num_frames.saturating_sub(end_frame) <= 12 {
+    let safe_end_frame = if num_frames.saturating_sub(end_frame) <= 15 {
         num_frames
     } else {
         (end_frame + pad_frames + 1).min(num_frames)
@@ -521,7 +521,7 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
         for chunk in speech_samples.chunks(win_len) {
             let chunk_rms = (chunk.iter().map(|&s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
             let chunk_peak = chunk.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
-            let raw_gain = if chunk_rms > 0.0015 && chunk_peak > 1e-5 {
+            let raw_gain = if chunk_rms > 0.0008 && chunk_peak > 1e-5 {
                 (0.085 / chunk_rms).min(0.90 / chunk_peak).clamp(1.0, 22.0)
             } else {
                 // Keep quiet pauses near previous gain (capped) so ambient noise isn't over-boosted

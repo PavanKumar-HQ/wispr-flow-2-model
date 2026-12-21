@@ -140,7 +140,7 @@ impl WhisperEngine {
             return Self::transcribe_chunk(state, audio_input, lang_code, initial_prompt, n_threads, false);
         }
 
-        let chunks = split_audio_at_silence(audio_input, 16000 * 25, 16000 * 3);
+        let chunks = split_audio_at_silence(audio_input, 16000 * 24, 16000 * 4);
         let mut combined = String::new();
         let mut rolling_prompt = initial_prompt.map(|p| p.to_string());
 
@@ -148,7 +148,7 @@ impl WhisperEngine {
             // The full recording already passed the strict speech gate and AGC.
             // Use only a minimal silence floor per chunk so quiet tail words are never dropped.
             let chunk_rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len().max(1) as f32).sqrt();
-            if chunk.len() < 1600 || chunk_rms < 0.001 {
+            if chunk.len() < 1200 || chunk_rms < 0.0005 {
                 continue;
             }
             let text = Self::transcribe_chunk(
@@ -185,8 +185,11 @@ impl WhisperEngine {
         is_chunked_long: bool,
     ) -> Result<String, String> {
         let strategy = if is_chunked_long {
-            // Greedy(1) is ~2x faster per chunk on long multi-minute dictations while no_context(true) prevents loops
-            SamplingStrategy::Greedy { best_of: 1 }
+            // BeamSearch(2) keeps recall high on long multi-minute dictations without Greedy(1) phrase skipping
+            SamplingStrategy::BeamSearch {
+                beam_size: 2,
+                patience: -1.0,
+            }
         } else {
             SamplingStrategy::BeamSearch {
                 beam_size: 3,
@@ -203,10 +206,10 @@ impl WhisperEngine {
         params.set_single_segment(false);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        // Slightly less aggressive thresholds so fast or softer phrases are not skipped.
-        params.set_no_speech_thold(0.88);
-        params.set_logprob_thold(-2.00);
-        params.set_entropy_thold(2.40);
+        // Permissive thresholds so fast, quiet, or trailing phrases are never dropped.
+        params.set_no_speech_thold(0.92);
+        params.set_logprob_thold(-2.25);
+        params.set_entropy_thold(2.60);
         params.set_temperature(0.0);
         params.set_temperature_inc(0.2);
         params.set_n_threads(n_threads);
@@ -232,20 +235,20 @@ impl WhisperEngine {
                 if t1 < t0 {
                     continue;
                 }
-                if let Ok(text) = segment.to_str() {
-                    let clean = text.trim();
-                    if clean.is_empty() {
-                        continue;
-                    }
-                    if !last_segment_clean.is_empty() && clean.eq_ignore_ascii_case(&last_segment_clean) {
-                        continue;
-                    }
-                    last_segment_clean = clean.to_string();
-                    if !transcript.is_empty() && !transcript.ends_with(' ') {
-                        transcript.push(' ');
-                    }
-                    transcript.push_str(clean);
+                // Use lossy UTF-8 conversion so a stray byte at a token boundary never silently drops a segment.
+                let text = segment.to_str_lossy().unwrap_or_default();
+                let clean = text.trim();
+                if clean.is_empty() {
+                    continue;
                 }
+                if !last_segment_clean.is_empty() && clean.eq_ignore_ascii_case(&last_segment_clean) {
+                    continue;
+                }
+                last_segment_clean = clean.to_string();
+                if !transcript.is_empty() && !transcript.ends_with(' ') {
+                    transcript.push(' ');
+                }
+                transcript.push_str(clean);
             }
         }
 
@@ -253,14 +256,15 @@ impl WhisperEngine {
     }
 }
 
-/// Splits long 16kHz audio near `target_chunk_len` by finding the quietest 20ms valley
-/// within `±search_radius` samples so words are not cut mid-syllable.
+/// Splits long 16kHz audio near `target_chunk_len` by finding the quietest 120ms valley
+/// within `±search_radius` samples so splits land on real pauses instead of unvoiced consonants.
 pub fn split_audio_at_silence(samples: &[f32], target_chunk_len: usize, search_radius: usize) -> Vec<&[f32]> {
-    if samples.len() <= target_chunk_len || target_chunk_len < 320 {
+    if samples.len() <= target_chunk_len || target_chunk_len < 1920 {
         return vec![samples];
     }
 
-    const FRAME_LEN: usize = 320; // 20ms at 16kHz
+    const FRAME_LEN: usize = 320; // 20ms hop at 16kHz
+    const VALLEY_LEN: usize = 1920; // 120ms window avoids splitting inside brief unvoiced consonants
     let mut chunks = Vec::new();
     let mut start = 0usize;
 
@@ -272,17 +276,17 @@ pub fn split_audio_at_silence(samples: &[f32], target_chunk_len: usize, search_r
         }
 
         let nominal = start + target_chunk_len;
-        let win_start = nominal.saturating_sub(search_radius).max(start + FRAME_LEN);
-        let win_end = (nominal + search_radius).min(samples.len().saturating_sub(FRAME_LEN));
+        let win_start = nominal.saturating_sub(search_radius).max(start + VALLEY_LEN);
+        let win_end = (nominal + search_radius).min(samples.len().saturating_sub(VALLEY_LEN));
 
         let mut best_split = nominal;
         let mut min_energy = f32::MAX;
         let mut pos = win_start;
-        while pos + FRAME_LEN <= win_end {
-            let energy: f32 = samples[pos..pos + FRAME_LEN].iter().map(|&s| s * s).sum();
+        while pos + VALLEY_LEN <= win_end {
+            let energy: f32 = samples[pos..pos + VALLEY_LEN].iter().map(|&s| s * s).sum();
             if energy < min_energy {
                 min_energy = energy;
-                best_split = pos + FRAME_LEN / 2;
+                best_split = pos + VALLEY_LEN / 2;
             }
             pos += FRAME_LEN;
         }
