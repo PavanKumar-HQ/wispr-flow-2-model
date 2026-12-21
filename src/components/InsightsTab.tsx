@@ -1,5 +1,41 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Laptop, Clock, FileText } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Laptop,
+  Clock,
+  FileText,
+  Bot,
+  MessageCircle,
+  MessageSquare,
+  Mail,
+  Globe,
+  Infinity as InfinityIcon,
+} from 'lucide-react';
+
+function getAppUsageIcon(name: string) {
+  const n = name.toLowerCase();
+  if (/antigravity|cursor|code|vscode|terminal|iterm|warp|xcode|zed|chatgpt|claude|gemini/.test(n)) return Bot;
+  if (/whatsapp|telegram|messages|imessage|signal/.test(n)) return MessageCircle;
+  if (/slack|discord|teams|zoom|meet/.test(n)) return MessageSquare;
+  if (/mail|gmail|outlook|superhuman/.test(n)) return Mail;
+  if (/brave|safari|chrome|arc|firefox|edge|browser/.test(n)) return Globe;
+  if (/note|notion|obsidian|doc|word|pages|textedit/.test(n)) return FileText;
+  return InfinityIcon;
+}
+
+const BAR_SHADES = ['#07514C', '#1D7C74', '#2E938A', '#4AAEA5', '#68C1B8', '#83CFC7'];
+
+function getWordMilestoneQuip(words: number): string {
+  if (words <= 0) return 'Your keyboard is nervously waiting — dictate your first line!';
+  if (words < 200) return 'Warming up those vocal cords. Keep talking!';
+  if (words < 750) return 'That’s a crisp email thread without touching the keyboard!';
+  if (words < 2500) return 'You’ve spoken a full blog post already!';
+  if (words < 10000) return `That’s roughly ${Math.max(1, Math.round(words / 300))} pages of notes!`;
+  if (words < 50000) return 'You’ve practically written a novella by voice!';
+  const books = Math.max(1, Math.floor(words / 50000));
+  return `You’ve written ${books} complete book${books === 1 ? '' : 's'}!`;
+}
 import { InsightsData, HistoryRecord } from '../types';
 import { WpmSpeedometer, WordMilestoneBar } from './MetricsVisuals';
 
@@ -22,7 +58,6 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
     return sum + h.formatted_text.trim().split(/\s+/).filter(Boolean).length;
   }, 0);
 
-  const totalChars = insights?.total_characters ?? history.reduce((sum, h) => sum + h.formatted_text.length, 0);
   const totalDurationSecs = insights?.total_duration_seconds ?? history.reduce((sum, h) => sum + (h.duration_seconds || 0), 0);
   const totalSessions = insights?.total_sessions ?? history.length;
 
@@ -173,10 +208,8 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
             <div className="text-xs font-semibold text-charcoal/70 dark:text-sage mb-2">
               Total Words Dictated
             </div>
-            <p className="text-xs text-charcoal/60 dark:text-cream/80 leading-relaxed mb-4">
-              {totalWords > 0
-                ? `${totalChars.toLocaleString()} characters recorded across ${totalSessions} dictations.`
-                : 'Your spoken words across all applications will appear here.'}
+            <p className="text-xs text-charcoal/70 dark:text-cream/85 font-medium leading-relaxed mb-4">
+              {getWordMilestoneQuip(totalWords)}
             </p>
           </div>
 
@@ -235,9 +268,9 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
         <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-base text-charcoal dark:text-cream">Desktop Applications Used</h3>
-              <span className="text-xs font-semibold text-darkTeal dark:text-cream bg-darkTeal/10 dark:bg-darkTeal/30 px-2.5 py-0.5 rounded-full border border-darkTeal/20 dark:border-darkTealBorder">
-                {appUsage.length} {appUsage.length === 1 ? 'App' : 'Apps'}
+              <h3 className="font-bold text-base text-charcoal dark:text-cream">Desktop usage</h3>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/65 dark:text-sage">
+                Total apps used | <span className="text-darkTeal dark:text-mint">{appUsage.length}</span>
               </span>
             </div>
 
@@ -248,23 +281,40 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
                 <p className="text-[11px] text-charcoal/60 dark:text-cream/70">Dictate into WhatsApp, Notes, Slack, or any app to see your breakdown.</p>
               </div>
             ) : (
-              <div className="space-y-3.5">
-                {appUsage.map((item, idx) => (
-                  <div key={idx} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-charcoal dark:text-cream">{item.app_name}</span>
-                      <span className="text-[10px] text-charcoal/70 dark:text-cream/80 font-mono">
-                        {item.word_count.toLocaleString()} words ({item.percentage > 0 && item.percentage < 1 ? '<1%' : `${Math.round(item.percentage)}%`})
-                      </span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-cream dark:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder overflow-hidden">
+              <div className="space-y-3">
+                {appUsage.slice(0, 6).map((item, idx) => {
+                  const Icon = getAppUsageIcon(item.app_name);
+                  const shade = BAR_SHADES[idx % BAR_SHADES.length];
+                  const pctLabel = item.percentage > 0 && item.percentage < 1 ? '<1%' : `${Math.round(item.percentage)}%`;
+                  const barWidth = Math.max(14, Math.min(100, item.percentage));
+                  return (
+                    <div key={item.app_name} className="flex items-center gap-2.5">
                       <div
-                        className="h-full rounded-full bg-darkTeal dark:bg-[#34A89E] transition-all duration-500"
-                        style={{ width: `${Math.max(5, item.percentage)}%` }}
-                      />
+                        className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealElevated border border-charcoal/12 flex items-center justify-center text-darkTeal dark:text-mint shrink-0"
+                        title={item.app_name}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="flex-1 min-w-0 flex items-center gap-2">
+                        <div
+                          className="h-7 rounded-lg flex items-center justify-center px-2 text-[10.5px] font-mono font-bold text-white transition-all duration-500 shrink-0 shadow-2xs"
+                          style={{
+                            width: `${barWidth}%`,
+                            minWidth: '40px',
+                            maxWidth: '68%',
+                            backgroundColor: shade,
+                          }}
+                          title={`${item.app_name}: ${item.word_count.toLocaleString()} words (${pctLabel})`}
+                        >
+                          {pctLabel}
+                        </div>
+                        <span className="text-[10.5px] font-mono font-bold uppercase tracking-wide text-charcoal/75 dark:text-cream/85 truncate">
+                          {item.word_count.toLocaleString()} {item.app_name}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
