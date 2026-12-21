@@ -537,17 +537,32 @@ export const CalendarClockWidget: React.FC = () => {
         const upcomingDates = dedupeMarkedDates(markedDates).filter((item) => item.dateStr >= localToday);
         if (upcomingDates.length === 0) return null;
         return (
-        <div className="bg-white dark:bg-darkTealSurface rounded-2xl p-3 border border-charcoal/15 dark:border-darkTealBorder shadow-xs space-y-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage flex items-center justify-between">
-            <span>Marked Deadlines & Events ({upcomingDates.length})</span>
-            <span className="text-[9px] text-charcoal/40 dark:text-sage/70">Device time synced</span>
+        <div className="bg-white dark:bg-darkTealSurface rounded-2xl p-4 border border-charcoal/15 dark:border-darkTealBorder shadow-xs space-y-2.5">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-charcoal/55 dark:text-sage flex items-center justify-between gap-2 px-0.5">
+            <span>Marked Deadlines &amp; Events ({upcomingDates.length})</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[9px] text-charcoal/45 dark:text-sage/70">Device time synced</span>
+              <button
+                type="button"
+                onClick={() => {
+                  persistMarkedDates([]);
+                  upcomingDates.forEach((u) => syncDateReminderToSqlite(u.dateStr, u.label, getDeviceTimeHHMM(), false));
+                }}
+                className="text-[9.5px] font-bold uppercase tracking-wide text-terracotta hover:underline cursor-pointer"
+                title="Remove all marked deadlines"
+              >
+                Clear all
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar">
+          <div className="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">
             {upcomingDates.map((item) => (
               <div
                 key={`${item.dateStr}-${item.label}`}
-                className="flex items-center justify-between p-2 rounded-xl bg-stone-50 dark:bg-darkTealSurface hover:bg-stone-100/80 dark:hover:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder text-xs transition-all"
+                onClick={() => setSelectedDateStr(item.dateStr)}
+                className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 dark:bg-darkTealSurface hover:bg-stone-100/80 dark:hover:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder text-xs transition-all cursor-pointer"
+                title="Click to edit this date and reminder time"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="w-2 h-2 rounded-full bg-terracotta shrink-0" />
@@ -567,11 +582,14 @@ export const CalendarClockWidget: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => handleDeleteMarked(item.dateStr, item.label)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteMarked(item.dateStr, item.label);
+                  }}
                   className="text-charcoal/40 dark:text-sage/60 hover:text-terracotta dark:hover:text-[#FF8A65] transition-colors p-1 cursor-pointer"
                   title="Remove marked date"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             ))}
