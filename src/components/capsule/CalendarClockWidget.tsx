@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { TimePicker } from './TimePicker';
+import { upsertReminderInSqlite } from '../../lib/sqliteStore';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Trash2, Tag, Clock, Plus, Check, Bell, BellOff } from 'lucide-react';
 
 interface MarkedDateItem {
@@ -158,6 +159,30 @@ export const CalendarClockWidget: React.FC = () => {
     } catch (e) {
       console.warn('Save marked dates failed:', e);
     }
+    // Persist active calendar event reminders to SQLite so the background Rust scheduler
+    // delivers a real native OS notification even when the Calendar tab is closed.
+    if (reminderEnabled && selectedDateStr) {
+      const [y, mo, d] = selectedDateStr.split('-').map((n) => parseInt(n, 10));
+      const [hh, mm] = (newReminderTime || '09:00').split(':').map((n) => parseInt(n, 10));
+      if (!Number.isNaN(y) && !Number.isNaN(mo) && !Number.isNaN(d)) {
+        const dueMs = new Date(y, mo - 1, d, Number.isNaN(hh) ? 9 : hh, Number.isNaN(mm) ? 0 : mm, 0, 0).getTime();
+        const now = Date.now();
+        upsertReminderInSqlite({
+          id: `cal_rem_${selectedDateStr}`,
+          title: newNoteText.trim() || 'Marked Milestone',
+          remind_at_ms: dueMs,
+          timezone: 'local',
+          status: 'scheduled',
+          recurrence: 'none',
+          linked_entity_type: 'calendar_date',
+          linked_entity_id: selectedDateStr,
+          source: 'calendar_ui',
+          created_at_ms: now,
+          updated_at_ms: now,
+          deleted_at_ms: null,
+        }).catch((err) => console.warn('SQLite calendar reminder save failed:', err));
+      }
+    }
   };
 
   const handleSaveNote = (e: React.FormEvent) => {
@@ -189,6 +214,30 @@ export const CalendarClockWidget: React.FC = () => {
       localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(updated));
     } catch (e) {
       console.warn('Save marked dates failed:', e);
+    }
+    // Persist active calendar event reminders to SQLite so the background Rust scheduler
+    // delivers a real native OS notification even when the Calendar tab is closed.
+    if (reminderEnabled && selectedDateStr) {
+      const [y, mo, d] = selectedDateStr.split('-').map((n) => parseInt(n, 10));
+      const [hh, mm] = (newReminderTime || '09:00').split(':').map((n) => parseInt(n, 10));
+      if (!Number.isNaN(y) && !Number.isNaN(mo) && !Number.isNaN(d)) {
+        const dueMs = new Date(y, mo - 1, d, Number.isNaN(hh) ? 9 : hh, Number.isNaN(mm) ? 0 : mm, 0, 0).getTime();
+        const now = Date.now();
+        upsertReminderInSqlite({
+          id: `cal_rem_${selectedDateStr}`,
+          title: newNoteText.trim() || 'Marked Milestone',
+          remind_at_ms: dueMs,
+          timezone: 'local',
+          status: 'scheduled',
+          recurrence: 'none',
+          linked_entity_type: 'calendar_date',
+          linked_entity_id: selectedDateStr,
+          source: 'calendar_ui',
+          created_at_ms: now,
+          updated_at_ms: now,
+          deleted_at_ms: null,
+        }).catch((err) => console.warn('SQLite calendar reminder save failed:', err));
+      }
     }
   };
 

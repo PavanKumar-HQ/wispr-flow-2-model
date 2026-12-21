@@ -311,9 +311,37 @@ fn extract_remind_before_mins(lower: &str) -> i64 {
     15
 }
 
-fn compute_meeting_reminder_epoch_ms(day_key: Option<&str>, time_str: Option<&str>, remind_before_mins: i64, now_ms: i64) -> i64 {
+/// Returns the system's current UTC offset in milliseconds (e.g. `+19_800_000` for IST +05:30).
+/// Falls back to `0` (UTC) if unavailable.
+fn local_tz_offset_ms() -> i64 {
+    #[cfg(unix)]
+    {
+        if let Ok(out) = std::process::Command::new("date").arg("+%z").output() {
+            if let Ok(s) = std::str::from_utf8(&out.stdout) {
+                let t = s.trim();
+                if t.len() == 5 {
+                    let sign: i64 = if t.starts_with('-') { -1 } else { 1 };
+                    if let (Ok(hh), Ok(mm)) = (t[1..3].parse::<i64>(), t[3..5].parse::<i64>()) {
+                        return sign * (hh * 60 + mm) * 60_000;
+                    }
+                }
+            }
+        }
+    }
+    0
+}
+
+fn compute_meeting_reminder_epoch_ms_with_offset(
+    day_key: Option<&str>,
+    time_str: Option<&str>,
+    remind_before_mins: i64,
+    now_ms: i64,
+    tz_offset_ms: i64,
+) -> i64 {
     let day_offset = if day_key == Some("tomorrow") { 1i64 } else { 0i64 };
-    let base_day_ms = now_ms - (now_ms % 86_400_000) + day_offset * 86_400_000;
+    // Compute local midnight by shifting into local wall-clock epoch, flooring to 86_400_000, then shifting back.
+    let local_now = now_ms + tz_offset_ms;
+    let local_midnight = local_now - local_now.rem_euclid(86_400_000) + day_offset * 86_400_000;
     let time_offset_ms = time_str
         .and_then(|ts| {
             let (h, m) = ts.split_once(':')?;
@@ -322,7 +350,12 @@ fn compute_meeting_reminder_epoch_ms(day_key: Option<&str>, time_str: Option<&st
             Some((hh * 60 + mm) * 60_000)
         })
         .unwrap_or(15 * 3_600_000);
-    (base_day_ms + time_offset_ms - remind_before_mins * 60_000).max(now_ms + 60_000)
+    let target_utc_ms = (local_midnight + time_offset_ms) - tz_offset_ms;
+    (target_utc_ms - remind_before_mins * 60_000).max(now_ms + 60_000)
+}
+
+fn compute_meeting_reminder_epoch_ms(day_key: Option<&str>, time_str: Option<&str>, remind_before_mins: i64, now_ms: i64) -> i64 {
+    compute_meeting_reminder_epoch_ms_with_offset(day_key, time_str, remind_before_mins, now_ms, local_tz_offset_ms())
 }
 
 pub fn execute_planned_action(
@@ -419,6 +452,15 @@ pub fn execute_planned_action(
             }
 
             let deleted = store.soft_delete_commitment(&target_id)?;
+            // Cancel any linked auto-reminder so it never fires after the meeting is cancelled.
+            if let Ok(rems) = store.list_reminders(false) {
+                for mut rem in rems.into_iter().filter(|r| r.linked_entity_id.as_deref() == Some(target_id.as_str())) {
+                    rem.status = "cancelled".to_string();
+                    rem.deleted_at_ms = Some(now);
+                    rem.updated_at_ms = now;
+                    let _ = store.upsert_reminder(&rem);
+                }
+            }
             // Independent verification: ensure it no longer appears in active commitments
             let still_active = store
                 .list_commitments(false)?
@@ -694,6 +736,21 @@ pub fn execute_planned_action(
             }
             item.updated_at_ms = now;
             store.upsert_commitment(&item)?;
+            // Keep any linked reminder in sync with the rescheduled meeting time (default 15 min before).
+            let new_remind_at = compute_meeting_reminder_epoch_ms(
+                item.day_key.as_deref(),
+                item.time_str.as_deref(),
+                15,
+                now,
+            );
+            if let Ok(rems) = store.list_reminders(false) {
+                for mut rem in rems.into_iter().filter(|r| r.linked_entity_id.as_deref() == Some(target_id.as_str())) {
+                    rem.remind_at_ms = new_remind_at;
+                    rem.status = "scheduled".to_string();
+                    rem.updated_at_ms = now;
+                    let _ = store.upsert_reminder(&rem);
+                }
+            }
             let verified = store
                 .list_commitments(false)?
                 .iter()
@@ -1133,6 +1190,41 @@ mod tests {
         assert!(rems[0].title.starts_with("15 min before:"));
         assert_eq!(extract_remind_before_mins("schedule sync at 4 pm"), 15);
         assert_eq!(extract_remind_before_mins("schedule sync at 4 pm remind me before 10 minutes"), 10);
+
+        // Verify local timezone math (IST +05:30): 3:00 PM IST on 2026-01-01 = 09:30 UTC;
+        // 15 min before = 09:15 UTC (not 14:45 UTC).
+        let ist_offset_ms = 5 * 3_600_000 + 30 * 60_000;
+        let jan1_00utc = 1_767_225_600_000i64; // 2026-01-01T00:00:00Z (05:30 IST)
+        let rem_utc = compute_meeting_reminder_epoch_ms_with_offset(
+            Some("today"),
+            Some("15:00"),
+            15,
+            jan1_00utc,
+            ist_offset_ms,
+        );
+        let expected_0915_utc = jan1_00utc + (9 * 60 + 15) * 60_000;
+        assert_eq!(rem_utc, expected_0915_utc, "Expected 09:15 UTC for 14:45 IST reminder");
+
+        // Cancelling the meeting (confirmed) must cancel its linked reminder.
+        let cancel_res = execute_planned_action(
+            PlannedAction::CancelMeeting {
+                target_id: meet_id.clone(),
+                title: "Satvik meeting".to_string(),
+            },
+            None,
+            true,
+            &mut ctx,
+            &store,
+        )
+        .unwrap();
+        assert!(cancel_res.verified);
+        let remaining_active_rems: Vec<_> = store
+            .list_reminders(false)
+            .unwrap()
+            .into_iter()
+            .filter(|r| r.linked_entity_id.as_deref() == Some(meet_id.as_str()))
+            .collect();
+        assert!(remaining_active_rems.is_empty(), "Cancelled meeting reminder must be removed");
         let _ = std::fs::remove_file(&path);
     }
 }

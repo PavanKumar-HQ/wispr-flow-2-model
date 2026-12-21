@@ -90,3 +90,27 @@ export async function upsertCommitmentInSqlite(commitment: SqliteCommitmentRecor
 export async function deleteCommitmentInSqlite(id: string): Promise<boolean> {
   return invoke<boolean>('delete_commitment_cmd', { id });
 }
+
+export interface SqliteReminderRecord {
+  id: string;
+  title: string;
+  remind_at_ms: number;
+  timezone: string;
+  status: string;
+  recurrence: string;
+  linked_entity_type: string | null;
+  linked_entity_id: string | null;
+  source: string;
+  created_at_ms: number;
+  updated_at_ms: number;
+  deleted_at_ms: number | null;
+}
+
+export async function listRemindersFromSqlite(): Promise<SqliteReminderRecord[]> {
+  await ensureLegacyMigrated();
+  return invoke<SqliteReminderRecord[]>('list_reminders_cmd');
+}
+
+export async function upsertReminderInSqlite(reminder: SqliteReminderRecord): Promise<void> {
+  await invoke('upsert_reminder_cmd', { reminder });
+}

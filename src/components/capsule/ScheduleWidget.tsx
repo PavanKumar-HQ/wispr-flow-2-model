@@ -5,6 +5,7 @@ import {
   listCommitmentsFromSqlite,
   upsertCommitmentInSqlite,
   deleteCommitmentInSqlite,
+  upsertReminderInSqlite,
   type SqliteCommitmentRecord,
 } from '../../lib/sqliteStore';
 import {
@@ -119,6 +120,23 @@ export const ScheduleWidget: React.FC = () => {
     upsertCommitmentInSqlite(toSqliteCommitment(newCommitment)).catch((e) =>
       console.warn('SQLite commitment upsert failed:', e)
     );
+    // Automatically schedule a linked 15-minute-before native OS reminder in SQLite.
+    const meetingStartMs = Date.now() + selectedDuration * 60000;
+    const remindAtMs = Math.max(Date.now() + 30000, meetingStartMs - 15 * 60000);
+    upsertReminderInSqlite({
+      id: `rem_for_${newCommitment.id}`,
+      title: `15 min before: ${newCommitment.title} (${newCommitment.timeStr})`,
+      remind_at_ms: remindAtMs,
+      timezone: 'local',
+      status: 'scheduled',
+      recurrence: 'none',
+      linked_entity_type: 'commitment',
+      linked_entity_id: newCommitment.id,
+      source: 'auto_meeting_reminder',
+      created_at_ms: Date.now(),
+      updated_at_ms: Date.now(),
+      deleted_at_ms: null,
+    }).catch((e) => console.warn('SQLite auto-reminder save failed:', e));
     if (localStorage.getItem('voxquest_sqlite_v2_migrated') !== '1') {
       try {
         localStorage.setItem('voxquest_saved_commitments', JSON.stringify(updated));
