@@ -214,7 +214,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       )}
 
       {/* 2. Interactive Voice Dictation Canvas */}
-      <div className="bg-darkTeal dark:bg-darkTealSurface text-cream border-2 border-darkTeal/40 dark:border-darkTealBorder rounded-2xl p-5 sm:p-6 shadow-md relative overflow-hidden space-y-4">
+      <div className="bg-gradient-to-br from-[#07514C] via-[#085E58] to-[#053D39] dark:from-darkTealSurface dark:to-darkTealCanvas text-cream border border-white/15 dark:border-darkTealBorder rounded-2xl p-5 sm:p-6 shadow-lg relative overflow-hidden space-y-4">
+        <div className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-amber/10 blur-3xl" />
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="space-y-1 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-2">
@@ -317,7 +318,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* Words Dictated */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder rounded-xl p-3 sm:p-3.5 shadow-xs transition-all cursor-pointer flex items-center gap-3"
+          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder rounded-xl p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center gap-3"
         >
           <div className="p-2 rounded-lg bg-[#EAF2F1] dark:bg-darkTealElevated border border-[#07514C]/20 dark:border-darkTealBorder shadow-xs">
             <FileText className="w-4 h-4 text-[#07514C] dark:text-mint" />
@@ -333,7 +334,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* Speed */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder rounded-xl p-3 sm:p-3.5 shadow-xs transition-all cursor-pointer flex items-center gap-3"
+          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 border-t-2 border-t-amber dark:border-darkTealBorder rounded-xl p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center gap-3"
         >
           <div className="p-2 rounded-lg bg-amber/20 dark:bg-amber/30 text-charcoal dark:text-amber border border-amber/40">
             <Gauge className="w-4 h-4" />
@@ -351,7 +352,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* Daily Streak */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 dark:border-darkTealBorder rounded-xl p-3 sm:p-3.5 shadow-xs transition-all cursor-pointer flex items-center gap-3"
+          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 border-t-2 border-t-terracotta dark:border-darkTealBorder rounded-xl p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center gap-3"
         >
           <div className="p-2 rounded-lg bg-terracotta/15 dark:bg-terracotta/25 text-terracotta dark:text-[#FF8A65] border border-terracotta/30">
             <Flame className="w-4 h-4 fill-terracotta" />

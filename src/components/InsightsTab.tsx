@@ -126,7 +126,7 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
       {/* Top 3 Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Card 1: Words Per Minute */}
-        <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 border-t-2 border-t-amber dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-3xl font-extrabold text-charcoal dark:text-cream tracking-tight font-mono">
@@ -161,7 +161,7 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
         </div>
 
         {/* Card 2: Total Words & Characters */}
-        <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-3xl font-extrabold text-charcoal dark:text-cream tracking-tight font-mono">
@@ -196,7 +196,7 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
         </div>
 
         {/* Card 3: Time Saved */}
-        <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 border-t-2 border-t-emerald-600 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-3xl font-extrabold text-charcoal dark:text-cream tracking-tight font-mono">
