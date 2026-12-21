@@ -85,34 +85,30 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
 
   const streakDays = insights?.streak_days ?? computeFallbackStreak();
 
-  // Build calendar-aligned 26-week (6-month) grid (Row 0 = Sun ... Row 6 = Sat)
-  const anchorDate = new Date(today);
-  anchorDate.setDate(anchorDate.getDate() + monthOffset * 182);
-  const anchorSunIdx = anchorDate.getDay(); // Sun=0 .. Sat=6
-  const gridEndSaturday = new Date(anchorDate);
-  gridEndSaturday.setDate(anchorDate.getDate() + (6 - anchorSunIdx));
-  const gridStartSunday = new Date(gridEndSaturday);
-  gridStartSunday.setDate(gridEndSaturday.getDate() - (26 * 7 - 1));
-
-  const weeks: Array<{ monthLabel: string | null; days: Date[] }> = [];
-  let lastMonthSeen = -1;
-  for (let w = 0; w < 26; w++) {
-    const days: Date[] = [];
-    let monthLabel: string | null = null;
-    for (let r = 0; r < 7; r++) {
-      const cell = new Date(gridStartSunday);
-      cell.setDate(gridStartSunday.getDate() + w * 7 + r);
-      days.push(cell);
-      if (cell.getDate() === 1 || (w === 0 && r === 0)) {
-        const m = cell.getMonth();
-        if (m !== lastMonthSeen) {
-          monthLabel = cell.toLocaleDateString('default', { month: 'short' });
-          lastMonthSeen = m;
-        }
+  // Build exact 1-month calendar grid (Row 0 = Sun ... Col 6 = Sat)
+  const viewMonthDate = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+  const viewYear = viewMonthDate.getFullYear();
+  const viewMonth = viewMonthDate.getMonth();
+  const firstWeekday = viewMonthDate.getDay(); // 0=Sun..6=Sat
+  const daysInViewMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const viewMonthLabel = viewMonthDate.toLocaleDateString('default', { month: 'long', year: 'numeric' });
+  const monthCells: Array<Date | null> = [];
+  for (let i = 0; i < firstWeekday; i++) monthCells.push(null);
+  for (let d = 1; d <= daysInViewMonth; d++) monthCells.push(new Date(viewYear, viewMonth, d));
+  const monthStats = monthCells.reduce(
+    (acc, d) => {
+      if (!d) return acc;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const a = dailyActivity.get(key);
+      if (a) {
+        acc.sessions += a.count;
+        acc.words += a.words;
+        acc.activeDays += 1;
       }
-    }
-    weeks.push({ monthLabel, days });
-  }
+      return acc;
+    },
+    { sessions: 0, words: 0, activeDays: 0 }
+  );
 
   return (
     <div className="space-y-6 animate-fadeIn select-none">
@@ -298,121 +294,116 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
                   Activity Calendar
                 </h3>
                 <p className="text-xs text-charcoal/60 dark:text-cream/80 mt-0.5">
-                  {totalSessions} {totalSessions === 1 ? 'dictation' : 'dictations'} contributed · 6-month view
+                  {monthStats.sessions} {monthStats.sessions === 1 ? 'dictation' : 'dictations'} · {monthStats.words.toLocaleString()} words · {monthStats.activeDays} active {monthStats.activeDays === 1 ? 'day' : 'days'}
                 </p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
-                <span className="text-xs font-semibold text-charcoal dark:text-cream bg-cream dark:bg-darkTealElevated px-2.5 py-1 rounded-full border border-charcoal/15 dark:border-darkTealBorder">
-                  Today: {today.toLocaleDateString('default', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                </span>
                 <span className="text-xs font-semibold text-darkTeal dark:text-mint bg-darkTeal/10 dark:bg-darkTeal/30 px-2.5 py-1 rounded-full border border-darkTeal/20 dark:border-darkTealBorder">
                   {streakDays} Day Streak
                 </span>
               </div>
             </div>
 
-            {/* Period navigation */}
-            <div className="flex items-center justify-between text-xs text-charcoal/60 dark:text-cream/60 mb-2 pt-1">
+            {/* Single-month navigation */}
+            <div className="flex items-center justify-between gap-2 text-xs mb-3 pt-1">
               <button
+                type="button"
                 onClick={() => setMonthOffset((prev) => prev - 1)}
-                className="p-1.5 rounded-lg border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealCanvas hover:bg-neutral-50 dark:hover:bg-darkTealElevated text-charcoal dark:text-cream shadow-xs active:scale-95 transition-all cursor-pointer"
-                title="Previous 6 months"
-                aria-label="Previous 6 months"
+                className="p-1.5 rounded-lg border border-charcoal/20 dark:border-darkTealBorder bg-stone-50 dark:bg-darkTealCanvas hover:border-darkTeal hover:bg-stone-100 text-charcoal dark:text-cream shadow-2xs active:scale-95 transition-all cursor-pointer"
+                title="Previous month"
+                aria-label="Previous month"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-semibold text-charcoal/75 dark:text-cream/80">
-                {gridStartSunday.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' })} –{' '}
-                {gridEndSaturday.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' })}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-extrabold text-darkTeal dark:text-cream">
+                  {viewMonthLabel}
+                </span>
+                {monthOffset !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setMonthOffset(0)}
+                    className="px-2 py-0.5 rounded-lg border border-charcoal/20 bg-stone-50 hover:border-darkTeal text-[10px] font-bold text-darkTeal cursor-pointer"
+                  >
+                    Today
+                  </button>
+                )}
+              </div>
               <button
+                type="button"
                 onClick={() => setMonthOffset((prev) => Math.min(0, prev + 1))}
                 disabled={monthOffset >= 0}
-                className="p-1.5 rounded-lg border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealCanvas hover:bg-neutral-50 dark:hover:bg-darkTealElevated text-charcoal dark:text-cream shadow-xs active:scale-95 transition-all disabled:opacity-30 disabled:hover:bg-white dark:disabled:hover:bg-darkTealCanvas cursor-pointer"
-                title="Next 6 months"
-                aria-label="Next 6 months"
+                className="p-1.5 rounded-lg border border-charcoal/20 dark:border-darkTealBorder bg-stone-50 dark:bg-darkTealCanvas hover:border-darkTeal hover:bg-stone-100 text-charcoal dark:text-cream shadow-2xs active:scale-95 transition-all disabled:opacity-30 cursor-pointer"
+                title="Next month"
+                aria-label="Next month"
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Calendar-Synced Activity Heatmap Grid (26 Weeks × 7 Days: Sun–Sat) */}
-            <div className="overflow-x-auto py-2">
-              <div className="inline-flex flex-col gap-2 min-w-full">
-                {/* Column-Aligned Month Labels */}
-                <div className="flex items-center gap-1.5 pl-9">
-                  {weeks.map((wk, wIdx) => (
-                    <div key={wIdx} className="w-[20px] text-[10px] font-bold text-charcoal/70 dark:text-sage shrink-0 whitespace-nowrap overflow-visible">
-                      {wk.monthLabel || ''}
+            {/* Clean 1-Month Activity Grid (Sun–Sat, zero horizontal scroll) */}
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-extrabold uppercase tracking-wider text-charcoal/55 dark:text-sage pb-1 border-b border-charcoal/10 dark:border-darkTealBorder">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  <span key={d}>{d}</span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {monthCells.map((cellDate, idx) => {
+                  if (!cellDate) {
+                    return <div key={`empty-${idx}`} className="h-10 rounded-xl" />;
+                  }
+                  const isFuture = cellDate > today;
+                  const isToday = cellDate.getTime() === today.getTime();
+                  const dateKey = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`;
+                  const activity = dailyActivity.get(dateKey);
+
+                  let cellBg = 'bg-stone-50 dark:bg-darkTealElevated border-charcoal/12 text-charcoal/70 dark:text-sage';
+                  if (isFuture) {
+                    cellBg = 'bg-transparent border-dashed border-charcoal/15 dark:border-darkTealBorder text-charcoal/30 dark:text-sage/30';
+                  } else if (activity && activity.count > 0) {
+                    if (activity.count >= 8 || activity.words >= 150) {
+                      cellBg = 'bg-[#216e39] border-[#216e39] text-white';
+                    } else if (activity.count >= 5 || activity.words >= 70) {
+                      cellBg = 'bg-[#30a14e] border-[#30a14e] text-white';
+                    } else if (activity.count >= 2 || activity.words >= 25) {
+                      cellBg = 'bg-[#40c463] border-[#30a14e]/40 text-charcoal font-extrabold';
+                    } else {
+                      cellBg = 'bg-[#9be9a8] border-[#40c463]/40 text-charcoal font-bold';
+                    }
+                  }
+
+                  const todayRing = isToday
+                    ? 'ring-2 ring-amber-500 dark:ring-amber-400 font-extrabold'
+                    : '';
+
+                  const formattedDate = cellDate.toLocaleDateString('default', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  });
+                  const title = isFuture
+                    ? `${formattedDate}`
+                    : activity && activity.count > 0
+                    ? `${isToday ? 'Today · ' : ''}${activity.count} dictation${activity.count > 1 ? 's' : ''} (${activity.words.toLocaleString()} words) on ${formattedDate}`
+                    : `${isToday ? 'Today · ' : ''}No dictations on ${formattedDate}`;
+
+                  return (
+                    <div
+                      key={dateKey}
+                      className={`h-10 rounded-xl border flex flex-col items-center justify-center leading-none transition-transform hover:scale-105 cursor-pointer ${cellBg} ${todayRing}`}
+                      title={title}
+                    >
+                      <span className="text-xs font-mono font-bold">{cellDate.getDate()}</span>
+                      {activity && activity.count > 0 && (
+                        <span className="text-[8.5px] font-mono opacity-85 mt-0.5">
+                          {activity.count}
+                        </span>
+                      )}
                     </div>
-                  ))}
-                </div>
-
-                <div className="flex gap-2">
-                  {/* All 7 Days of Week (Sunday to Saturday) */}
-                  <div className="sticky left-0 z-10 bg-white dark:bg-darkTealSurface grid grid-rows-7 gap-1.5 text-[10px] text-charcoal/70 dark:text-sage/90 font-mono font-semibold select-none w-7 shrink-0 pr-1">
-                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                      <span key={d} className="h-[20px] leading-[20px] text-right">
-                        {d}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* 26 Columns × 7 Rows */}
-                  <div className="flex gap-1.5">
-                    {weeks.map((wk, wIdx) => (
-                      <div key={wIdx} className="grid grid-rows-7 gap-1.5">
-                        {wk.days.map((cellDate, rIdx) => {
-                          const isFuture = cellDate > today;
-                          const isToday = cellDate.getTime() === today.getTime();
-                          const dateKey = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`;
-                          const activity = dailyActivity.get(dateKey);
-
-                          let cellBg = 'bg-[#ebedf0] dark:bg-darkTealElevated text-charcoal/55 dark:text-sage/60';
-                          if (isFuture) {
-                            cellBg = 'bg-transparent border border-dashed border-charcoal/15 dark:border-darkTealBorder text-charcoal/30 dark:text-sage/30';
-                          } else if (activity && activity.count > 0) {
-                            if (activity.count >= 8 || activity.words >= 150) {
-                              cellBg = 'bg-[#216e39] text-white/95';
-                            } else if (activity.count >= 5 || activity.words >= 70) {
-                              cellBg = 'bg-[#30a14e] text-white/95';
-                            } else if (activity.count >= 2 || activity.words >= 25) {
-                              cellBg = 'bg-[#40c463] text-charcoal font-bold';
-                            } else {
-                              cellBg = 'bg-[#9be9a8] text-charcoal font-semibold';
-                            }
-                          }
-
-                          const todayRing = isToday
-                            ? 'ring-2 ring-amber-500 dark:ring-amber-400 ring-offset-1 dark:ring-offset-darkTealSurface font-extrabold'
-                            : '';
-
-                          const formattedDate = cellDate.toLocaleDateString('default', {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          });
-                          const title = isFuture
-                            ? `${formattedDate}`
-                            : activity && activity.count > 0
-                            ? `${isToday ? 'Today · ' : ''}${activity.count} dictation${activity.count > 1 ? 's' : ''} (${activity.words.toLocaleString()} words) on ${formattedDate}`
-                            : `${isToday ? 'Today · ' : ''}No dictations on ${formattedDate}`;
-
-                          return (
-                            <div
-                              key={rIdx}
-                              className={`w-[20px] h-[20px] rounded-[4px] flex items-center justify-center text-[9.5px] font-mono leading-none ${cellBg} ${todayRing} transition-transform hover:scale-115 cursor-pointer`}
-                              title={title}
-                            >
-                              {cellDate.getDate()}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             </div>
           </div>
