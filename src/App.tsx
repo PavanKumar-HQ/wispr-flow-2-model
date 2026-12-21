@@ -15,7 +15,6 @@ import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
 import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic } from 'lucide-react';
 import { UserGuideModal } from './components/UserGuideModal';
-import { AppSplash } from './components/AppSplash';
 
 import SaralApp from './saral/App';
 import { applyTheme } from './lib/theme';
@@ -976,78 +975,101 @@ export default function App() {
     { id: 'settings', label: 'Settings', icon: SettingsIcon },
   ];
 
+  const navGroups = [
+    {
+      heading: 'Workspace',
+      ids: ['home', 'meetings', 'utilities'],
+    },
+    {
+      heading: 'Intelligence',
+      ids: ['train', 'dictionary', 'models'],
+    },
+    {
+      heading: 'Activity',
+      ids: ['insights', 'history', 'settings'],
+    },
+  ];
+
   const mobilePrimaryIds = ['home', 'meetings', 'utilities', 'dictionary'];
 
   return (
-    <div className="flex flex-col md:flex-row h-screen bg-cream dark:bg-darkTealCanvas text-charcoal dark:text-cream overflow-hidden font-sans">
-      {!isOverlayWindow && !isPillOnlyWindow && !isCompanionWindow && <AppSplash />}
-      {/* Desktop Left Sidebar (hidden on mobile and in full-bleed Saral workspace) */}
+    <div className="flex flex-col md:flex-row h-screen bg-[#F8F7F3] dark:bg-darkTealCanvas text-[#1A1D1B] dark:text-cream overflow-hidden font-sans">
+      {/* Desktop Left Sidebar — Light Editorial (Granola / Notion feel) */}
       {!isFullWorkspace && (
-      <aside className="hidden md:flex relative z-50 w-60 bg-[#E9E9E1] dark:bg-darkTealSurface border-r border-[#CFCFC2] dark:border-darkTealBorder flex-col justify-between p-3.5 select-none shrink-0 h-full transition-all shadow-[1px_0_0_rgba(255,255,255,0.45)]">
-        <div className="space-y-5">
-          {/* Logo / Brand Header */}
-          <div className="flex items-center justify-start gap-2.5 px-2.5 py-2 rounded-2xl bg-white/70 dark:bg-darkTealElevated/60 border border-charcoal/10 dark:border-darkTealBorder shadow-2xs">
-            <Mascot size={32} />
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-sm text-darkTeal dark:text-white tracking-wide">VOXQUEST</span>
-                <span className="w-2 h-2 rounded-full bg-amber animate-pulse" />
-              </div>
-              <div className="text-[10px] font-semibold text-charcoal/55 dark:text-sage leading-tight truncate">
-                Local Voice Studio
+      <aside className="hidden md:flex relative z-50 w-58 bg-[#F2F1EC] dark:bg-darkTealSurface border-r border-[#E4E2DA] dark:border-darkTealBorder flex-col justify-between p-3.5 select-none shrink-0 h-full">
+        <div className="space-y-5 overflow-y-auto no-scrollbar">
+          {/* Editorial Wordmark */}
+          <div className="flex items-center justify-between px-2 pt-1.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Mascot size={28} />
+              <div className="min-w-0">
+                <div className="text-[13px] font-extrabold text-[#1A1D1B] dark:text-white tracking-[0.06em]">
+                  VOXQUEST
+                </div>
+                <div className="text-[10px] font-medium text-[#666B66] dark:text-sage leading-tight truncate">
+                  Local Voice Studio
+                </div>
               </div>
             </div>
+            <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" title="100% Offline" />
           </div>
 
-          {/* Navigation Links */}
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id as any)}
-                  title={item.label}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all relative cursor-pointer border ${isActive
-                    ? 'bg-darkTeal dark:bg-[#0D6E67] text-white shadow-sm border-darkTeal dark:border-[#34A89E]/40'
-                    : 'border-transparent text-charcoal/85 hover:text-darkTeal hover:bg-white/60 hover:border-charcoal/10 dark:text-[#DFDFD4] dark:hover:text-white dark:hover:bg-white/10'
-                    }`}
-                >
-                  {isActive && (
-                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-amber" />
-                  )}
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber' : 'text-charcoal/70 dark:text-[#DFDFD4]/80'}`} />
-                    <span>{item.label}</span>
-                  </div>
-                  {item.badge && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber text-charcoal font-bold shadow-xs">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          {/* Grouped Editorial Navigation */}
+          <nav className="space-y-4">
+            {navGroups.map((group) => (
+              <div key={group.heading} className="space-y-0.5">
+                <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#7A7F7A] dark:text-sage/70">
+                  {group.heading}
+                </div>
+                {group.ids.map((gid) => {
+                  const item = navItems.find((n) => n.id === gid);
+                  if (!item) return null;
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id as any)}
+                      title={item.label}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-[12.5px] transition-all relative cursor-pointer border ${
+                        isActive
+                          ? 'bg-white dark:bg-[#0D6E67] text-darkTeal dark:text-white font-bold border-[#E2E0D7] dark:border-[#34A89E]/40 shadow-[0_1px_2px_rgba(26,29,27,0.06)]'
+                          : 'border-transparent text-[#454A45] hover:text-[#1A1D1B] hover:bg-black/[0.035] font-medium dark:text-[#DFDFD4] dark:hover:text-white dark:hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-darkTeal dark:text-amber' : 'text-[#6C726C] dark:text-[#DFDFD4]/80'}`} />
+                        <span>{item.label}</span>
+                      </div>
+                      {item.badge && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber text-charcoal font-bold">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 
         {/* Sidebar Footer */}
-        <div className="space-y-2 pt-3 border-t border-charcoal/15 dark:border-darkTealBorder">
+        <div className="space-y-1.5 pt-3 border-t border-[#E4E2DA] dark:border-darkTealBorder">
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-2xs active:scale-95 cursor-pointer"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[#DFDDD4] dark:border-darkTealBorder bg-white dark:bg-darkTealElevated text-[#1A1D1B] dark:text-cream hover:border-darkTeal/40 hover:text-darkTeal transition-all shadow-[0_1px_2px_rgba(26,29,27,0.04)] cursor-pointer"
             title="Open VoxQuest User Guide"
           >
-            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+            <HelpCircle className="w-3.5 h-3.5 shrink-0 text-darkTeal" />
             <span>User Guide</span>
           </button>
 
           <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={() => safeInvoke('center_pill_window')}
-              className="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-bold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-2xs active:scale-95 cursor-pointer"
+              className="flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-semibold rounded-xl border border-[#DFDDD4] dark:border-darkTealBorder bg-white dark:bg-darkTealElevated text-[#1A1D1B] dark:text-cream hover:border-darkTeal/40 hover:text-darkTeal transition-all cursor-pointer"
               title="Summon the floating pill to the front of your screen"
             >
               <LocateFixed className="w-3.5 h-3.5 shrink-0" />
@@ -1056,7 +1078,7 @@ export default function App() {
 
             <button
               onClick={() => safeInvoke('show_companion_window')}
-              className="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-bold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-2xs active:scale-95 cursor-pointer"
+              className="flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-semibold rounded-xl border border-[#DFDDD4] dark:border-darkTealBorder bg-white dark:bg-darkTealElevated text-[#1A1D1B] dark:text-cream hover:border-darkTeal/40 hover:text-darkTeal transition-all cursor-pointer"
               title="Summon VoxBot desktop companion"
             >
               <Bot className="w-3.5 h-3.5 shrink-0 text-amber" />
@@ -1064,9 +1086,9 @@ export default function App() {
             </button>
           </div>
 
-          <div className="flex px-1 items-center justify-between text-[10px] text-charcoal/70 dark:text-sage font-medium">
+          <div className="flex px-1 pt-0.5 items-center justify-between text-[10px] text-[#7A7F7A] dark:text-sage font-medium">
             <span className="flex items-center gap-1 font-semibold text-darkTeal dark:text-cream">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" /> 100% Offline
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" /> On-device
             </span>
             <span className="font-mono">v0.1.0</span>
           </div>
@@ -1076,7 +1098,7 @@ export default function App() {
 
       {/* Mobile Top Bar (hidden on desktop and inside full-bleed Saral workspace) */}
       {!isFullWorkspace && (
-        <header className="md:hidden shrink-0 h-13 px-4 bg-[#EBEBE4] dark:bg-darkTealSurface border-b border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-between gap-2 select-none">
+        <header className="md:hidden shrink-0 h-13 px-4 bg-[#F2F1EC] dark:bg-darkTealSurface border-b border-[#E4E2DA] dark:border-darkTealBorder flex items-center justify-between gap-2 select-none">
           <div className="flex items-center gap-2 min-w-0">
             <Mascot size={26} />
             <span className="font-extrabold text-sm text-darkTeal dark:text-white tracking-wide truncate">
@@ -1109,7 +1131,7 @@ export default function App() {
       )}
 
       {/* Main Tab Content (Full-bleed in Saral workspace; fluid padded container otherwise) */}
-      <main className={isFullWorkspace ? 'flex-1 flex flex-col overflow-hidden bg-cream dark:bg-darkTealCanvas' : 'flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-4 pb-20 sm:px-6 sm:py-6 md:px-8 md:py-8 md:pb-8 bg-cream dark:bg-darkTealCanvas'}>
+      <main className={isFullWorkspace ? 'flex-1 flex flex-col overflow-hidden bg-[#F8F7F3] dark:bg-darkTealCanvas' : 'flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-4 pb-20 sm:px-6 sm:py-6 md:px-10 md:py-8 md:pb-10 bg-[#F8F7F3] dark:bg-darkTealCanvas'}>
         {isFullWorkspace && (
           <header className="shrink-0 h-10 px-4 bg-[#EBEBE4] dark:bg-darkTealSurface border-b border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-between gap-2">
             <button
