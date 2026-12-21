@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { VoxQuestLogo } from './VoxQuestLogo';
 
 /**
- * Minimal 5-bar voice waveform launch reveal (~650ms, no mascot box, no progress bar).
+ * Smooth Liquid Glass launch reveal (~900ms) with subtle breathing halo and crisp wordmark.
  */
 export const AppSplash: React.FC = () => {
-  const [phase, setPhase] = useState<'visible' | 'fading' | 'done'>('visible');
+  const [phase, setPhase] = useState<'enter' | 'fading' | 'done'>('enter');
 
   useEffect(() => {
-    const fadeTimer = setTimeout(() => setPhase('fading'), 480);
-    const doneTimer = setTimeout(() => setPhase('done'), 780);
+    const fadeTimer = setTimeout(() => setPhase('fading'), 650);
+    const doneTimer = setTimeout(() => setPhase('done'), 1000);
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(doneTimer);
@@ -17,30 +18,24 @@ export const AppSplash: React.FC = () => {
 
   if (phase === 'done') return null;
 
-  const delays = [0, 90, 180, 90, 0];
-  const heights = [20, 32, 42, 32, 20];
-
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#DFDFD4] transition-opacity duration-300 ease-out select-none ${
-        phase === 'fading' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#DFDFD4]/95 backdrop-blur-xl transition-all duration-350 ease-out select-none ${
+        phase === 'fading' ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >
-      <div className="flex flex-col items-center gap-4">
-        <div className="flex items-center gap-1.5 h-12">
-          {heights.map((h, i) => (
-            <span
-              key={i}
-              className="w-1.5 rounded-full bg-darkTeal vq-wave-bar"
-              style={{
-                height: `${h}px`,
-                animationDelay: `${delays[i]}ms`,
-              }}
-            />
-          ))}
+      <div className="relative flex flex-col items-center gap-4">
+        <div className="relative flex items-center justify-center">
+          <span
+            className="absolute w-24 h-24 rounded-full bg-darkTeal/12 blur-2xl animate-pulse"
+          />
+          <div className="relative drop-shadow-[0_12px_24px_rgba(7,81,76,0.28)] animate-fadeIn">
+            <VoxQuestLogo size={64} />
+          </div>
         </div>
-        <span className="text-sm font-extrabold tracking-[0.2em] text-darkTeal">
+
+        <span className="text-base font-extrabold tracking-[0.26em] text-darkTeal pl-1 animate-fadeIn">
           VOXQUEST
         </span>
       </div>

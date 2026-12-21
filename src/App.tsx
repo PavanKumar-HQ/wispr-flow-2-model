@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { safeInvoke, safeListen, isNativeTauri } from './lib/ipc';
 import { Mascot } from './components/Mascot';
+import { VoxQuestLogo } from './components/VoxQuestLogo';
 import { FloatingPill } from './components/FloatingPill';
 import { DesktopCompanion } from './components/DesktopCompanion';
 import { HomeTab } from './components/HomeTab';
@@ -1000,18 +1001,13 @@ export default function App() {
       {!isFullWorkspace && (
       <aside className="hidden md:flex relative z-50 w-48 lg:w-52 xl:w-60 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex-col justify-between p-3 lg:p-3.5 select-none shrink-0 h-full transition-all">
         <div className="space-y-4 overflow-y-auto no-scrollbar min-h-0 flex-1">
-          {/* Editorial Wordmark */}
+          {/* Brand Wordmark */}
           <div className="flex items-center justify-between px-1.5 pt-1">
             <div className="flex items-center gap-2.5 min-w-0">
-              <Mascot size={28} />
-              <div className="min-w-0">
-                <div className="text-[13px] font-extrabold text-darkTeal dark:text-white tracking-[0.06em] truncate">
-                  VOXQUEST
-                </div>
-                <div className="text-[10px] font-medium text-[#5C5F5C] dark:text-sage leading-tight truncate">
-                  Local Voice Studio
-                </div>
-              </div>
+              <VoxQuestLogo size={32} className="drop-shadow-[0_4px_10px_rgba(7,81,76,0.22)]" />
+              <span className="text-[14px] font-extrabold text-darkTeal dark:text-white tracking-[0.1em] truncate">
+                VOXQUEST
+              </span>
             </div>
             <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" title="100% Offline" />
           </div>
@@ -1109,8 +1105,8 @@ export default function App() {
       {!isFullWorkspace && (
         <header className="md:hidden shrink-0 h-13 px-4 bg-[#EBEBE4] dark:bg-darkTealSurface border-b border-[#D1D1C5] dark:border-darkTealBorder flex items-center justify-between gap-2 select-none">
           <div className="flex items-center gap-2 min-w-0">
-            <Mascot size={26} />
-            <span className="font-extrabold text-sm text-darkTeal dark:text-white tracking-wide truncate">
+            <VoxQuestLogo size={28} />
+            <span className="font-extrabold text-sm text-darkTeal dark:text-white tracking-[0.08em] truncate">
               VOXQUEST
             </span>
             <span className="text-[11px] font-semibold text-charcoal/60 dark:text-sage truncate">
