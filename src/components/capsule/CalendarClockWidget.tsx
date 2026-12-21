@@ -313,18 +313,18 @@ export const CalendarClockWidget: React.FC = () => {
             <span className="text-xs font-bold text-darkTeal dark:text-cream">{currentMonthLabel}</span>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleTodayClick}
-              className="px-2 py-0.5 text-[10px] font-bold rounded-lg bg-stone-100 dark:bg-darkTealSurface hover:bg-stone-200 dark:hover:bg-darkTealElevated text-charcoal/80 dark:text-cream transition-all cursor-pointer border border-transparent dark:border-darkTealBorder"
+              className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-stone-50 dark:bg-darkTealSurface hover:bg-stone-100 hover:border-darkTeal dark:hover:bg-darkTealElevated text-darkTeal dark:text-cream transition-all cursor-pointer border border-charcoal/20 dark:border-darkTealBorder shadow-2xs"
             >
               Today
             </button>
             <button
               type="button"
               onClick={handlePrevMonth}
-              className="p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-darkTealElevated text-charcoal/70 dark:text-cream transition-all cursor-pointer"
+              className="p-1.5 rounded-lg bg-stone-50 dark:bg-darkTealSurface border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal hover:bg-stone-100 dark:hover:bg-darkTealElevated text-charcoal/80 dark:text-cream transition-all cursor-pointer shadow-2xs"
               aria-label="Previous Month"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -332,7 +332,7 @@ export const CalendarClockWidget: React.FC = () => {
             <button
               type="button"
               onClick={handleNextMonth}
-              className="p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-darkTealElevated text-charcoal/70 dark:text-cream transition-all cursor-pointer"
+              className="p-1.5 rounded-lg bg-stone-50 dark:bg-darkTealSurface border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal hover:bg-stone-100 dark:hover:bg-darkTealElevated text-charcoal/80 dark:text-cream transition-all cursor-pointer shadow-2xs"
               aria-label="Next Month"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -341,23 +341,23 @@ export const CalendarClockWidget: React.FC = () => {
         </div>
 
         {/* Calendar Grid */}
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           {/* Day of Week Header */}
-          <div className="grid grid-cols-7 text-center text-[10px] font-bold text-charcoal/80 dark:text-sage uppercase">
-            <span>Su</span>
-            <span>Mo</span>
-            <span>Tu</span>
-            <span>We</span>
-            <span>Th</span>
-            <span>Fr</span>
-            <span>Sa</span>
+          <div className="grid grid-cols-7 text-center text-[10px] font-extrabold tracking-wider text-charcoal/55 dark:text-sage uppercase py-1 border-b border-charcoal/10 dark:border-darkTealBorder">
+            <span>Sun</span>
+            <span>Mon</span>
+            <span>Tue</span>
+            <span>Wed</span>
+            <span>Thu</span>
+            <span>Fri</span>
+            <span>Sat</span>
           </div>
 
           {/* Days */}
-          <div className="grid grid-cols-7 gap-1 text-center">
+          <div className="grid grid-cols-7 gap-1.5 text-center pt-0.5">
             {calendarDays.map((cell, idx) => {
               if (!cell) {
-                return <div key={`empty-${idx}`} className="h-7" />;
+                return <div key={`empty-${idx}`} className="h-9" />;
               }
               const isToday = cell.iso === todayIso;
               const isSelected = cell.iso === selectedDateStr;
@@ -368,14 +368,14 @@ export const CalendarClockWidget: React.FC = () => {
                   key={cell.iso}
                   type="button"
                   onClick={() => setSelectedDateStr(cell.iso)}
-                  className={`h-7 rounded-lg text-xs font-bold transition-all relative flex flex-col items-center justify-center cursor-pointer ${
+                  className={`h-9 rounded-xl text-xs font-bold transition-all relative flex flex-col items-center justify-center cursor-pointer border ${
                     isSelected
-                      ? 'bg-darkTeal dark:bg-darkTealAccent text-white shadow-xs font-extrabold ring-2 ring-darkTeal/40'
+                      ? 'bg-darkTeal dark:bg-darkTealAccent text-white border-darkTeal shadow-sm font-extrabold ring-2 ring-darkTeal/25'
                       : isMarked
-                      ? 'bg-terracotta/20 dark:bg-terracotta/30 text-terracotta dark:text-[#FF8A65] font-extrabold border border-terracotta/40'
+                      ? 'bg-terracotta/15 dark:bg-terracotta/25 text-terracotta dark:text-[#FF8A65] font-extrabold border-terracotta/45'
                       : isToday
-                      ? 'bg-stone-100 dark:bg-darkTealElevated text-darkTeal dark:text-cream border border-darkTeal/40'
-                      : 'hover:bg-stone-100 dark:hover:bg-darkTealElevated text-charcoal dark:text-cream font-bold'
+                      ? 'bg-darkTeal/10 dark:bg-darkTealElevated text-darkTeal dark:text-amber border-darkTeal/40 font-extrabold'
+                      : 'bg-stone-50/70 dark:bg-darkTealCanvas/40 border-charcoal/10 dark:border-darkTealBorder hover:bg-stone-100 hover:border-darkTeal/40 text-charcoal dark:text-cream'
                   }`}
                   title={`${cell.iso}${isMarked ? ' (Marked Milestone)' : ''}`}
                 >

@@ -730,36 +730,72 @@ export const MeetingAssistantTab: React.FC = () => {
               )}
 
               {visibleUtterances.length === 0 ? (
-                <div className="py-16 text-center space-y-2">
-                  <Mic className="w-7 h-7 text-charcoal/25 dark:text-sage/40 mx-auto" />
-                  <p className="text-sm font-semibold text-charcoal/65 dark:text-cream/80">
-                    {isRecording ? 'Listening to you + meeting audio...' : 'No meeting transcript yet'}
-                  </p>
-                  <p className="text-xs text-charcoal/45 dark:text-sage/70 max-w-sm mx-auto">
-                    Press <strong>Start recording</strong> to capture your mic and meeting audio locally. Key decisions, dates, and deadlines are highlighted automatically.
-                  </p>
+                <div className="py-10 sm:py-14 px-2 max-w-2xl mx-auto space-y-5 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-darkTeal/10 dark:bg-darkTealElevated border border-darkTeal/20 flex items-center justify-center mx-auto">
+                    <Mic className={`w-6 h-6 text-darkTeal dark:text-amber ${isRecording ? 'animate-pulse' : ''}`} />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-base font-extrabold text-darkTeal dark:text-cream">
+                      {isRecording ? 'Listening to you + meeting audio...' : 'Ready to capture your next meeting'}
+                    </p>
+                    <p className="text-xs text-charcoal/60 dark:text-sage max-w-md mx-auto">
+                      Everything is transcribed and organized privately on your device — no bot joins your call.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+                    {[
+                      { num: '1', title: 'Dual-stream audio', desc: 'Your mic and remote attendees captured separately.' },
+                      { num: '2', title: 'Speaker labels', desc: 'Click any speaker pill to rename and save.' },
+                      { num: '3', title: 'Key points & tasks', desc: 'Decisions auto-highlighted; send actions to Tasks.' },
+                    ].map((step) => (
+                      <div
+                        key={step.num}
+                        className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated/50 border border-charcoal/12 dark:border-darkTealBorder space-y-1"
+                      >
+                        <span className="inline-flex w-5 h-5 items-center justify-center rounded-md bg-darkTeal text-white text-[10px] font-bold">
+                          {step.num}
+                        </span>
+                        <div className="text-xs font-bold text-charcoal dark:text-cream">{step.title}</div>
+                        <p className="text-[11px] text-charcoal/60 dark:text-sage leading-snug">{step.desc}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-2.5 max-w-3xl">
                   {visibleUtterances.map((u) => {
                     const important = isImportantUtterance(u.text);
                     const cited = highlightedUttId === u.id;
+                    const initials = u.speaker
+                      .split(/\s+/)
+                      .map((w) => w[0] || '')
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase() || '?';
                     return (
                       <div
                         key={u.id}
-                        className={`flex gap-3 items-start px-3 py-2 rounded-xl transition-all border-l-2 ${
+                        className={`flex gap-3 items-start p-3 rounded-2xl border transition-all ${
                           cited
-                            ? 'bg-darkTeal/10 border-darkTeal'
+                            ? 'bg-darkTeal/10 border-darkTeal ring-1 ring-darkTeal/20'
                             : important
-                            ? 'bg-amber/10 border-amber'
-                            : 'border-transparent hover:bg-stone-50 dark:hover:bg-darkTealElevated/40'
+                            ? 'bg-amber/10 border-amber/60 border-l-4 border-l-amber'
+                            : u.is_user
+                            ? 'bg-darkTeal/[0.04] dark:bg-darkTealElevated/50 border-darkTeal/15'
+                            : 'bg-white dark:bg-darkTealElevated/30 border-charcoal/12'
                         }`}
                       >
-                        <span className="text-[11px] font-mono text-charcoal/45 dark:text-sage pt-0.5 w-12 shrink-0">
-                          {formatTimer(u.timestamp_offset_secs)}
-                        </span>
-                        <div className="flex-1 min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-2">
+                        <div
+                          className={`w-8 h-8 rounded-xl text-[11px] font-extrabold flex items-center justify-center shrink-0 border ${
+                            u.is_user
+                              ? 'bg-darkTeal text-white border-darkTeal'
+                              : 'bg-terracotta/15 text-terracotta border-terracotta/30'
+                          }`}
+                        >
+                          {initials}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
                             <input
                               type="text"
                               defaultValue={u.speaker}
@@ -770,17 +806,22 @@ export const MeetingAssistantTab: React.FC = () => {
                                   handleReassignUtteranceSpeaker(u.id, next);
                                 }
                               }}
-                              className={`text-xs font-bold bg-transparent border-0 p-0 focus:outline-none w-36 ${
-                                u.is_user ? 'text-darkTeal dark:text-amber' : 'text-terracotta'
+                              className={`text-xs font-bold px-2 py-0.5 rounded-lg border bg-white/80 dark:bg-darkTealSurface focus:outline-none focus:border-darkTeal w-32 ${
+                                u.is_user
+                                  ? 'text-darkTeal dark:text-amber border-darkTeal/20'
+                                  : 'text-terracotta border-terracotta/25'
                               }`}
                             />
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-stone-100 dark:bg-darkTealSurface border border-charcoal/10 text-charcoal/55 dark:text-sage">
+                              {formatTimer(u.timestamp_offset_secs)}
+                            </span>
                             {important && (
-                              <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-amber/25 text-charcoal dark:text-amber">
-                                Key point
+                              <span className="text-[9.5px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-amber/25 border border-amber/40 text-charcoal dark:text-amber">
+                                ★ Key point
                               </span>
                             )}
                           </div>
-                          <p className="text-sm text-charcoal/90 dark:text-cream leading-relaxed">{u.text}</p>
+                          <p className="text-[13.5px] text-charcoal/90 dark:text-cream leading-relaxed select-text">{u.text}</p>
                         </div>
                       </div>
                     );

@@ -18,6 +18,7 @@ import {
 } from '../../lib/schedule';
 
 export const ScheduleWidget: React.FC = () => {
+  const [scheduleMode, setScheduleMode] = useState<'relative' | 'exact'>('relative');
   const [selectedDuration, setSelectedDuration] = useState<number>(30);
   const [customClockTime, setCustomClockTime] = useState<string>(() => {
     const d = new Date(Date.now() + 30 * 60000);
@@ -227,78 +228,114 @@ export const ScheduleWidget: React.FC = () => {
         </div>
       )}
 
-      {/* Custom minute input + direct clock time picker + quick presets */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 py-1.5 border-b border-charcoal/10 dark:border-darkTealBorder">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-charcoal/70 dark:text-sage">In</span>
-          <button
-            type="button"
-            onClick={() => setSelectedDuration(Math.max(1, selectedDuration - 5))}
-            aria-label="Decrease minutes"
-            className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
-          >
-            −
-          </button>
-          <input
-            type="number"
-            min={1}
-            max={720}
-            value={selectedDuration}
-            onChange={(e) => {
-              const v = Math.max(1, Math.min(720, parseInt(e.target.value || '1', 10) || 1));
-              setSelectedDuration(v);
-            }}
-            aria-label="Duration in minutes"
-            title="Type exact minutes"
-            className="w-12 py-1 text-center bg-white dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder focus:border-darkTeal rounded-lg text-xs font-mono font-bold text-darkTeal dark:text-cream focus:outline-none shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-          />
-          <button
-            type="button"
-            onClick={() => setSelectedDuration(Math.min(720, selectedDuration + 5))}
-            aria-label="Increase minutes"
-            className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
-          >
-            +
-          </button>
-          <span className="text-[11px] font-semibold text-charcoal/70 dark:text-sage">min</span>
-          <span className="text-[10px] text-charcoal/40 dark:text-sage px-1">or</span>
-          <TimePicker
-            compact
-            value={customClockTime}
-            onChange={(nextHHMM) => {
-              setCustomClockTime(nextHHMM);
-              const [hStr, mStr] = nextHHMM.split(':');
-              const h = parseInt(hStr, 10);
-              const m = parseInt(mStr, 10);
-              if (Number.isNaN(h) || Number.isNaN(m)) return;
-              const now = new Date();
-              const target = new Date(now);
-              target.setHours(h, m, 0, 0);
-              if (target.getTime() <= now.getTime()) {
-                target.setDate(target.getDate() + 1);
-              }
-              const diffMins = Math.max(1, Math.min(1440, Math.round((target.getTime() - now.getTime()) / 60000)));
-              setSelectedDuration(diffMins);
-            }}
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5 text-[11px] font-medium">
-          {[15, 30, 45, 60].map((dur) => (
+      {/* Two-mode time selector: Countdown OR Exact Time + Live Reminder Preview */}
+      <div className="space-y-2.5 py-2 border-y border-charcoal/10 dark:border-darkTealBorder">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/12 dark:border-darkTealBorder">
             <button
-              key={dur}
               type="button"
-              onClick={() => setSelectedDuration(dur)}
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all active:scale-95 cursor-pointer ${
-                selectedDuration === dur
-                  ? 'bg-darkTeal text-cream border-darkTeal dark:bg-darkTealAccent dark:border-darkTealAccent shadow-xs'
-                  : 'bg-stone-100 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/40 hover:text-darkTeal dark:hover:text-cream'
+              onClick={() => setScheduleMode('relative')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                scheduleMode === 'relative'
+                  ? 'bg-darkTeal text-white shadow-2xs'
+                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
               }`}
             >
-              {dur}m
+              In X min
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setScheduleMode('exact')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                scheduleMode === 'exact'
+                  ? 'bg-darkTeal text-white shadow-2xs'
+                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
+              }`}
+            >
+              At Time
+            </button>
+          </div>
+          <span className="px-2 py-1 rounded-lg bg-amber/15 border border-amber/35 text-[10px] font-mono font-bold text-charcoal dark:text-amber">
+            Alert 15m before
+          </span>
         </div>
+
+        {scheduleMode === 'relative' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedDuration(Math.max(1, selectedDuration - 5))}
+                aria-label="Decrease minutes"
+                className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-sm font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={720}
+                value={selectedDuration}
+                onChange={(e) => {
+                  const v = Math.max(1, Math.min(720, parseInt(e.target.value || '1', 10) || 1));
+                  setSelectedDuration(v);
+                }}
+                aria-label="Duration in minutes"
+                title="Type exact minutes"
+                className="w-14 py-1.5 text-center bg-white dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder focus:border-darkTeal rounded-lg text-xs font-mono font-bold text-darkTeal dark:text-cream focus:outline-none shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedDuration(Math.min(720, selectedDuration + 5))}
+                aria-label="Increase minutes"
+                className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-sm font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
+              >
+                +
+              </button>
+              <span className="text-[11px] font-semibold text-charcoal/70 dark:text-sage">min</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium">
+              {[15, 30, 45, 60].map((dur) => (
+                <button
+                  key={dur}
+                  type="button"
+                  onClick={() => setSelectedDuration(dur)}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-all active:scale-95 cursor-pointer ${
+                    selectedDuration === dur
+                      ? 'bg-darkTeal text-cream border-darkTeal shadow-xs'
+                      : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/40 hover:text-darkTeal'
+                  }`}
+                >
+                  {dur}m
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TimePicker
+              value={customClockTime}
+              onChange={(nextHHMM) => {
+                setCustomClockTime(nextHHMM);
+                const [hStr, mStr] = nextHHMM.split(':');
+                const h = parseInt(hStr, 10);
+                const m = parseInt(mStr, 10);
+                if (Number.isNaN(h) || Number.isNaN(m)) return;
+                const now = new Date();
+                const target = new Date(now);
+                target.setHours(h, m, 0, 0);
+                if (target.getTime() <= now.getTime()) {
+                  target.setDate(target.getDate() + 1);
+                }
+                const diffMins = Math.max(1, Math.min(1440, Math.round((target.getTime() - now.getTime()) / 60000)));
+                setSelectedDuration(diffMins);
+              }}
+            />
+            <span className="text-[11px] font-mono font-bold text-darkTeal dark:text-mint">
+              Starts {slotPreviewTime}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Meeting URL input with Save action */}
