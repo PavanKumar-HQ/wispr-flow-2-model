@@ -21,6 +21,7 @@ import { InsightsData, HistoryRecord, SessionSnapshot } from '../types';
 import { AudioWaveform } from './AudioWaveform';
 import { Mascot } from './Mascot';
 import { EnhanceReviewCard } from './EnhanceReviewCard';
+import { WpmSpeedometer, WordMilestoneBar, SevenDayStreakStrip } from './MetricsVisuals';
 import { safeInvoke } from '../lib/ipc';
 
 interface HomeTabProps {
@@ -313,56 +314,63 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         )}
       </div>
 
-      {/* 3. Sleek Student Progress Ribbon */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
-        {/* Words Dictated */}
+      {/* 3. Visual Progress Ribbon: Word Milestone + WPM Speedometer + 7-Day Streak */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Words Dictated + Milestone Meter */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 border-t-2 border-t-darkTeal dark:border-darkTealBorder rounded-xl p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center gap-3"
+          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2.5"
         >
-          <div className="p-2 rounded-lg bg-[#EAF2F1] dark:bg-darkTealElevated border border-[#07514C]/20 dark:border-darkTealBorder shadow-xs">
-            <FileText className="w-4 h-4 text-[#07514C] dark:text-mint" />
-          </div>
-          <div>
-            <div className="text-lg sm:text-xl font-extrabold text-charcoal dark:text-cream font-mono leading-none">
-              {totalWords.toLocaleString()}
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Words</div>
+              <div className="text-2xl font-extrabold text-[#1A1D1B] dark:text-cream font-mono leading-tight mt-0.5">
+                {totalWords.toLocaleString()}
+              </div>
             </div>
-            <div className="text-[11px] font-bold text-charcoal/60 dark:text-sage uppercase tracking-wider mt-1">WORDS</div>
+            <div className="p-2 rounded-xl bg-darkTeal/10 text-darkTeal border border-darkTeal/15">
+              <FileText className="w-4 h-4" />
+            </div>
           </div>
+          <WordMilestoneBar totalWords={totalWords} />
         </div>
 
-        {/* Speed */}
+        {/* Speedometer Gauge */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 border-t-2 border-t-amber dark:border-darkTealBorder rounded-xl p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center gap-3"
+          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center justify-between gap-2"
         >
-          <div className="p-2 rounded-lg bg-amber/20 dark:bg-amber/30 text-charcoal dark:text-amber border border-amber/40">
-            <Gauge className="w-4 h-4" />
-          </div>
           <div>
-            <div className="text-lg sm:text-xl font-extrabold text-charcoal dark:text-cream font-mono leading-none">
-              {avgWpm > 0 ? `${avgWpm}` : '--'} <span className="text-xs font-normal text-charcoal/60 dark:text-sage">WPM</span>
+            <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Speed</div>
+            <div className="text-2xl font-extrabold text-[#1A1D1B] dark:text-cream font-mono leading-tight mt-0.5">
+              {avgWpm > 0 ? avgWpm : '—'}
+              <span className="text-xs font-medium text-[#666B66] ml-1">WPM</span>
             </div>
-            <div className="text-[11px] font-bold text-amber-700 dark:text-amber uppercase tracking-wider mt-1">
-              {avgWpm > 0 ? `${(avgWpm / 38).toFixed(1)}x FASTER` : 'SPEED'}
+            <div className="text-[10.5px] font-bold text-amber-700 dark:text-amber mt-1">
+              {avgWpm > 0 ? `${(avgWpm / 40).toFixed(1)}× vs typing` : '40 WPM baseline'}
             </div>
           </div>
+          <WpmSpeedometer wpm={avgWpm} size={92} />
         </div>
 
-        {/* Daily Streak */}
+        {/* 7-Day Streak Strip */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:bg-neutral-50/80 dark:hover:bg-darkTealElevated border border-charcoal/15 border-t-2 border-t-terracotta dark:border-darkTealBorder rounded-xl p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex items-center gap-3"
+          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer space-y-2.5"
         >
-          <div className="p-2 rounded-lg bg-terracotta/15 dark:bg-terracotta/25 text-terracotta dark:text-[#FF8A65] border border-terracotta/30">
-            <Flame className="w-4 h-4 fill-terracotta" />
-          </div>
-          <div>
-            <div className="text-lg sm:text-xl font-extrabold text-charcoal dark:text-cream font-mono leading-none">
-              {streakDays} <span className="text-xs font-normal text-charcoal/60 dark:text-sage">Day{streakDays === 1 ? '' : 's'}</span>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Streak</div>
+              <div className="text-2xl font-extrabold text-[#1A1D1B] dark:text-cream font-mono leading-tight mt-0.5">
+                {streakDays}
+                <span className="text-xs font-medium text-[#666B66] ml-1">day{streakDays === 1 ? '' : 's'}</span>
+              </div>
             </div>
-            <div className="text-[11px] font-bold text-terracotta dark:text-[#FF8A65] uppercase tracking-wider mt-1">STREAK</div>
+            <div className="p-2 rounded-xl bg-terracotta/12 text-terracotta border border-terracotta/25">
+              <Flame className="w-4 h-4 fill-terracotta" />
+            </div>
           </div>
+          <SevenDayStreakStrip history={history} streakDays={streakDays} />
         </div>
       </div>
 

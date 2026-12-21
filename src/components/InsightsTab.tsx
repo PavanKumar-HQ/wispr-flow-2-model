@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Laptop, Clock, Gauge, FileText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Laptop, Clock, FileText } from 'lucide-react';
 import { InsightsData, HistoryRecord } from '../types';
+import { WpmSpeedometer, WordMilestoneBar } from './MetricsVisuals';
 
 interface InsightsTabProps {
   insights: InsightsData | null;
@@ -128,13 +129,11 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
         {/* Card 1: Words Per Minute */}
         <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 border-t-2 border-t-amber dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between gap-2 mb-1">
               <span className="text-3xl font-extrabold text-charcoal dark:text-cream tracking-tight font-mono">
                 {avgWpm > 0 ? avgWpm : '—'}
               </span>
-              <div className="p-2 rounded-xl bg-amber/20 dark:bg-amber/30 border border-amber/30 dark:border-amber/40 shadow-xs">
-                <Gauge className="w-5 h-5 text-amber-700 dark:text-amber" />
-              </div>
+              <WpmSpeedometer wpm={avgWpm} size={88} />
             </div>
             <div className="text-xs font-semibold text-charcoal/70 dark:text-sage mb-2">
               Words Per Minute
@@ -181,17 +180,8 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
             </p>
           </div>
 
-          <div className="space-y-1.5 pt-2 border-t border-charcoal/10 dark:border-darkTealBorder">
-            <div className="flex items-center justify-between text-[11px] text-charcoal/70 dark:text-sage font-medium">
-              <span>Volume</span>
-              <span className="font-bold text-darkTeal dark:text-cream">{totalSessions} sessions</span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-stone-100 dark:bg-darkTealElevated overflow-hidden">
-              <div
-                className="bg-darkTeal dark:bg-[#34A89E] h-full rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.max(8, (totalWords / 500) * 100))}%` }}
-              />
-            </div>
+          <div className="pt-2 border-t border-charcoal/10 dark:border-darkTealBorder">
+            <WordMilestoneBar totalWords={totalWords} />
           </div>
         </div>
 
