@@ -343,7 +343,7 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
                   return appUsage.slice(0, 7).map((item) => {
                     const { bg, text } = getBarStyle(item.percentage, maxPct);
                     const pctLabel = item.percentage > 0 && item.percentage < 1 ? '<1%' : `${Math.round(item.percentage)}%`;
-                    const relWidth = Math.max(3, Math.min(100, (item.percentage / maxPct) * 100));
+                    const relWidth = Math.max(1.5, Math.min(100, item.percentage));
                     const labelInside = relWidth >= 14;
                     return (
                       <div key={item.app_name} className="space-y-1">
