@@ -2,15 +2,35 @@ import React, { useState, useEffect } from 'react';
 import { Clock, Play, Pause, RotateCcw } from 'lucide-react';
 import { safeInvoke } from '../../lib/ipc';
 
+const MAX_TIMER_SECS = 12 * 3600 + 59 * 60 + 59; // 12h 59m 59s
+
 export const FocusTimerWidget: React.FC = () => {
-  const [unit, setUnit] = useState<'min' | 'sec'>('min');
-  const [customVal, setCustomVal] = useState<number>(25);
+  const [hours, setHours] = useState<number>(0);
+  const [minutes, setMinutes] = useState<number>(25);
+  const [seconds, setSeconds] = useState<number>(0);
   const [initialSeconds, setInitialSeconds] = useState<number>(25 * 60);
   const [secondsLeft, setSecondsLeft] = useState<number>(25 * 60);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [mode, setMode] = useState<'focus' | 'break'>('focus');
 
-  // Voice command integration for timer ("set timer for 20 seconds", "start timer for 17 minutes", "pause timer", "reset timer")
+  const applyHMS = (h: number, m: number, s: number, nextMode: 'focus' | 'break' = mode) => {
+    const ch = Math.max(0, Math.min(12, Math.floor(h || 0)));
+    const cm = Math.max(0, Math.min(59, Math.floor(m || 0)));
+    const cs = Math.max(0, Math.min(59, Math.floor(s || 0)));
+    const total = Math.max(1, Math.min(MAX_TIMER_SECS, ch * 3600 + cm * 60 + cs));
+    const nh = Math.floor(total / 3600);
+    const nm = Math.floor((total % 3600) / 60);
+    const ns = total % 60;
+    setMode(nextMode);
+    setHours(nh);
+    setMinutes(nm);
+    setSeconds(ns);
+    setIsRunning(false);
+    setInitialSeconds(total);
+    setSecondsLeft(total);
+  };
+
+  // Voice command integration for timer ("set timer for 1 hour 25 minutes", "pause timer", "reset timer")
   useEffect(() => {
     const onTimerCmd = (e: Event) => {
       const detail = (e as CustomEvent<{ action: 'start' | 'pause' | 'reset'; minutes?: number; seconds?: number }>).detail;
@@ -21,24 +41,18 @@ export const FocusTimerWidget: React.FC = () => {
         setIsRunning(false);
         setSecondsLeft(initialSeconds);
       } else if (detail.action === 'start') {
+        let total = 0;
         if (detail.seconds && detail.seconds > 0) {
-          const clampedSecs = Math.max(1, Math.min(10800, detail.seconds));
-          if (clampedSecs < 60 || clampedSecs % 60 !== 0) {
-            setUnit('sec');
-            setCustomVal(clampedSecs);
-          } else {
-            setUnit('min');
-            setCustomVal(Math.round(clampedSecs / 60));
-          }
-          setInitialSeconds(clampedSecs);
-          setSecondsLeft(clampedSecs);
+          total = Math.max(1, Math.min(MAX_TIMER_SECS, detail.seconds));
         } else if (detail.minutes && detail.minutes > 0) {
-          const clamped = Math.max(1, Math.min(180, detail.minutes));
-          const secs = clamped * 60;
-          setUnit('min');
-          setCustomVal(clamped);
-          setInitialSeconds(secs);
-          setSecondsLeft(secs);
+          total = Math.max(1, Math.min(MAX_TIMER_SECS, detail.minutes * 60));
+        }
+        if (total > 0) {
+          setHours(Math.floor(total / 3600));
+          setMinutes(Math.floor((total % 3600) / 60));
+          setSeconds(total % 60);
+          setInitialSeconds(total);
+          setSecondsLeft(total);
         }
         setIsRunning(true);
       }
@@ -81,25 +95,18 @@ export const FocusTimerWidget: React.FC = () => {
     return () => clearInterval(interval);
   }, [isRunning, mode]);
 
-  const applyDuration = (val: number, nextUnit: 'min' | 'sec' = unit, nextMode: 'focus' | 'break' = mode) => {
-    const clamped = Math.max(1, Math.min(nextUnit === 'sec' ? 3600 : 180, val || 1));
-    const secs = nextUnit === 'sec' ? clamped : clamped * 60;
-    setMode(nextMode);
-    setUnit(nextUnit);
-    setCustomVal(clamped);
-    setIsRunning(false);
-    setInitialSeconds(secs);
-    setSecondsLeft(secs);
-  };
-
   const handleReset = () => {
     setIsRunning(false);
     setSecondsLeft(initialSeconds);
   };
 
   const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60);
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
+    if (h > 0) {
+      return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
@@ -110,12 +117,12 @@ export const FocusTimerWidget: React.FC = () => {
       data-tauri-no-drag
       className="bg-white dark:bg-darkTealSurface rounded-2xl p-4 sm:p-5 border border-charcoal/15 dark:border-darkTealBorder shadow-sm space-y-4"
     >
-      {/* Top Mode Segmented Switch + Reset */}
+      {/* Top Mode Segmented Switch + Status */}
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/12 dark:border-darkTealBorder">
           <button
             type="button"
-            onClick={() => applyDuration(mode === 'focus' ? customVal : 25, unit, 'focus')}
+            onClick={() => applyHMS(mode === 'focus' ? hours : 0, mode === 'focus' ? minutes : 25, mode === 'focus' ? seconds : 0, 'focus')}
             className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
               mode === 'focus'
                 ? 'bg-darkTeal text-white shadow-xs'
@@ -126,7 +133,7 @@ export const FocusTimerWidget: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => applyDuration(5, 'min', 'break')}
+            onClick={() => applyHMS(0, 5, 0, 'break')}
             className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
               mode === 'break'
                 ? 'bg-terracotta text-white shadow-xs'
@@ -184,71 +191,77 @@ export const FocusTimerWidget: React.FC = () => {
         />
       </div>
 
-      {/* Custom Duration Stepper + Unit Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-charcoal/10 dark:border-darkTealBorder">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => applyDuration(Math.max(1, customVal - 5), unit, mode)}
-            aria-label="Decrease timer"
-            className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-sm font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
-          >
-            −
-          </button>
-          <input
-            type="number"
-            min={1}
-            max={unit === 'sec' ? 3600 : 180}
-            value={customVal}
-            onChange={(e) => {
-              const v = parseInt(e.target.value, 10);
-              if (!isNaN(v)) applyDuration(v, unit, mode);
-            }}
-            aria-label="Timer value"
-            title="Type custom duration"
-            className="w-14 py-1.5 text-center font-mono font-bold text-xs bg-white dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder focus:border-darkTeal rounded-lg focus:outline-none text-darkTeal dark:text-cream shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-          />
-          <button
-            type="button"
-            onClick={() => applyDuration(Math.min(unit === 'sec' ? 3600 : 180, customVal + 5), unit, mode)}
-            aria-label="Increase timer"
-            className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-sm font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            onClick={() => applyDuration(customVal, unit === 'min' ? 'sec' : 'min', mode)}
-            className="px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal text-darkTeal dark:text-mint font-mono text-xs font-bold cursor-pointer shadow-2xs"
-            title="Switch between seconds and minutes"
-          >
-            {unit}
-          </button>
+      {/* Custom Hours / Minutes / Seconds Inputs */}
+      <div className="space-y-2.5 pt-2 border-t border-charcoal/10 dark:border-darkTealBorder">
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { label: 'hr', val: hours, max: 12, onChange: (v: number) => applyHMS(v, minutes, seconds, mode) },
+            { label: 'min', val: minutes, max: 59, onChange: (v: number) => applyHMS(hours, v, seconds, mode) },
+            { label: 'sec', val: seconds, max: 59, onChange: (v: number) => applyHMS(hours, minutes, v, mode) },
+          ].map((field) => (
+            <div key={field.label} className="flex items-center gap-1 bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/15 dark:border-darkTealBorder rounded-xl px-1.5 py-1">
+              <button
+                type="button"
+                onClick={() => field.onChange(field.val - (field.label === 'min' ? 5 : 1))}
+                aria-label={`Decrease ${field.label}`}
+                className="w-6 h-6 rounded-lg bg-white dark:bg-darkTealSurface border border-charcoal/15 text-xs font-bold text-charcoal dark:text-cream hover:border-darkTeal/50 cursor-pointer flex items-center justify-center"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={0}
+                max={field.max}
+                value={field.val}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  field.onChange(isNaN(v) ? 0 : v);
+                }}
+                aria-label={`Timer ${field.label}`}
+                className="w-10 text-center font-mono font-bold text-xs bg-transparent focus:outline-none text-darkTeal dark:text-cream [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <span className="text-[10px] font-mono font-bold text-charcoal/55 dark:text-sage pr-0.5">
+                {field.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => field.onChange(field.val + (field.label === 'min' ? 5 : 1))}
+                aria-label={`Increase ${field.label}`}
+                className="w-6 h-6 rounded-lg bg-white dark:bg-darkTealSurface border border-charcoal/15 text-xs font-bold text-charcoal dark:text-cream hover:border-darkTeal/50 cursor-pointer flex items-center justify-center"
+              >
+                +
+              </button>
+            </div>
+          ))}
         </div>
 
-        {/* Preset Buttons */}
-        <div className="grid grid-cols-6 sm:flex items-center gap-1 text-[11px] w-full sm:w-auto">
+        {/* Preset Buttons (supports >1h sessions too) */}
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
           {[
-            { val: 5, u: 'min' as const, label: '5m' },
-            { val: 10, u: 'min' as const, label: '10m' },
-            { val: 15, u: 'min' as const, label: '15m' },
-            { val: 25, u: 'min' as const, label: '25m' },
-            { val: 45, u: 'min' as const, label: '45m' },
-            { val: 60, u: 'min' as const, label: '60m' },
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => applyDuration(item.val, item.u, item.u === 'min' && item.val <= 5 && mode === 'break' ? 'break' : 'focus')}
-              className={`px-2 py-1.5 rounded-lg border font-mono font-bold cursor-pointer transition-all active:scale-95 text-center ${
-                customVal === item.val && unit === item.u
-                  ? 'bg-darkTeal text-white border-darkTeal shadow-xs'
-                  : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50 hover:text-darkTeal'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+            { h: 0, m: 15, label: '15m' },
+            { h: 0, m: 25, label: '25m' },
+            { h: 0, m: 45, label: '45m' },
+            { h: 1, m: 0, label: '1h' },
+            { h: 1, m: 25, label: '1h 25m' },
+            { h: 1, m: 30, label: '1h 30m' },
+            { h: 2, m: 0, label: '2h' },
+          ].map((preset) => {
+            const active = hours === preset.h && minutes === preset.m && seconds === 0;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => applyHMS(preset.h, preset.m, 0, 'focus')}
+                className={`px-2.5 py-1 rounded-lg border font-mono font-bold cursor-pointer transition-all active:scale-95 ${
+                  active
+                    ? 'bg-darkTeal text-white border-darkTeal shadow-xs'
+                    : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50 hover:text-darkTeal'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
