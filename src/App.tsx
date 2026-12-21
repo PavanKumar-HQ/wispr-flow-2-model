@@ -13,7 +13,7 @@ import { TrainModelTab } from './components/TrainModelTab';
 import { UtilitiesTab } from './components/UtilitiesTab';
 import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
-import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic } from 'lucide-react';
+import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic, ChevronRight } from 'lucide-react';
 import { UserGuideModal } from './components/UserGuideModal';
 import { AppSplash } from './components/AppSplash';
 
@@ -996,19 +996,19 @@ export default function App() {
   return (
     <div className="flex flex-col md:flex-row h-screen bg-[#DFDFD4] dark:bg-darkTealCanvas text-[#212121] dark:text-cream overflow-hidden font-sans">
       {!isOverlayWindow && !isPillOnlyWindow && !isCompanionWindow && <AppSplash />}
-      {/* Desktop Left Sidebar — Responsive compact cream palette */}
+      {/* Desktop Left Sidebar — Wider, crisp active state, cream palette */}
       {!isFullWorkspace && (
-      <aside className="hidden md:flex relative z-50 w-48 lg:w-56 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex-col justify-between p-3 lg:p-3.5 select-none shrink-0 h-full transition-all">
-        <div className="space-y-3 lg:space-y-4 overflow-y-auto no-scrollbar min-h-0 flex-1">
+      <aside className="hidden md:flex relative z-50 w-56 lg:w-64 bg-[#EBEBE4] dark:bg-darkTealSurface border-r border-[#D1D1C5] dark:border-darkTealBorder flex-col justify-between p-3.5 lg:p-4 select-none shrink-0 h-full transition-all">
+        <div className="space-y-4 overflow-y-auto no-scrollbar min-h-0 flex-1">
           {/* Editorial Wordmark */}
           <div className="flex items-center justify-between px-1.5 pt-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <Mascot size={26} />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Mascot size={28} />
               <div className="min-w-0">
-                <div className="text-[12.5px] font-extrabold text-darkTeal dark:text-white tracking-[0.06em] truncate">
+                <div className="text-[13px] font-extrabold text-darkTeal dark:text-white tracking-[0.06em] truncate">
                   VOXQUEST
                 </div>
-                <div className="text-[9.5px] font-medium text-[#5C5F5C] dark:text-sage leading-tight truncate">
+                <div className="text-[10px] font-medium text-[#5C5F5C] dark:text-sage leading-tight truncate">
                   Local Voice Studio
                 </div>
               </div>
@@ -1016,11 +1016,32 @@ export default function App() {
             <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" title="100% Offline" />
           </div>
 
+          {/* Active Location Indicator inside Sidebar */}
+          {(() => {
+            const activeItem = navItems.find((n) => n.id === activeTab);
+            const activeGroup = navGroups.find((g) => g.ids.includes(activeTab));
+            const ActiveIcon = activeItem?.icon ?? Home;
+            return (
+              <div className="px-2.5 py-2 rounded-xl bg-white/80 dark:bg-darkTealElevated border border-darkTeal/15 dark:border-darkTealBorder flex items-center gap-2 shadow-2xs">
+                <span className="w-1.5 h-6 rounded-full bg-amber shrink-0" />
+                <ActiveIcon className="w-3.5 h-3.5 text-darkTeal dark:text-amber shrink-0" />
+                <div className="min-w-0 flex-1 leading-tight">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage">
+                    {activeGroup?.heading ?? 'Active'}
+                  </div>
+                  <div className="text-[11.5px] font-extrabold text-darkTeal dark:text-cream truncate">
+                    {activeItem?.label ?? 'Home'}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Grouped Editorial Navigation */}
-          <nav className="space-y-3">
+          <nav className="space-y-3.5">
             {navGroups.map((group) => (
-              <div key={group.heading} className="space-y-0.5">
-                <div className="px-2 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#6B6F6B] dark:text-sage/70">
+              <div key={group.heading} className="space-y-1">
+                <div className="px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#6B6F6B] dark:text-sage/70">
                   {group.heading}
                 </div>
                 {group.ids.map((gid) => {
@@ -1033,21 +1054,28 @@ export default function App() {
                       key={item.id}
                       onClick={() => setActiveTab(item.id as any)}
                       title={item.label}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 lg:py-2 rounded-xl text-[12px] transition-all relative cursor-pointer border ${
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`w-full flex items-center justify-between px-3 py-2 lg:py-2.5 rounded-xl text-[12.5px] transition-all relative cursor-pointer border ${
                         isActive
-                          ? 'bg-darkTeal text-white font-bold border-darkTeal shadow-xs'
+                          ? 'bg-darkTeal text-white font-bold border-darkTeal shadow-sm ring-1 ring-darkTeal/20'
                           : 'border-transparent text-[#333633] hover:text-darkTeal hover:bg-black/[0.045] font-medium dark:text-[#DFDFD4] dark:hover:text-white dark:hover:bg-white/10'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Icon className={`w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0 ${isActive ? 'text-amber' : 'text-[#5C5F5C] dark:text-[#DFDFD4]/80'}`} />
+                      {isActive && (
+                        <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-amber" />
+                      )}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber' : 'text-[#5C5F5C] dark:text-[#DFDFD4]/80'}`} />
                         <span className="truncate">{item.label}</span>
                       </div>
-                      {item.badge && (
-                        <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono bg-amber text-charcoal font-bold shrink-0">
-                          {item.badge}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {item.badge && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono bg-amber text-charcoal font-bold">
+                            {item.badge}
+                          </span>
+                        )}
+                        {isActive && <ChevronRight className="w-3.5 h-3.5 text-amber" />}
+                      </div>
                     </button>
                   );
                 })}
@@ -1159,6 +1187,28 @@ export default function App() {
           </header>
         )}
         <div className={isFullWorkspace ? 'flex-1 min-h-0 overflow-hidden w-full' : 'max-w-6xl mx-auto w-full'}>
+          {!isFullWorkspace && (() => {
+            const activeItem = navItems.find((n) => n.id === activeTab);
+            const activeGroup = navGroups.find((g) => g.ids.includes(activeTab));
+            const ActiveIcon = activeItem?.icon ?? Home;
+            return (
+              <div className="hidden md:flex items-center justify-between gap-3 mb-4 pb-2.5 border-b border-charcoal/10 dark:border-darkTealBorder select-none">
+                <div className="flex items-center gap-2 text-xs min-w-0">
+                  <span className="text-charcoal/50 dark:text-sage font-medium">
+                    {activeGroup?.heading ?? 'Workspace'}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-charcoal/35 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/85 dark:bg-darkTealSurface border border-darkTeal/15 font-bold text-darkTeal dark:text-cream shadow-2xs">
+                    <ActiveIcon className="w-3.5 h-3.5 text-amber" />
+                    {activeItem?.label ?? 'Home'}
+                  </span>
+                </div>
+                <div className="text-[11px] font-medium text-charcoal/55 dark:text-sage font-mono">
+                  {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                </div>
+              </div>
+            );
+          })()}
           {updateAvailableVersion && (
             <div className="mb-4 p-3 bg-darkTeal text-white rounded-xl shadow-xs flex items-center justify-between gap-3 text-xs font-semibold animate-fadeIn">
               <div className="flex items-center gap-2">

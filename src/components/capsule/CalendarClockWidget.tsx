@@ -19,6 +19,37 @@ function toLocalDateStr(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+function getDeviceTimeHHMM(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatDisplayTime(hhmm: string, is24h: boolean): string {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const mm = String(m).padStart(2, '0');
+  if (is24h) return `${String(h).padStart(2, '0')}:${mm}`;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${mm} ${ampm}`;
+}
+
+function dedupeMarkedDates(items: MarkedDateItem[]): MarkedDateItem[] {
+  const seen = new Map<string, MarkedDateItem>();
+  for (const item of items) {
+    if (!item?.dateStr) continue;
+    const normLabel = (item.label || '').trim().toLowerCase();
+    // Deduplicate by exact date + normalized label, keeping the latest entry
+    const key = `${item.dateStr}|${normLabel}`;
+    const prev = seen.get(key);
+    if (!prev || (item.createdAt || 0) >= (prev.createdAt || 0)) {
+      seen.set(key, item);
+    }
+  }
+  return Array.from(seen.values()).sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+}
+
 export const CalendarClockWidget: React.FC = () => {
   // 12-Hour vs 24-Hour Format
   const [is24Hour, setIs24Hour] = useState<boolean>(() => {
@@ -40,7 +71,16 @@ export const CalendarClockWidget: React.FC = () => {
   const [markedDates, setMarkedDates] = useState<MarkedDateItem[]>(() => {
     try {
       const stored = localStorage.getItem('voxquest_marked_calendar_dates');
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          const deduped = dedupeMarkedDates(parsed);
+          if (deduped.length !== parsed.length) {
+            localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(deduped));
+          }
+          return deduped;
+        }
+      }
     } catch (e) {
       console.warn('Failed to load marked dates:', e);
     }
@@ -48,14 +88,14 @@ export const CalendarClockWidget: React.FC = () => {
   });
 
   const [newNoteText, setNewNoteText] = useState<string>('');
-  const [newReminderTime, setNewReminderTime] = useState<string>('09:00');
+  const [newReminderTime, setNewReminderTime] = useState<string>(() => getDeviceTimeHHMM());
   const [reminderEnabled, setReminderEnabled] = useState<boolean>(true);
 
   // Automatically keep note input and reminder settings synchronized with selected date
   useEffect(() => {
     const existing = markedDates.find((item) => item.dateStr === selectedDateStr);
     setNewNoteText(existing?.label || '');
-    setNewReminderTime(existing?.timeStr || '09:00');
+    setNewReminderTime(existing?.timeStr || getDeviceTimeHHMM());
     setReminderEnabled(existing?.reminderEnabled !== false);
   }, [selectedDateStr, markedDates]);
 
@@ -64,7 +104,10 @@ export const CalendarClockWidget: React.FC = () => {
     const reload = () => {
       try {
         const stored = localStorage.getItem('voxquest_marked_calendar_dates');
-        if (stored) setMarkedDates(JSON.parse(stored));
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) setMarkedDates(dedupeMarkedDates(parsed));
+        }
       } catch {}
     };
     window.addEventListener('voxquest-utility-updated', reload);
@@ -135,66 +178,73 @@ export const CalendarClockWidget: React.FC = () => {
     setSelectedDateStr(toLocalDateStr(today));
   };
 
-  const handleToggleDateMark = (dateStr: string) => {
-    setSelectedDateStr(dateStr);
-    const existingIndex = markedDates.findIndex((item) => item.dateStr === dateStr);
-    let updated: MarkedDateItem[];
-    if (existingIndex >= 0) {
-      updated = markedDates.filter((item) => item.dateStr !== dateStr);
-    } else {
-      updated = [
-        ...markedDates,
-        {
-          dateStr,
-          label: newNoteText.trim() || 'Marked Milestone',
-          createdAt: Date.now(),
-          timeStr: newReminderTime || '09:00',
-          reminderEnabled: true,
-        },
-      ];
-    }
-    setMarkedDates(updated);
+  const persistMarkedDates = (items: MarkedDateItem[]) => {
+    const deduped = dedupeMarkedDates(items);
+    setMarkedDates(deduped);
     try {
-      localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(updated));
+      localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(deduped));
     } catch (e) {
       console.warn('Save marked dates failed:', e);
     }
-    // Persist active calendar event reminders to SQLite so the background Rust scheduler
-    // delivers a real native OS notification even when the Calendar tab is closed.
-    if (reminderEnabled && selectedDateStr) {
-      const [y, mo, d] = selectedDateStr.split('-').map((n) => parseInt(n, 10));
-      const [hh, mm] = (newReminderTime || '09:00').split(':').map((n) => parseInt(n, 10));
-      if (!Number.isNaN(y) && !Number.isNaN(mo) && !Number.isNaN(d)) {
-        const dueMs = new Date(y, mo - 1, d, Number.isNaN(hh) ? 9 : hh, Number.isNaN(mm) ? 0 : mm, 0, 0).getTime();
-        const now = Date.now();
-        upsertReminderInSqlite({
-          id: `cal_rem_${selectedDateStr}`,
-          title: newNoteText.trim() || 'Marked Milestone',
-          remind_at_ms: dueMs,
-          timezone: 'local',
-          status: 'scheduled',
-          recurrence: 'none',
-          linked_entity_type: 'calendar_date',
-          linked_entity_id: selectedDateStr,
-          source: 'calendar_ui',
-          created_at_ms: now,
-          updated_at_ms: now,
-          deleted_at_ms: null,
-        }).catch((err) => console.warn('SQLite calendar reminder save failed:', err));
-      }
+    return deduped;
+  };
+
+  const syncDateReminderToSqlite = (dateStr: string, label: string, timeStr: string, enabled: boolean) => {
+    const [y, mo, d] = dateStr.split('-').map((n) => parseInt(n, 10));
+    const [hh, mm] = (timeStr || getDeviceTimeHHMM()).split(':').map((n) => parseInt(n, 10));
+    if (Number.isNaN(y) || Number.isNaN(mo) || Number.isNaN(d)) return;
+    const dueMs = new Date(y, mo - 1, d, Number.isNaN(hh) ? 9 : hh, Number.isNaN(mm) ? 0 : mm, 0, 0).getTime();
+    const now = Date.now();
+    upsertReminderInSqlite({
+      id: `cal_rem_${dateStr}`,
+      title: label,
+      remind_at_ms: dueMs,
+      timezone: 'local',
+      status: enabled ? 'scheduled' : 'cancelled',
+      recurrence: 'none',
+      linked_entity_type: 'calendar_date',
+      linked_entity_id: dateStr,
+      source: 'calendar_ui',
+      created_at_ms: now,
+      updated_at_ms: now,
+      deleted_at_ms: enabled ? null : now,
+    }).catch((err) => console.warn('SQLite calendar reminder save failed:', err));
+  };
+
+  const handleToggleDateMark = (dateStr: string) => {
+    setSelectedDateStr(dateStr);
+    const existingIndex = markedDates.findIndex((item) => item.dateStr === dateStr);
+    const effectiveTime = newReminderTime || getDeviceTimeHHMM();
+    const effectiveLabel = newNoteText.trim() || 'Reminder';
+    if (existingIndex >= 0) {
+      persistMarkedDates(markedDates.filter((item) => item.dateStr !== dateStr));
+      syncDateReminderToSqlite(dateStr, markedDates[existingIndex].label, effectiveTime, false);
+    } else {
+      persistMarkedDates([
+        ...markedDates,
+        {
+          dateStr,
+          label: effectiveLabel,
+          createdAt: Date.now(),
+          timeStr: effectiveTime,
+          reminderEnabled: true,
+        },
+      ]);
+      syncDateReminderToSqlite(dateStr, effectiveLabel, effectiveTime, true);
     }
   };
 
   const handleSaveNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDateStr) return;
-    const label = newNoteText.trim() || 'Marked Milestone';
+    const label = newNoteText.trim() || 'Reminder';
+    const effectiveTime = newReminderTime || getDeviceTimeHHMM();
     const existingIndex = markedDates.findIndex((item) => item.dateStr === selectedDateStr);
     let updated: MarkedDateItem[];
     if (existingIndex >= 0) {
       updated = markedDates.map((item) =>
         item.dateStr === selectedDateStr
-          ? { ...item, label, timeStr: newReminderTime, reminderEnabled, lastNotifiedDate: undefined }
+          ? { ...item, label, timeStr: effectiveTime, reminderEnabled, lastNotifiedDate: undefined }
           : item
       );
     } else {
@@ -204,51 +254,21 @@ export const CalendarClockWidget: React.FC = () => {
           dateStr: selectedDateStr,
           label,
           createdAt: Date.now(),
-          timeStr: newReminderTime,
+          timeStr: effectiveTime,
           reminderEnabled,
         },
       ];
     }
-    setMarkedDates(updated);
-    try {
-      localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Save marked dates failed:', e);
-    }
-    // Persist active calendar event reminders to SQLite so the background Rust scheduler
-    // delivers a real native OS notification even when the Calendar tab is closed.
-    if (reminderEnabled && selectedDateStr) {
-      const [y, mo, d] = selectedDateStr.split('-').map((n) => parseInt(n, 10));
-      const [hh, mm] = (newReminderTime || '09:00').split(':').map((n) => parseInt(n, 10));
-      if (!Number.isNaN(y) && !Number.isNaN(mo) && !Number.isNaN(d)) {
-        const dueMs = new Date(y, mo - 1, d, Number.isNaN(hh) ? 9 : hh, Number.isNaN(mm) ? 0 : mm, 0, 0).getTime();
-        const now = Date.now();
-        upsertReminderInSqlite({
-          id: `cal_rem_${selectedDateStr}`,
-          title: newNoteText.trim() || 'Marked Milestone',
-          remind_at_ms: dueMs,
-          timezone: 'local',
-          status: 'scheduled',
-          recurrence: 'none',
-          linked_entity_type: 'calendar_date',
-          linked_entity_id: selectedDateStr,
-          source: 'calendar_ui',
-          created_at_ms: now,
-          updated_at_ms: now,
-          deleted_at_ms: null,
-        }).catch((err) => console.warn('SQLite calendar reminder save failed:', err));
-      }
-    }
+    persistMarkedDates(updated);
+    syncDateReminderToSqlite(selectedDateStr, label, effectiveTime, reminderEnabled);
   };
 
-  const handleDeleteMarked = (dateStr: string) => {
-    const updated = markedDates.filter((item) => item.dateStr !== dateStr);
-    setMarkedDates(updated);
-    try {
-      localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Delete marked date failed:', e);
-    }
+  const handleDeleteMarked = (dateStr: string, label?: string) => {
+    const updated = markedDates.filter((item) =>
+      label ? !(item.dateStr === dateStr && item.label === label) : item.dateStr !== dateStr
+    );
+    persistMarkedDates(updated);
+    syncDateReminderToSqlite(dateStr, label || 'Reminder', getDeviceTimeHHMM(), false);
   };
 
   // Calendar calculations
@@ -257,7 +277,7 @@ export const CalendarClockWidget: React.FC = () => {
   const firstDayOfMonth = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const currentMonthLabel = viewDate.toLocaleString('default', { month: 'long', year: 'numeric' });
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toLocalDateStr(new Date());
 
   const calendarDays = [];
   for (let i = 0; i < firstDayOfMonth; i++) {
@@ -377,7 +397,7 @@ export const CalendarClockWidget: React.FC = () => {
                       ? 'bg-darkTeal/10 dark:bg-darkTealElevated text-darkTeal dark:text-amber border-darkTeal/40 font-extrabold'
                       : 'bg-stone-50/70 dark:bg-darkTealCanvas/40 border-charcoal/10 dark:border-darkTealBorder hover:bg-stone-100 hover:border-darkTeal/40 text-charcoal dark:text-cream'
                   }`}
-                  title={`${cell.iso}${isMarked ? ' (Marked Milestone)' : ''}`}
+                  title={`${cell.iso}${isMarked ? ' (Marked event)' : ''}`}
                 >
                   <span>{cell.dayNumber}</span>
                   {isMarked && (
@@ -449,10 +469,18 @@ export const CalendarClockWidget: React.FC = () => {
                 <Clock className="w-3.5 h-3.5 text-darkTeal shrink-0" />
                 <span className="text-[11px] text-charcoal/80 font-bold">Time:</span>
                 <TimePicker
-                  value={newReminderTime || '09:00'}
+                  value={newReminderTime || getDeviceTimeHHMM()}
                   onChange={(next) => setNewReminderTime(next)}
                 />
                 <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setNewReminderTime(getDeviceTimeHHMM())}
+                    className="px-2 py-1 rounded-lg border text-[10px] font-bold transition-all cursor-pointer active:scale-95 bg-amber/20 text-charcoal border-amber/50 hover:bg-amber/30"
+                    title="Use current device time"
+                  >
+                    Now
+                  </button>
                   {[
                     { label: '9 AM', val: '09:00' },
                     { label: '12 PM', val: '12:00' },
@@ -465,7 +493,7 @@ export const CalendarClockWidget: React.FC = () => {
                       type="button"
                       onClick={() => setNewReminderTime(preset.val)}
                       className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition-all cursor-pointer active:scale-95 ${
-                        (newReminderTime || '09:00') === preset.val
+                        (newReminderTime || getDeviceTimeHHMM()) === preset.val
                           ? 'bg-darkTeal text-white border-darkTeal'
                           : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50 hover:text-darkTeal'
                       }`}
@@ -503,22 +531,22 @@ export const CalendarClockWidget: React.FC = () => {
         </div>
       </div>
 
-      {/* Marked Dates List (Upcoming Only) */}
+      {/* Marked Dates List (Upcoming Only, deduplicated, device-timezone aware) */}
       {(() => {
-        const todayIso = new Date().toISOString().slice(0, 10);
-        const upcomingDates = markedDates.filter((item) => item.dateStr >= todayIso);
+        const localToday = toLocalDateStr(new Date());
+        const upcomingDates = dedupeMarkedDates(markedDates).filter((item) => item.dateStr >= localToday);
         if (upcomingDates.length === 0) return null;
         return (
         <div className="bg-white dark:bg-darkTealSurface rounded-2xl p-3 border border-charcoal/15 dark:border-darkTealBorder shadow-xs space-y-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage flex items-center justify-between">
             <span>Marked Deadlines & Events ({upcomingDates.length})</span>
-            <span className="text-[9px] text-charcoal/40 dark:text-sage/70">Synced live</span>
+            <span className="text-[9px] text-charcoal/40 dark:text-sage/70">Device time synced</span>
           </div>
 
-          <div className="space-y-1.5 max-h-32 overflow-y-auto no-scrollbar">
+          <div className="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar">
             {upcomingDates.map((item) => (
               <div
-                key={item.dateStr}
+                key={`${item.dateStr}-${item.label}`}
                 className="flex items-center justify-between p-2 rounded-xl bg-stone-50 dark:bg-darkTealSurface hover:bg-stone-100/80 dark:hover:bg-darkTealElevated border border-charcoal/10 dark:border-darkTealBorder text-xs transition-all"
               >
                 <div className="flex items-center gap-2 min-w-0">
@@ -526,20 +554,20 @@ export const CalendarClockWidget: React.FC = () => {
                   <span className="font-mono font-bold text-darkTeal dark:text-[#34A89E] text-[11px] shrink-0">
                     {item.dateStr}
                   </span>
-                  <span className="text-charcoal/80 dark:text-cream text-[11px] font-medium truncate max-w-[130px]">
+                  <span className="text-charcoal/80 dark:text-cream text-[11px] font-medium truncate max-w-[160px]">
                     {item.label}
                   </span>
                   {item.timeStr && (
-                    <span className="text-[9px] font-mono font-bold text-darkTeal/80 dark:text-mint bg-stone-200/70 dark:bg-darkTealSurface px-1.5 py-0.5 rounded flex items-center gap-0.5 shrink-0" title={`Reminder alert at ${item.timeStr}`}>
+                    <span className="text-[9.5px] font-mono font-bold text-darkTeal/85 dark:text-mint bg-stone-200/70 dark:bg-darkTealSurface px-1.5 py-0.5 rounded-md flex items-center gap-1 shrink-0" title={`Reminder alert at ${formatDisplayTime(item.timeStr, is24Hour)}`}>
                       <Bell className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
-                      {item.timeStr}
+                      {formatDisplayTime(item.timeStr, is24Hour)}
                     </span>
                   )}
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => handleDeleteMarked(item.dateStr)}
+                  onClick={() => handleDeleteMarked(item.dateStr, item.label)}
                   className="text-charcoal/40 dark:text-sage/60 hover:text-terracotta dark:hover:text-[#FF8A65] transition-colors p-1 cursor-pointer"
                   title="Remove marked date"
                 >

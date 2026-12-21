@@ -552,7 +552,7 @@ export const MeetingAssistantTab: React.FC = () => {
                       if (currentSession?.id === m.id) setCurrentSession(null);
                       loadPersistedMeetings();
                     }}
-                    className="p-1.5 rounded-lg bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder text-charcoal/50 hover:text-terracotta hover:border-terracotta/50 hover:bg-terracotta/10 cursor-pointer shrink-0 transition-colors"
+                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-lg bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder text-charcoal/50 hover:text-terracotta hover:border-terracotta/50 hover:bg-terracotta/10 cursor-pointer shrink-0 transition-all"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -670,28 +670,45 @@ export const MeetingAssistantTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Single-row 5-tab segmented bar (never wraps, never scrolls on desktop or mobile) */}
-          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-darkTealElevated border border-charcoal/10 w-full">
+          {/* Single-row 5-tab underline bar (clean, uncluttered, never wraps) */}
+          <div className="flex items-center gap-1 border-b border-charcoal/12 dark:border-darkTealBorder -mb-3 overflow-x-auto no-scrollbar">
             {[
-              { id: 'transcript', label: 'Transcript' },
-              { id: 'notes', label: 'Notes' },
-              { id: 'summary', label: 'Summary' },
-              { id: 'actions', label: 'Actions' },
-              { id: 'email', label: 'Email' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-1.5 py-1.5 rounded-lg text-[11px] font-bold text-center truncate transition-all cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-darkTeal text-white shadow-xs'
-                    : 'text-charcoal/75 dark:text-sage hover:text-darkTeal hover:bg-white/70 dark:hover:bg-darkTealSurface/50'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+              { id: 'transcript', label: 'Transcript', count: currentSession?.utterances.length || 0 },
+              { id: 'notes', label: 'Notes', count: 0 },
+              { id: 'summary', label: 'Summary', count: 0 },
+              { id: 'actions', label: 'Actions', count: currentSession?.summary?.action_items?.length || 0 },
+              { id: 'email', label: 'Email', count: 0 },
+            ].map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`relative px-3.5 py-2.5 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    active
+                      ? 'text-darkTeal dark:text-amber'
+                      : 'text-charcoal/60 dark:text-sage hover:text-darkTeal dark:hover:text-cream'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold ${
+                        active
+                          ? 'bg-darkTeal/12 text-darkTeal dark:bg-amber/20 dark:text-amber'
+                          : 'bg-charcoal/8 text-charcoal/60 dark:bg-white/10 dark:text-sage'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                  {active && (
+                    <span className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-t-full bg-darkTeal dark:bg-amber" />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -777,37 +794,52 @@ export const MeetingAssistantTab: React.FC = () => {
               )}
 
               {visibleUtterances.length === 0 ? (
-                <div className="py-10 sm:py-14 px-2 max-w-2xl mx-auto space-y-5 text-center">
-                  <div className="w-12 h-12 rounded-2xl bg-darkTeal/10 dark:bg-darkTealElevated border border-darkTeal/20 flex items-center justify-center mx-auto">
+                <div className="py-10 sm:py-14 px-4 max-w-xl mx-auto space-y-6 text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-darkTeal/10 dark:bg-darkTealElevated border border-darkTeal/20 flex items-center justify-center mx-auto shadow-2xs">
                     <Mic className={`w-6 h-6 text-darkTeal dark:text-amber ${isRecording ? 'animate-pulse' : ''}`} />
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-base font-extrabold text-darkTeal dark:text-cream">
+                  <div className="space-y-1.5">
+                    <p className="text-lg font-extrabold text-darkTeal dark:text-cream tracking-tight">
                       {isRecording ? 'Listening to you + meeting audio...' : 'Ready to capture your next meeting'}
                     </p>
-                    <p className="text-xs text-charcoal/60 dark:text-sage max-w-md mx-auto">
-                      Everything is transcribed and organized privately on your device — no bot joins your call.
+                    <p className="text-xs text-charcoal/65 dark:text-sage max-w-md mx-auto leading-relaxed">
+                      Transcribed and organized privately on your device with speaker labels, highlighted decisions, and action items — no bot joins your call.
                     </p>
                   </div>
-                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-2.5 text-left">
-                    {[
-                      { num: '1', title: 'Dual-stream audio', desc: 'Your mic and remote attendees captured separately.' },
-                      { num: '2', title: 'Speaker labels', desc: 'Click any speaker pill to rename and save.' },
-                      { num: '3', title: 'Key points & tasks', desc: 'Decisions auto-highlighted; send actions to Tasks.' },
-                    ].map((step) => (
-                      <div
-                        key={step.num}
-                        className="p-3 rounded-xl bg-stone-50 dark:bg-darkTealElevated/50 border border-charcoal/12 dark:border-darkTealBorder flex items-start gap-2.5 xl:flex-col xl:gap-1"
+                  {!isRecording && (
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleStartMeeting}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-darkTeal hover:bg-[#0D6E67] text-white text-xs font-bold shadow-sm cursor-pointer transition-all active:scale-[0.98]"
                       >
-                        <span className="inline-flex w-6 h-6 items-center justify-center rounded-lg bg-darkTeal text-white text-[10px] font-bold shrink-0">
-                          {step.num}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-charcoal dark:text-cream">{step.title}</div>
-                          <p className="text-[11px] text-charcoal/60 dark:text-sage leading-snug mt-0.5">{step.desc}</p>
-                        </div>
-                      </div>
-                    ))}
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Start recording</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleTranscribeFile}
+                        disabled={isTranscribingFile}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-darkTealElevated border border-charcoal/20 hover:border-darkTeal text-darkTeal dark:text-cream text-xs font-bold shadow-2xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <FileAudio className="w-3.5 h-3.5" />
+                        <span>{isTranscribingFile ? 'Transcribing...' : 'Import audio file'}</span>
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-2 text-[11px] font-medium text-charcoal/55 dark:text-sage">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-darkTeal" />
+                      Dual-stream audio
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-terracotta" />
+                      Editable speaker labels
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber" />
+                      Auto decisions & tasks
+                    </span>
                   </div>
                 </div>
               ) : (

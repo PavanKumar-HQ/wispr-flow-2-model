@@ -5,7 +5,9 @@ import {
   Laptop,
   Clock,
   FileText,
-  Bot,
+  Code2,
+  Terminal,
+  Copy,
   MessageCircle,
   MessageSquare,
   Mail,
@@ -13,15 +15,39 @@ import {
   Infinity as InfinityIcon,
 } from 'lucide-react';
 
-function getAppUsageIcon(name: string) {
+function AntigravityLogo({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-label="Antigravity">
+      <defs>
+        <linearGradient id="ag-arch-grad" x1="3" y1="20" x2="21" y2="4" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3B82F6" />
+          <stop offset="48%" stopColor="#22C55E" />
+          <stop offset="76%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#EF4444" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 3.2C8.1 3.2 5.4 12.6 3.5 19.6c-.2.7.5 1.3 1.1.9 2.3-1.6 4.7-3.6 7.4-3.6s5.1 2 7.4 3.6c.6.4 1.3-.2 1.1-.9C18.6 12.6 15.9 3.2 12 3.2Z"
+        fill="url(#ag-arch-grad)"
+      />
+    </svg>
+  );
+}
+
+function renderAppIcon(name: string) {
   const n = name.toLowerCase();
-  if (/antigravity|cursor|code|vscode|terminal|iterm|warp|xcode|zed|chatgpt|claude|gemini/.test(n)) return Bot;
-  if (/whatsapp|telegram|messages|imessage|signal/.test(n)) return MessageCircle;
-  if (/slack|discord|teams|zoom|meet/.test(n)) return MessageSquare;
-  if (/mail|gmail|outlook|superhuman/.test(n)) return Mail;
-  if (/brave|safari|chrome|arc|firefox|edge|browser/.test(n)) return Globe;
-  if (/note|notion|obsidian|doc|word|pages|textedit/.test(n)) return FileText;
-  return InfinityIcon;
+  if (n.includes('antigravity') || n.includes('anti-gravity')) {
+    return <AntigravityLogo className="w-4 h-4" />;
+  }
+  if (/cursor|code|vscode|xcode|zed/.test(n)) return <Code2 className="w-3.5 h-3.5" />;
+  if (/terminal|iterm|warp|kitty|alacritty/.test(n)) return <Terminal className="w-3.5 h-3.5" />;
+  if (/clipboard/.test(n)) return <Copy className="w-3.5 h-3.5" />;
+  if (/whatsapp|telegram|messages|imessage|signal/.test(n)) return <MessageCircle className="w-3.5 h-3.5" />;
+  if (/slack|discord|teams|zoom|meet/.test(n)) return <MessageSquare className="w-3.5 h-3.5" />;
+  if (/mail|gmail|outlook|superhuman/.test(n)) return <Mail className="w-3.5 h-3.5" />;
+  if (/brave|safari|chrome|arc|firefox|edge|browser/.test(n)) return <Globe className="w-3.5 h-3.5" />;
+  if (/note|notion|obsidian|doc|word|pages|textedit/.test(n)) return <FileText className="w-3.5 h-3.5" />;
+  return <InfinityIcon className="w-3.5 h-3.5" />;
 }
 
 const BAR_SHADES = ['#07514C', '#1D7C74', '#2E938A', '#4AAEA5', '#68C1B8', '#83CFC7'];
@@ -262,15 +288,18 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
         </div>
       </div>
 
-      {/* Bottom Row: Desktop App Usage + Activity Heatmap */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Bottom Row: Desktop Usage + Activity Calendar side-by-side */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Real Desktop Usage Breakdown */}
-        <div className="p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col justify-between">
+        <div className="lg:col-span-6 p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-base text-charcoal dark:text-cream">Desktop usage</h3>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-charcoal/65 dark:text-sage">
-                Total apps used | <span className="text-darkTeal dark:text-mint">{appUsage.length}</span>
+            <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-charcoal/10 dark:border-darkTealBorder">
+              <div>
+                <h3 className="font-bold text-base text-darkTeal dark:text-cream">Desktop usage</h3>
+                <p className="text-[11px] text-charcoal/55 dark:text-sage mt-0.5">Words dictated per application</p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-darkTeal/10 dark:bg-darkTealElevated border border-darkTeal/15 text-[10px] font-mono font-bold uppercase tracking-wider text-darkTeal dark:text-mint">
+                {appUsage.length} {appUsage.length === 1 ? 'app' : 'apps'}
               </span>
             </div>
 
@@ -278,39 +307,44 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
               <div className="py-12 text-center text-xs text-charcoal/50 dark:text-sage flex flex-col items-center justify-center gap-2">
                 <Laptop className="w-7 h-7 text-charcoal/30 dark:text-sage/40" />
                 <p className="font-bold text-charcoal dark:text-cream">No applications recorded yet</p>
-                <p className="text-[11px] text-charcoal/60 dark:text-cream/70">Dictate into WhatsApp, Notes, Slack, or any app to see your breakdown.</p>
+                <p className="text-[11px] text-charcoal/60 dark:text-cream/70">Dictate into Antigravity, WhatsApp, Notes, or Slack to see your breakdown.</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {appUsage.slice(0, 6).map((item, idx) => {
-                  const Icon = getAppUsageIcon(item.app_name);
+                {appUsage.slice(0, 7).map((item, idx) => {
                   const shade = BAR_SHADES[idx % BAR_SHADES.length];
                   const pctLabel = item.percentage > 0 && item.percentage < 1 ? '<1%' : `${Math.round(item.percentage)}%`;
-                  const barWidth = Math.max(14, Math.min(100, item.percentage));
+                  const barWidth = Math.max(16, Math.min(100, item.percentage));
                   return (
-                    <div key={item.app_name} className="flex items-center gap-2.5">
-                      <div
-                        className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealElevated border border-charcoal/12 flex items-center justify-center text-darkTeal dark:text-mint shrink-0"
-                        title={item.app_name}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
+                    <div key={item.app_name} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className="w-7 h-7 rounded-lg bg-stone-50 dark:bg-darkTealElevated border border-charcoal/12 flex items-center justify-center text-darkTeal dark:text-mint shrink-0 shadow-2xs"
+                            title={item.app_name}
+                          >
+                            {renderAppIcon(item.app_name)}
+                          </div>
+                          <span className="font-bold text-charcoal dark:text-cream truncate">
+                            {item.app_name}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-mono font-semibold text-charcoal/65 dark:text-sage shrink-0">
+                          {item.word_count.toLocaleString()} words
+                        </span>
                       </div>
-                      <div className="flex-1 min-w-0 flex items-center gap-2">
+                      <div className="w-full h-5 rounded-lg bg-stone-100 dark:bg-darkTealElevated overflow-hidden p-0.5">
                         <div
-                          className="h-7 rounded-lg flex items-center justify-center px-2 text-[10.5px] font-mono font-bold text-white transition-all duration-500 shrink-0 shadow-2xs"
+                          className="h-full rounded-md flex items-center justify-end pr-2 text-[9.5px] font-mono font-bold text-white transition-all duration-500"
                           style={{
                             width: `${barWidth}%`,
-                            minWidth: '40px',
-                            maxWidth: '68%',
+                            minWidth: '34px',
                             backgroundColor: shade,
                           }}
                           title={`${item.app_name}: ${item.word_count.toLocaleString()} words (${pctLabel})`}
                         >
                           {pctLabel}
                         </div>
-                        <span className="text-[10.5px] font-mono font-bold uppercase tracking-wide text-charcoal/75 dark:text-cream/85 truncate">
-                          {item.word_count.toLocaleString()} {item.app_name}
-                        </span>
                       </div>
                     </div>
                   );
@@ -319,33 +353,31 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
             )}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-charcoal/10 dark:border-darkTealBorder flex items-center justify-between text-xs text-charcoal/60 dark:text-cream/80">
-            <span>Primary application: <strong className="text-darkTeal dark:text-cream font-semibold">{appUsage[0]?.app_name || 'None'}</strong></span>
-            <span>{totalWords.toLocaleString()} words</span>
+          <div className="mt-5 pt-3 border-t border-charcoal/10 dark:border-darkTealBorder flex items-center justify-between text-xs text-charcoal/60 dark:text-cream/80">
+            <span>Top app: <strong className="text-darkTeal dark:text-cream font-bold">{appUsage[0]?.app_name || 'None'}</strong></span>
+            <span className="font-mono font-semibold">{totalWords.toLocaleString()} total words</span>
           </div>
         </div>
 
-        {/* GitHub-Style Activity Contributions Heatmap */}
-        <div className="lg:col-span-2 p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col justify-between">
+        {/* Single-Month Activity Calendar */}
+        <div className="lg:col-span-6 p-5 sm:p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-charcoal/10 dark:border-darkTealBorder">
               <div>
-                <h3 className="font-bold text-base text-charcoal dark:text-cream">
+                <h3 className="font-bold text-base text-darkTeal dark:text-cream">
                   Activity Calendar
                 </h3>
-                <p className="text-xs text-charcoal/60 dark:text-cream/80 mt-0.5">
+                <p className="text-[11px] text-charcoal/60 dark:text-cream/80 mt-0.5">
                   {monthStats.sessions} {monthStats.sessions === 1 ? 'dictation' : 'dictations'} · {monthStats.words.toLocaleString()} words · {monthStats.activeDays} active {monthStats.activeDays === 1 ? 'day' : 'days'}
                 </p>
               </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto">
-                <span className="text-xs font-semibold text-darkTeal dark:text-mint bg-darkTeal/10 dark:bg-darkTeal/30 px-2.5 py-1 rounded-full border border-darkTeal/20 dark:border-darkTealBorder">
-                  {streakDays} Day Streak
-                </span>
-              </div>
+              <span className="text-xs font-bold text-darkTeal dark:text-mint bg-amber/20 dark:bg-darkTeal/30 px-2.5 py-1 rounded-full border border-amber/40 dark:border-darkTealBorder">
+                {streakDays}d streak
+              </span>
             </div>
 
             {/* Single-month navigation */}
-            <div className="flex items-center justify-between gap-2 text-xs mb-3 pt-1">
+            <div className="flex items-center justify-between gap-2 text-xs mb-3">
               <button
                 type="button"
                 onClick={() => setMonthOffset((prev) => prev - 1)}
@@ -381,7 +413,7 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
               </button>
             </div>
 
-            {/* Clean 1-Month Activity Grid (Sun–Sat, zero horizontal scroll) */}
+            {/* Clean 1-Month Activity Grid (Sun–Sat, teal ramp matching app palette) */}
             <div className="space-y-1.5">
               <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-extrabold uppercase tracking-wider text-charcoal/55 dark:text-sage pb-1 border-b border-charcoal/10 dark:border-darkTealBorder">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
@@ -391,7 +423,7 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
               <div className="grid grid-cols-7 gap-1.5">
                 {monthCells.map((cellDate, idx) => {
                   if (!cellDate) {
-                    return <div key={`empty-${idx}`} className="h-10 rounded-xl" />;
+                    return <div key={`empty-${idx}`} className="h-9 rounded-lg" />;
                   }
                   const isFuture = cellDate > today;
                   const isToday = cellDate.getTime() === today.getTime();
@@ -403,18 +435,18 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
                     cellBg = 'bg-transparent border-dashed border-charcoal/15 dark:border-darkTealBorder text-charcoal/30 dark:text-sage/30';
                   } else if (activity && activity.count > 0) {
                     if (activity.count >= 8 || activity.words >= 150) {
-                      cellBg = 'bg-[#216e39] border-[#216e39] text-white';
+                      cellBg = 'bg-[#07514C] border-[#07514C] text-white';
                     } else if (activity.count >= 5 || activity.words >= 70) {
-                      cellBg = 'bg-[#30a14e] border-[#30a14e] text-white';
+                      cellBg = 'bg-[#1D7C74] border-[#1D7C74] text-white';
                     } else if (activity.count >= 2 || activity.words >= 25) {
-                      cellBg = 'bg-[#40c463] border-[#30a14e]/40 text-charcoal font-extrabold';
+                      cellBg = 'bg-[#68C1B8] border-[#4AAEA5]/60 text-charcoal font-extrabold';
                     } else {
-                      cellBg = 'bg-[#9be9a8] border-[#40c463]/40 text-charcoal font-bold';
+                      cellBg = 'bg-[#C7EAE6] border-[#83CFC7]/60 text-darkTeal font-bold';
                     }
                   }
 
                   const todayRing = isToday
-                    ? 'ring-2 ring-amber-500 dark:ring-amber-400 font-extrabold'
+                    ? 'ring-2 ring-amber dark:ring-amber font-extrabold'
                     : '';
 
                   const formattedDate = cellDate.toLocaleDateString('default', {
@@ -432,12 +464,12 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
                   return (
                     <div
                       key={dateKey}
-                      className={`h-10 rounded-xl border flex flex-col items-center justify-center leading-none transition-transform hover:scale-105 cursor-pointer ${cellBg} ${todayRing}`}
+                      className={`h-9 rounded-lg border flex flex-col items-center justify-center leading-none transition-transform hover:scale-105 cursor-pointer ${cellBg} ${todayRing}`}
                       title={title}
                     >
-                      <span className="text-xs font-mono font-bold">{cellDate.getDate()}</span>
+                      <span className="text-[11px] font-mono font-bold">{cellDate.getDate()}</span>
                       {activity && activity.count > 0 && (
-                        <span className="text-[8.5px] font-mono opacity-85 mt-0.5">
+                        <span className="text-[8px] font-mono opacity-85 mt-0.5">
                           {activity.count}
                         </span>
                       )}
@@ -451,16 +483,16 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
           <div className="mt-4 pt-3 border-t border-charcoal/10 flex items-center justify-between text-xs text-charcoal/70">
             <div className="flex items-center gap-1.5 text-[10px] text-charcoal/60 font-medium">
               <span>Less</span>
-              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#ebedf0]" />
-              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#9be9a8]" />
-              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#40c463]" />
-              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#30a14e]" />
-              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#216e39]" />
+              <span className="w-[10px] h-[10px] rounded-[2px] bg-stone-200" />
+              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#C7EAE6]" />
+              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#68C1B8]" />
+              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#1D7C74]" />
+              <span className="w-[10px] h-[10px] rounded-[2px] bg-[#07514C]" />
               <span>More</span>
             </div>
 
             <span className="text-[11px] font-medium text-charcoal/60">
-              Contribution Activity
+              {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'}
             </span>
           </div>
         </div>
