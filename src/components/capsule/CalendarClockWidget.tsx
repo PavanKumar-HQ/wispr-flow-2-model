@@ -36,18 +36,37 @@ function formatDisplayTime(hhmm: string, is24h: boolean): string {
 }
 
 function dedupeMarkedDates(items: MarkedDateItem[]): MarkedDateItem[] {
-  const seen = new Map<string, MarkedDateItem>();
+  const isGeneric = (lbl: string) =>
+    lbl === 'marked milestone' || lbl === 'reminder' || lbl === '';
+
+  const byKey = new Map<string, MarkedDateItem>();
   for (const item of items) {
     if (!item?.dateStr) continue;
     const normLabel = (item.label || '').trim().toLowerCase();
-    // Deduplicate by exact date + normalized label, keeping the latest entry
     const key = `${item.dateStr}|${normLabel}`;
-    const prev = seen.get(key);
+    const prev = byKey.get(key);
     if (!prev || (item.createdAt || 0) >= (prev.createdAt || 0)) {
-      seen.set(key, item);
+      byKey.set(key, item);
     }
   }
-  return Array.from(seen.values()).sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+
+  // If a date already has a custom label, drop any generic placeholder ("Marked Milestone" / "Reminder") on that same date.
+  const datesWithCustom = new Set<string>();
+  for (const item of byKey.values()) {
+    if (!isGeneric((item.label || '').trim().toLowerCase())) {
+      datesWithCustom.add(item.dateStr);
+    }
+  }
+
+  return Array.from(byKey.values())
+    .filter((item) => {
+      const norm = (item.label || '').trim().toLowerCase();
+      if (isGeneric(norm) && datesWithCustom.has(item.dateStr)) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => a.dateStr.localeCompare(b.dateStr));
 }
 
 export const CalendarClockWidget: React.FC = () => {

@@ -933,11 +933,21 @@ impl StoreService {
             mapped.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?
         };
         for rem in &due {
-            tx.execute(
-                "UPDATE reminders SET status = 'fired', updated_at_ms = ?1 WHERE id = ?2",
-                params![now_ms, rem.id],
-            )
-            .map_err(|e| e.to_string())?;
+            let is_recurring = !rem.recurrence.trim().is_empty() && rem.recurrence.trim() != "none";
+            if is_recurring {
+                tx.execute(
+                    "UPDATE reminders SET status = 'fired', updated_at_ms = ?1 WHERE id = ?2",
+                    params![now_ms, rem.id],
+                )
+                .map_err(|e| e.to_string())?;
+            } else {
+                // Auto-delete one-time reminders once their scheduled time has passed and fired.
+                tx.execute(
+                    "UPDATE reminders SET status = 'fired', deleted_at_ms = ?1, updated_at_ms = ?1 WHERE id = ?2",
+                    params![now_ms, rem.id],
+                )
+                .map_err(|e| e.to_string())?;
+            }
         }
         tx.commit().map_err(|e| e.to_string())?;
         Ok(due)

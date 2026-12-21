@@ -280,35 +280,47 @@ export default function App() {
         const todayStr = toLocalYmd(now);
         const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         let changed = false;
-        const updated = items.map((item) => {
-          if (item.dateStr === todayStr && item.reminderEnabled !== false && item.label?.trim()) {
-            if (item.lastNotifiedDate === todayStr) return item;
+        const remaining: typeof items = [];
+        for (const item of items) {
+          if (!item?.dateStr || !item?.label?.trim()) {
+            changed = true;
+            continue;
+          }
+          // Auto-delete past-day reminders/events
+          if (item.dateStr < todayStr) {
+            changed = true;
+            continue;
+          }
+          if (item.dateStr === todayStr) {
             const targetTime = item.timeStr || '09:00';
             const isDue = item.triggerAtMs ? nowMs >= item.triggerAtMs : currentTime >= targetTime;
             if (isDue) {
-              const alertData = {
-                title: 'VoxQuest Task Reminder',
-                message: `Task Due: ${item.label}`,
-                label: item.label,
-                timeStr: item.timeStr || targetTime,
-                dateStr: item.dateStr,
-              };
-              setActiveReminder(alertData);
-              try {
-                localStorage.setItem('voxquest_active_reminder_alert', JSON.stringify(alertData));
-              } catch {}
-              safeInvoke('send_system_notification_cmd', {
-                title: 'VoxQuest Task Reminder',
-                message: `Task Due: ${item.label}`,
-              });
+              if (item.reminderEnabled !== false && item.lastNotifiedDate !== todayStr) {
+                const alertData = {
+                  title: 'VoxQuest Task Reminder',
+                  message: `Task Due: ${item.label}`,
+                  label: item.label,
+                  timeStr: item.timeStr || targetTime,
+                  dateStr: item.dateStr,
+                };
+                setActiveReminder(alertData);
+                try {
+                  localStorage.setItem('voxquest_active_reminder_alert', JSON.stringify(alertData));
+                } catch {}
+                safeInvoke('send_system_notification_cmd', {
+                  title: 'VoxQuest Task Reminder',
+                  message: `Task Due: ${item.label}`,
+                });
+              }
+              // Auto-delete reminder once its scheduled time has passed
               changed = true;
-              return { ...item, lastNotifiedDate: todayStr };
+              continue;
             }
           }
-          return item;
-        });
+          remaining.push(item);
+        }
         if (changed) {
-          localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(updated));
+          localStorage.setItem('voxquest_marked_calendar_dates', JSON.stringify(remaining));
           window.dispatchEvent(new Event('voxquest-utility-updated'));
         }
       } catch {}
@@ -356,7 +368,23 @@ export default function App() {
             payload.time_str ||
             `${String(targetDate.getHours()).padStart(2, '0')}:${String(targetDate.getMinutes()).padStart(2, '0')}`;
           const stored = localStorage.getItem('voxquest_marked_calendar_dates');
-          const list = stored ? JSON.parse(stored) : [];
+          const rawList: Array<{
+            dateStr: string;
+            label: string;
+            createdAt?: number;
+            timeStr?: string;
+            triggerAtMs?: number;
+            reminderEnabled?: boolean;
+          }> = stored ? JSON.parse(stored) : [];
+          const normLabel = payload.label.trim().toLowerCase();
+          const list = rawList.filter(
+            (x) =>
+              !(
+                x.dateStr === dateStr &&
+                ((x.label || '').trim().toLowerCase() === normLabel ||
+                  (x.label || '').trim().toLowerCase() === 'marked milestone')
+              )
+          );
           list.push({
             dateStr,
             label: payload.label,
