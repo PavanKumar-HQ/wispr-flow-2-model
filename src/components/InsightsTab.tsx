@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { safeInvoke } from '../lib/ipc';
 import {
   ChevronLeft,
   ChevronRight,
@@ -15,30 +16,10 @@ import {
   Infinity as InfinityIcon,
 } from 'lucide-react';
 
-function AntigravityLogo({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" aria-label="Antigravity">
-      <defs>
-        <linearGradient id="ag-arch-grad" x1="3" y1="20" x2="21" y2="4" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B82F6" />
-          <stop offset="48%" stopColor="#22C55E" />
-          <stop offset="76%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#EF4444" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M12 3.2C8.1 3.2 5.4 12.6 3.5 19.6c-.2.7.5 1.3 1.1.9 2.3-1.6 4.7-3.6 7.4-3.6s5.1 2 7.4 3.6c.6.4 1.3-.2 1.1-.9C18.6 12.6 15.9 3.2 12 3.2Z"
-        fill="url(#ag-arch-grad)"
-      />
-    </svg>
-  );
-}
+const appIconCache = new Map<string, string | null>();
 
-function renderAppIcon(name: string) {
+function FallbackAppIcon({ name }: { name: string }) {
   const n = name.toLowerCase();
-  if (n.includes('antigravity') || n.includes('anti-gravity')) {
-    return <AntigravityLogo className="w-4 h-4" />;
-  }
   if (/cursor|code|vscode|xcode|zed/.test(n)) return <Code2 className="w-3.5 h-3.5" />;
   if (/terminal|iterm|warp|kitty|alacritty/.test(n)) return <Terminal className="w-3.5 h-3.5" />;
   if (/clipboard/.test(n)) return <Copy className="w-3.5 h-3.5" />;
@@ -48,6 +29,44 @@ function renderAppIcon(name: string) {
   if (/brave|safari|chrome|arc|firefox|edge|browser/.test(n)) return <Globe className="w-3.5 h-3.5" />;
   if (/note|notion|obsidian|doc|word|pages|textedit/.test(n)) return <FileText className="w-3.5 h-3.5" />;
   return <InfinityIcon className="w-3.5 h-3.5" />;
+}
+
+function NativeAppIcon({ name }: { name: string }) {
+  const key = name.trim().toLowerCase();
+  const [src, setSrc] = useState<string | null>(() => appIconCache.get(key) ?? null);
+
+  useEffect(() => {
+    if (!key || key === 'clipboard vault' || key === 'clipboard') return;
+    if (appIconCache.has(key)) {
+      setSrc(appIconCache.get(key) ?? null);
+      return;
+    }
+    let cancelled = false;
+    safeInvoke<string | null>('get_app_icon_cmd', { appName: name })
+      .then((res) => {
+        const val = typeof res === 'string' && res.startsWith('data:image/') ? res : null;
+        appIconCache.set(key, val);
+        if (!cancelled) setSrc(val);
+      })
+      .catch(() => {
+        appIconCache.set(key, null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, name]);
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className="w-5 h-5 object-contain rounded-[4px]"
+        draggable={false}
+      />
+    );
+  }
+  return <FallbackAppIcon name={name} />;
 }
 
 const BAR_SHADES = ['#07514C', '#1D7C74', '#2E938A', '#4AAEA5', '#68C1B8', '#83CFC7'];
@@ -320,10 +339,10 @@ export const InsightsTab: React.FC<InsightsTabProps> = ({
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <div className="flex items-center gap-2 min-w-0">
                           <div
-                            className="w-7 h-7 rounded-lg bg-stone-50 dark:bg-darkTealElevated border border-charcoal/12 flex items-center justify-center text-darkTeal dark:text-mint shrink-0 shadow-2xs"
+                            className="w-7 h-7 rounded-lg bg-stone-50 dark:bg-darkTealElevated border border-charcoal/12 flex items-center justify-center text-darkTeal dark:text-mint shrink-0 shadow-2xs overflow-hidden"
                             title={item.app_name}
                           >
-                            {renderAppIcon(item.app_name)}
+                            <NativeAppIcon name={item.app_name} />
                           </div>
                           <span className="font-bold text-charcoal dark:text-cream truncate">
                             {item.app_name}

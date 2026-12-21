@@ -5,7 +5,7 @@ import { FocusTimerWidget } from './capsule/FocusTimerWidget';
 import { MediaWidget } from './capsule/MediaWidget';
 import { ClipboardHistoryWidget } from './capsule/ClipboardHistoryWidget';
 import { ScheduleWidget } from './capsule/ScheduleWidget';
-import { ToneRewriterWidget } from './capsule/ToneRewriterWidget';
+import { SystemCleanerWidget } from './capsule/SystemCleanerWidget';
 import { SessionSnapshot } from '../types';
 import { safeInvoke } from '../lib/ipc';
 
@@ -16,8 +16,8 @@ interface UtilitiesTabProps {
 }
 
 export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onSummonPill }) => {
-  const [section, setSection] = useState<'all' | 'schedule' | 'focus' | 'tasks' | 'tools'>('all');
-  const show = (key: 'schedule' | 'focus' | 'tasks' | 'tools') => section === 'all' || section === key;
+  const [section, setSection] = useState<'all' | 'schedule' | 'focus' | 'tasks' | 'cleaner'>('all');
+  const show = (key: 'schedule' | 'focus' | 'tasks' | 'cleaner') => section === 'all' || section === key;
 
   const handleFloatPill = () => {
     if (onSummonPill) {
@@ -38,7 +38,7 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
           <div>
             <h2 className="text-lg font-bold text-darkTeal dark:text-cream leading-tight">Utilities</h2>
             <p className="text-xs text-charcoal/65 dark:text-sage">
-              Voice-connected calendar, focus timer, commitments, clipboard, and smart rewriter.
+              Voice-connected calendar, focus timer, commitments, clipboard, and system storage cleaner.
             </p>
           </div>
         </div>
@@ -61,7 +61,7 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
           { id: 'schedule', label: 'Calendar & Schedule' },
           { id: 'focus', label: 'Focus & Audio' },
           { id: 'tasks', label: 'Clipboard' },
-          { id: 'tools', label: 'Smart Rewriter' },
+          { id: 'cleaner', label: 'System Cleaner' },
         ].map((f) => (
           <button
             key={f.id}
@@ -138,14 +138,14 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
         </div>
         )}
 
-        {/* Tool 5: AI Multi-Tone & Voice Rewriter */}
-        {show('tools') && (
+        {/* Tool 5: System Storage & RAM Cleaner */}
+        {show('cleaner') && (
         <div className="space-y-2 lg:col-span-2">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">
             <span className="w-2 h-2 rounded-full bg-darkTeal dark:bg-[#34A89E]" />
-            <span>AI Multi-Tone &amp; Smart Voice Rewriter</span>
+            <span>System Storage &amp; RAM Cleaner</span>
           </div>
-          <ToneRewriterWidget lastTranscript={session.last_transcript} onCopy={onCopy} />
+          <SystemCleanerWidget />
         </div>
         )}
       </div>

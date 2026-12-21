@@ -1234,3 +1234,181 @@ pub fn launch_squirrel_cleaner_cmd() -> Result<String, String> {
     Err("Squirrel Storage Cleaner is not installed".to_string())
 }
 
+fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+#[cfg(target_os = "macos")]
+fn find_macos_app_bundle(app_name: &str) -> Option<std::path::PathBuf> {
+    let trimmed = app_name.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let home = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
+    let roots = [
+        std::path::PathBuf::from("/Applications"),
+        std::path::PathBuf::from("/System/Applications"),
+        std::path::PathBuf::from("/System/Applications/Utilities"),
+        home.join("Applications"),
+    ];
+
+    // 1. Exact "<name>.app" match
+    let target_exact = format!("{}.app", trimmed);
+    for root in &roots {
+        let p = root.join(&target_exact);
+        if p.is_dir() {
+            return Some(p);
+        }
+    }
+
+    // 2. Normalized alias / partial case-insensitive match
+    let needle = trimmed.to_lowercase().replace([' ', '-', '_'], "");
+    for root in &roots {
+        if let Ok(entries) = std::fs::read_dir(root) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) != Some("app") {
+                    continue;
+                }
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                    let stem_norm = stem.to_lowercase().replace([' ', '-', '_'], "");
+                    if stem_norm == needle || stem_norm.contains(&needle) || needle.contains(&stem_norm) {
+                        if path.is_dir() {
+                            return Some(path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn extract_macos_app_icon_data_url(app_name: &str) -> Option<String> {
+    let app_bundle = find_macos_app_bundle(app_name)?;
+    let info_plist = app_bundle.join("Contents").join("Info.plist");
+    if !info_plist.exists() {
+        return None;
+    }
+
+    let read_key = |key: &str| -> Option<String> {
+        let out = std::process::Command::new("plutil")
+            .args(["-extract", key, "raw", "-o", "-"])
+            .arg(&info_plist)
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if s.is_empty() { None } else { Some(s) }
+    };
+
+    let icon_name = read_key("CFBundleIconFile")
+        .or_else(|| read_key("CFBundleIconName"))
+        .or_else(|| Some("AppIcon".to_string()))?;
+
+    let resources_dir = app_bundle.join("Contents").join("Resources");
+    let mut icns_path = resources_dir.join(&icon_name);
+    if !icns_path.exists() {
+        icns_path = resources_dir.join(format!("{}.icns", icon_name));
+    }
+    if !icns_path.exists() {
+        // Fallback: first .icns in Contents/Resources
+        icns_path = std::fs::read_dir(&resources_dir)
+            .ok()?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().and_then(|e| e.to_str()) == Some("icns"))?;
+    }
+
+    let safe_slug: String = app_name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_lowercase();
+    let tmp_png = std::env::temp_dir().join(format!("voxquest_icon_{}_{}.png", safe_slug, std::process::id()));
+
+    let status = std::process::Command::new("sips")
+        .args(["-z", "64", "64", "-s", "format", "png"])
+        .arg(&icns_path)
+        .args(["--out"])
+        .arg(&tmp_png)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()?;
+
+    if !status.success() || !tmp_png.exists() {
+        let _ = std::fs::remove_file(&tmp_png);
+        return None;
+    }
+
+    let bytes = std::fs::read(&tmp_png).ok();
+    let _ = std::fs::remove_file(&tmp_png);
+    let png = bytes?;
+    if png.is_empty() {
+        return None;
+    }
+    Some(format!("data:image/png;base64,{}", base64_encode(&png)))
+}
+
+#[tauri::command]
+pub async fn get_app_icon_cmd(app_name: String) -> Result<Option<String>, String> {
+    static ICON_CACHE: std::sync::OnceLock<Mutex<std::collections::HashMap<String, Option<String>>>> =
+        std::sync::OnceLock::new();
+    let key = app_name.trim().to_lowercase();
+    if key.is_empty() || key == "clipboard vault" || key == "clipboard" {
+        return Ok(None);
+    }
+
+    let cache = ICON_CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    if let Ok(guard) = cache.lock() {
+        if let Some(hit) = guard.get(&key) {
+            return Ok(hit.clone());
+        }
+    }
+
+    let name_owned = app_name.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        #[cfg(target_os = "macos")]
+        {
+            extract_macos_app_icon_data_url(&name_owned)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = name_owned;
+            None
+        }
+    })
+    .await
+    .map_err(|e| format!("Icon lookup failed: {}", e))?;
+
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(key, result.clone());
+    }
+    Ok(result)
+}
+

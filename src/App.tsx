@@ -1016,27 +1016,6 @@ export default function App() {
             <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" title="100% Offline" />
           </div>
 
-          {/* Active Location Indicator inside Sidebar */}
-          {(() => {
-            const activeItem = navItems.find((n) => n.id === activeTab);
-            const activeGroup = navGroups.find((g) => g.ids.includes(activeTab));
-            const ActiveIcon = activeItem?.icon ?? Home;
-            return (
-              <div className="px-2.5 py-2 rounded-xl bg-white/80 dark:bg-darkTealElevated border border-darkTeal/15 dark:border-darkTealBorder flex items-center gap-2 shadow-2xs">
-                <span className="w-1.5 h-6 rounded-full bg-amber shrink-0" />
-                <ActiveIcon className="w-3.5 h-3.5 text-darkTeal dark:text-amber shrink-0" />
-                <div className="min-w-0 flex-1 leading-tight">
-                  <div className="text-[9px] font-bold uppercase tracking-wider text-charcoal/50 dark:text-sage">
-                    {activeGroup?.heading ?? 'Active'}
-                  </div>
-                  <div className="text-[11.5px] font-extrabold text-darkTeal dark:text-cream truncate">
-                    {activeItem?.label ?? 'Home'}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
           {/* Grouped Editorial Navigation */}
           <nav className="space-y-3.5">
             {navGroups.map((group) => (

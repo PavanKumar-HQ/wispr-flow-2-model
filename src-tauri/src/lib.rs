@@ -640,6 +640,7 @@ pub fn run() {
             commands::set_now_playing_cmd,
             commands::is_system_audio_playing,
             commands::get_system_telemetry_cmd,
+            commands::get_app_icon_cmd,
             commands::get_system_clipboard_cmd,
             commands::get_dataset_stats_cmd,
             commands::set_student_speaker_id_cmd,

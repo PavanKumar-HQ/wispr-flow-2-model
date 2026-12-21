@@ -15,7 +15,6 @@ import {
   ArrowRight,
   Radio,
   Edit3,
-  Video
 } from 'lucide-react';
 import { InsightsData, HistoryRecord, SessionSnapshot } from '../types';
 import { AudioWaveform } from './AudioWaveform';
@@ -371,63 +370,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
           </div>
           <SevenDayStreakStrip history={history} streakDays={streakDays} />
-        </div>
-      </div>
-
-      {/* Feature Spotlight: Meeting Assistant & System Utilities */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Card 1: Meeting Assistant */}
-        <div
-          onClick={() => onNavigateTab('meetings')}
-          className="p-4 rounded-2xl bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/40 dark:hover:border-amber/40 transition-all cursor-pointer shadow-xs group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-darkTeal/10 dark:bg-darkTealElevated text-darkTeal dark:text-cream">
-                <Video className="w-4 h-4 text-darkTeal dark:text-amber" />
-              </div>
-              <span className="text-xs font-bold text-charcoal dark:text-cream">
-                Meeting Assistant
-              </span>
-            </div>
-            <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-darkTeal/10 text-darkTeal dark:bg-darkTealElevated dark:text-amber border border-darkTeal/20">
-              LOCAL AUDIO
-            </span>
-          </div>
-          <p className="text-[11px] text-charcoal/70 dark:text-sage leading-relaxed mb-3">
-            Auto-capture Google Meet, Zoom &amp; Teams calls. Dual-stream transcription, executive summaries, and action items with 100% on-device privacy.
-          </p>
-          <div className="flex items-center justify-between text-[11px] font-mono font-semibold text-darkTeal dark:text-amber">
-            <span>Open Meeting Notetaker</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-          </div>
-        </div>
-
-        {/* Card 2: System Storage & Cache Cleaner */}
-        <div
-          onClick={() => onNavigateTab('utilities')}
-          className="p-4 rounded-2xl bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/40 dark:hover:border-amber/40 transition-all cursor-pointer shadow-xs group"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-amber/20 dark:bg-amber/30 text-charcoal dark:text-amber">
-                <Sliders className="w-4 h-4 text-charcoal dark:text-amber" />
-              </div>
-              <span className="text-xs font-bold text-charcoal dark:text-cream">
-                System Storage Cleaner
-              </span>
-            </div>
-            <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber/20 text-charcoal dark:text-amber border border-amber/30">
-              SMART CLEANUP
-            </span>
-          </div>
-          <p className="text-[11px] text-charcoal/70 dark:text-sage leading-relaxed mb-3">
-            Clean DerivedData, package caches, temporary tensor buffers, and kill dead dev processes in 1 click without opening external windows.
-          </p>
-          <div className="flex items-center justify-between text-[11px] font-mono font-semibold text-darkTeal dark:text-amber">
-            <span>Run System Clean</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-          </div>
         </div>
       </div>
 
