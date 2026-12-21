@@ -366,7 +366,7 @@ export const TrainModelTab: React.FC<TrainModelTabProps> = ({ session, onToggleD
   };
 
   return (
-    <div className="space-y-6 w-full max-w-4xl mx-auto select-none animate-fadeIn pb-16">
+    <div className="space-y-6 w-full max-w-6xl mx-auto select-none animate-fadeIn pb-16">
       {/* Header Banner */}
       <div className="p-6 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

@@ -136,7 +136,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const recentHistory = history.slice(0, 3);
 
   return (
-    <div className="space-y-5 animate-fadeIn select-none w-full max-w-4xl mx-auto">
+    <div className="space-y-5 animate-fadeIn select-none w-full max-w-6xl mx-auto">
       {/* 1. Welcome & Status Banner */}
       <div className="bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
