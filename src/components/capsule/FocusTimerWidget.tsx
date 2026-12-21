@@ -108,137 +108,148 @@ export const FocusTimerWidget: React.FC = () => {
   return (
     <div
       data-tauri-no-drag
-      className="bg-white dark:bg-darkTealSurface rounded-2xl p-4 border border-charcoal/15 dark:border-darkTealBorder shadow-sm space-y-3"
+      className="bg-white dark:bg-darkTealSurface rounded-2xl p-4 sm:p-5 border border-charcoal/15 dark:border-darkTealBorder shadow-sm space-y-4"
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-stone-50 dark:bg-darkTealCanvas border border-charcoal/10 dark:border-darkTealBorder flex items-center justify-center text-terracotta">
-            <Clock className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="font-mono text-2xl font-extrabold text-charcoal dark:text-cream tracking-tight tabular-nums leading-none">
-              {formatTimer(secondsLeft)}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px]">
-              <button
-                type="button"
-                onClick={() => applyDuration(mode === 'focus' ? customVal : 25, unit, 'focus')}
-                className={`px-2 py-0.5 rounded-md border font-bold transition-all active:scale-95 cursor-pointer ${
-                  mode === 'focus'
-                    ? 'bg-darkTeal text-cream border-darkTeal dark:bg-darkTealAccent'
-                    : 'bg-stone-100 dark:bg-darkTealCanvas text-charcoal/65 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/40'
-                }`}
-              >
-                Focus
-              </button>
-              <button
-                type="button"
-                onClick={() => applyDuration(5, 'min', 'break')}
-                className={`px-2 py-0.5 rounded-md border font-bold transition-all active:scale-95 cursor-pointer ${
-                  mode === 'break'
-                    ? 'bg-terracotta text-white border-terracotta'
-                    : 'bg-stone-100 dark:bg-darkTealCanvas text-charcoal/65 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-terracotta/40'
-                }`}
-              >
-                Break
-              </button>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => applyDuration(Math.max(1, customVal - 5), unit, mode)}
-                  aria-label="Decrease timer"
-                  className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  max={unit === 'sec' ? 3600 : 180}
-                  value={customVal}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10);
-                    if (!isNaN(v)) applyDuration(v, unit, mode);
-                  }}
-                  aria-label="Timer value"
-                  title="Type custom duration"
-                  className="w-12 py-1 text-center font-mono font-bold text-xs bg-white dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder focus:border-darkTeal rounded-lg focus:outline-none text-darkTeal dark:text-cream shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => applyDuration(Math.min(unit === 'sec' ? 3600 : 180, customVal + 5), unit, mode)}
-                  aria-label="Increase timer"
-                  className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-xs font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
-                >
-                  +
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => applyDuration(customVal, unit === 'min' ? 'sec' : 'min', mode)}
-                className="px-2 py-1 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal text-darkTeal dark:text-mint font-mono font-bold cursor-pointer shadow-2xs"
-                title="Switch between seconds and minutes"
-              >
-                {unit}
-              </button>
-            </div>
-          </div>
+      {/* Top Mode Segmented Switch + Reset */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/12 dark:border-darkTealBorder">
+          <button
+            type="button"
+            onClick={() => applyDuration(mode === 'focus' ? customVal : 25, unit, 'focus')}
+            className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              mode === 'focus'
+                ? 'bg-darkTeal text-white shadow-xs'
+                : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
+            }`}
+          >
+            Focus
+          </button>
+          <button
+            type="button"
+            onClick={() => applyDuration(5, 'min', 'break')}
+            className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              mode === 'break'
+                ? 'bg-terracotta text-white shadow-xs'
+                : 'text-charcoal/70 dark:text-sage hover:text-terracotta'
+            }`}
+          >
+            Break
+          </button>
         </div>
 
-        {/* Clean Play / Reset Controls */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-charcoal/60 dark:text-sage">
+          <Clock className="w-3.5 h-3.5 text-terracotta" />
+          <span>{isRunning ? 'RUNNING' : mode === 'break' ? 'BREAK' : 'READY'}</span>
+        </div>
+      </div>
+
+      {/* Main Countdown Display + Primary Controls */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="font-mono text-4xl sm:text-5xl font-extrabold text-darkTeal dark:text-cream tracking-tight tabular-nums leading-none">
+          {formatTimer(secondsLeft)}
+        </div>
+
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setIsRunning(!isRunning)}
-            className="w-9 h-9 rounded-full bg-darkTeal dark:bg-darkTealAccent text-cream hover:bg-darkTeal/90 flex items-center justify-center shadow-xs transition-all active:scale-95 cursor-pointer"
+            className={`h-11 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer ${
+              isRunning
+                ? 'bg-terracotta border-terracotta text-white hover:bg-terracotta/90'
+                : 'bg-darkTeal border-darkTeal text-white hover:bg-[#0D6E67]'
+            }`}
             title={isRunning ? 'Pause' : 'Start'}
             aria-label={isRunning ? 'Pause timer' : 'Start timer'}
           >
-            {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+            {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+            <span>{isRunning ? 'Pause' : 'Start'}</span>
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="w-8 h-8 rounded-full text-charcoal/60 dark:text-cream/70 hover:bg-stone-100 dark:hover:bg-darkTealElevated flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+            className="w-11 h-11 rounded-xl bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-charcoal/80 dark:text-cream hover:border-darkTeal hover:bg-stone-200 flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs"
             title="Reset"
             aria-label="Reset timer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Minimal Progress Bar */}
-      <div className="w-full h-1 bg-stone-100 dark:bg-darkTealElevated rounded-full overflow-hidden">
+      {/* Progress Bar */}
+      <div className="w-full h-2 bg-stone-100 dark:bg-darkTealElevated rounded-full overflow-hidden border border-charcoal/10">
         <div
-          className="h-full bg-terracotta rounded-full transition-all duration-300"
+          className={`h-full rounded-full transition-all duration-300 ${mode === 'break' ? 'bg-amber' : 'bg-terracotta'}`}
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
-      {/* Quick-Time Preset Buttons */}
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        {[
-          { val: 5, u: 'min' as const, label: '5m' },
-          { val: 10, u: 'min' as const, label: '10m' },
-          { val: 15, u: 'min' as const, label: '15m' },
-          { val: 25, u: 'min' as const, label: '25m' },
-          { val: 45, u: 'min' as const, label: '45m' },
-          { val: 60, u: 'min' as const, label: '60m' },
-        ].map((item) => (
+      {/* Custom Duration Stepper + Unit Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-charcoal/10 dark:border-darkTealBorder">
+        <div className="flex items-center gap-1.5">
           <button
-            key={item.label}
             type="button"
-            onClick={() => applyDuration(item.val, item.u, item.u === 'min' && item.val <= 5 && mode === 'break' ? 'break' : 'focus')}
-            className={`px-2.5 py-1 rounded-lg border font-mono font-bold cursor-pointer transition-all active:scale-95 ${
-              customVal === item.val && unit === item.u
-                ? 'bg-darkTeal text-white border-darkTeal shadow-xs'
-                : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50 hover:text-darkTeal'
-            }`}
+            onClick={() => applyDuration(Math.max(1, customVal - 5), unit, mode)}
+            aria-label="Decrease timer"
+            className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-sm font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
           >
-            {item.label}
+            −
           </button>
-        ))}
+          <input
+            type="number"
+            min={1}
+            max={unit === 'sec' ? 3600 : 180}
+            value={customVal}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10);
+              if (!isNaN(v)) applyDuration(v, unit, mode);
+            }}
+            aria-label="Timer value"
+            title="Type custom duration"
+            className="w-14 py-1.5 text-center font-mono font-bold text-xs bg-white dark:bg-darkTealCanvas border border-charcoal/25 dark:border-darkTealBorder focus:border-darkTeal rounded-lg focus:outline-none text-darkTeal dark:text-cream shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          />
+          <button
+            type="button"
+            onClick={() => applyDuration(Math.min(unit === 'sec' ? 3600 : 180, customVal + 5), unit, mode)}
+            aria-label="Increase timer"
+            className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder text-sm font-bold text-charcoal dark:text-cream hover:bg-stone-200 hover:border-darkTeal/40 cursor-pointer flex items-center justify-center shadow-2xs"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={() => applyDuration(customVal, unit === 'min' ? 'sec' : 'min', mode)}
+            className="px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/20 dark:border-darkTealBorder hover:border-darkTeal text-darkTeal dark:text-mint font-mono text-xs font-bold cursor-pointer shadow-2xs"
+            title="Switch between seconds and minutes"
+          >
+            {unit}
+          </button>
+        </div>
+
+        {/* Preset Buttons */}
+        <div className="grid grid-cols-6 sm:flex items-center gap-1 text-[11px] w-full sm:w-auto">
+          {[
+            { val: 5, u: 'min' as const, label: '5m' },
+            { val: 10, u: 'min' as const, label: '10m' },
+            { val: 15, u: 'min' as const, label: '15m' },
+            { val: 25, u: 'min' as const, label: '25m' },
+            { val: 45, u: 'min' as const, label: '45m' },
+            { val: 60, u: 'min' as const, label: '60m' },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => applyDuration(item.val, item.u, item.u === 'min' && item.val <= 5 && mode === 'break' ? 'break' : 'focus')}
+              className={`px-2 py-1.5 rounded-lg border font-mono font-bold cursor-pointer transition-all active:scale-95 text-center ${
+                customVal === item.val && unit === item.u
+                  ? 'bg-darkTeal text-white border-darkTeal shadow-xs'
+                  : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50 hover:text-darkTeal'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

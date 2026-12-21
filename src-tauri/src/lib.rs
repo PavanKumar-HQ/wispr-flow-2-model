@@ -576,6 +576,33 @@ pub fn run() {
                 });
             }
 
+            // Background due-reminder scheduler: fires SQLite reminders (including auto 15-min meeting reminders)
+            // exactly once via native OS notification + in-app event.
+            {
+                let rem_handle = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    let now_ms = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_millis() as i64;
+                    let state = rem_handle.state::<commands::AppState>();
+                    if let Ok(due) = state.store.claim_due_reminders(now_ms) {
+                        let any = !due.is_empty();
+                        for rem in due {
+                            let _ = telemetry_commands::send_system_notification_cmd(
+                                rem_handle.clone(),
+                                "VoxQuest Reminder".to_string(),
+                                rem.title,
+                            );
+                        }
+                        if any {
+                            let _ = rem_handle.emit("voxquest-utility-updated", ());
+                        }
+                    }
+                });
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

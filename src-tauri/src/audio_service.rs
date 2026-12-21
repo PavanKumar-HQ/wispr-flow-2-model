@@ -36,7 +36,7 @@ impl AudioCaptureService {
     }
 
     pub fn start_recording(&mut self, target_device: Option<&str>) -> Result<(), String> {
-        let mut rec_lock = self.is_recording.lock().unwrap();
+        let mut rec_lock = self.is_recording.lock().unwrap_or_else(|e| e.into_inner());
         if *rec_lock {
             return Err("Recording session already in progress".to_string());
         }
@@ -79,7 +79,7 @@ impl AudioCaptureService {
 
         // Clear previous buffer and arm recording flag BEFORE stream.play() so initial CoreAudio frames are never dropped
         {
-            let mut buf = self.buffer.lock().unwrap();
+            let mut buf = self.buffer.lock().unwrap_or_else(|e| e.into_inner());
             buf.clear();
         }
         *rec_lock = true;
@@ -101,8 +101,8 @@ impl AudioCaptureService {
                 device.build_input_stream(
                     cfg,
                     move |data: &[f32], _: &_| {
-                        if *rec_flag.lock().unwrap() {
-                            let mut buf = buffer_clone.lock().unwrap();
+                        if *rec_flag.lock().unwrap_or_else(|e| e.into_inner()) {
+                            let mut buf = buffer_clone.lock().unwrap_or_else(|e| e.into_inner());
                             let mut sum_sq = 0.0f32;
                             if channels == 1 {
                                 buf.extend_from_slice(data);
@@ -160,8 +160,8 @@ impl AudioCaptureService {
                 device.build_input_stream(
                     cfg,
                     move |data: &[i16], _: &_| {
-                        if *rec_flag.lock().unwrap() {
-                            let mut buf = buffer_clone.lock().unwrap();
+                        if *rec_flag.lock().unwrap_or_else(|e| e.into_inner()) {
+                            let mut buf = buffer_clone.lock().unwrap_or_else(|e| e.into_inner());
                             let mut sum_sq = 0.0f32;
                             if channels == 1 {
                                 for &sample in data {
@@ -224,7 +224,7 @@ impl AudioCaptureService {
 
     pub fn stop_recording(&mut self) -> Result<Vec<f32>, String> {
         {
-            let rec_lock = self.is_recording.lock().unwrap();
+            let rec_lock = self.is_recording.lock().unwrap_or_else(|e| e.into_inner());
             if !*rec_lock {
                 return Err("No active recording session to stop".to_string());
             }
@@ -234,7 +234,7 @@ impl AudioCaptureService {
         std::thread::sleep(std::time::Duration::from_millis(200));
 
         {
-            let mut rec_lock = self.is_recording.lock().unwrap();
+            let mut rec_lock = self.is_recording.lock().unwrap_or_else(|e| e.into_inner());
             *rec_lock = false;
         }
 
@@ -245,7 +245,7 @@ impl AudioCaptureService {
         self.latest_level.store(0, std::sync::atomic::Ordering::Relaxed);
 
         let raw_samples = {
-            let mut buf = self.buffer.lock().unwrap();
+            let mut buf = self.buffer.lock().unwrap_or_else(|e| e.into_inner());
             let samples = std::mem::take(&mut *buf);
             buf.shrink_to(16000 * 30);
             samples
@@ -259,7 +259,7 @@ impl AudioCaptureService {
     }
 
     pub fn is_recording(&self) -> bool {
-        *self.is_recording.lock().unwrap()
+        *self.is_recording.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn process_raw_samples_to_16k(raw_samples: Vec<f32>, input_sample_rate: u32) -> Vec<f32> {
@@ -281,7 +281,7 @@ impl AudioCaptureService {
     /// Non-destructive 16kHz snapshot of the current recording buffer (used to peek for voice commands).
     pub fn snapshot_16k_for_peek(&self) -> Vec<f32> {
         let raw_samples = {
-            let buf = self.buffer.lock().unwrap();
+            let buf = self.buffer.lock().unwrap_or_else(|e| e.into_inner());
             buf.clone()
         };
         Self::process_raw_samples_to_16k(raw_samples, self.input_sample_rate)
@@ -294,7 +294,7 @@ impl AudioCaptureService {
             return Vec::new();
         }
         let raw_samples = {
-            let mut buf = self.buffer.lock().unwrap();
+            let mut buf = self.buffer.lock().unwrap_or_else(|e| e.into_inner());
             std::mem::take(&mut *buf)
         };
         Self::process_raw_samples_to_16k(raw_samples, self.input_sample_rate)

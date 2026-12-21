@@ -1,3 +1,4 @@
+import React, { useState, useEffect } from 'react';
 import { TimePicker } from './TimePicker';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Trash2, Tag, Clock, Plus, Check, Bell, BellOff } from 'lucide-react';
 

@@ -13,7 +13,8 @@ import { TrainModelTab } from './components/TrainModelTab';
 import { UtilitiesTab } from './components/UtilitiesTab';
 import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
-import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu } from 'lucide-react';
+import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic } from 'lucide-react';
+import { UserGuideModal } from './components/UserGuideModal';
 
 import SaralApp from './saral/App';
 import { applyTheme } from './lib/theme';
@@ -58,6 +59,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<'home' | 'meetings' | 'utilities' | 'saral' | 'train' | 'quests' | 'insights' | 'models' | 'dictionary' | 'history' | 'settings'>('home');
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
@@ -1025,6 +1027,16 @@ export default function App() {
         {/* Sidebar Footer */}
         <div className="space-y-2 pt-3 border-t border-charcoal/15 dark:border-darkTealBorder">
           <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
+            title="Open VoxQuest User Guide"
+          >
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>User Guide</span>
+          </button>
+
+          <button
             onClick={() => safeInvoke('center_pill_window')}
             className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated !text-darkTeal dark:!text-cream hover:bg-darkTeal dark:hover:bg-darkTealAccent hover:!text-white transition-all shadow-xs active:scale-95 cursor-pointer"
             title="Summon the floating pill to the front of your screen"
@@ -1064,14 +1076,25 @@ export default function App() {
               · {navItems.find((n) => n.id === activeTab)?.label ?? 'Home'}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setMobileMoreOpen(true)}
-            aria-label="Open navigation menu"
-            className="p-2 rounded-xl bg-white dark:bg-darkTealElevated border border-charcoal/15 text-darkTeal dark:text-cream cursor-pointer"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="Open User Guide"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-darkTealElevated border border-charcoal/20 text-[11px] font-bold text-darkTeal dark:text-cream shadow-2xs cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Guide</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMoreOpen(true)}
+              aria-label="Open navigation menu"
+              className="p-2 rounded-xl bg-white dark:bg-darkTealElevated border border-charcoal/20 text-darkTeal dark:text-cream shadow-2xs cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          </div>
         </header>
       )}
 
@@ -1506,14 +1529,27 @@ export default function App() {
               <span className="text-xs font-extrabold uppercase tracking-wider text-darkTeal dark:text-cream">
                 All VoxQuest Tools
               </span>
-              <button
-                type="button"
-                onClick={() => setMobileMoreOpen(false)}
-                className="p-1.5 rounded-lg bg-stone-200/70 dark:bg-darkTealElevated text-charcoal dark:text-cream cursor-pointer"
-                aria-label="Close menu"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreOpen(false);
+                    setGuideOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-darkTealElevated border border-charcoal/20 text-[11px] font-bold text-darkTeal dark:text-cream cursor-pointer shadow-2xs"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>User Guide</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileMoreOpen(false)}
+                  className="p-1.5 rounded-lg bg-stone-200/70 dark:bg-darkTealElevated border border-charcoal/15 text-charcoal dark:text-cream cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {navItems.map((item) => {
@@ -1542,6 +1578,25 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Mobile / Narrow-Viewport Floating Dictation Button (safe-area aware for iOS & Android) */}
+      {!isFullWorkspace && (
+        <button
+          type="button"
+          onClick={handleToggleDictation}
+          aria-label="Toggle voice dictation"
+          title={session.state === 'recording' ? 'Stop dictation' : 'Start dictation'}
+          className={`md:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 w-13 h-13 rounded-full border-2 shadow-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 ${
+            session.state === 'recording'
+              ? 'bg-terracotta border-white text-white animate-pulse'
+              : 'bg-darkTeal border-white/80 text-white hover:bg-[#0D6E67]'
+          }`}
+        >
+          <Mic className="w-5 h-5" />
+        </button>
+      )}
+
+      <UserGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
 
       {/* Floating preview pill only rendered in web browser preview mode (in native Tauri desktop mode, the dedicated floating-indicator window renders the pill) */}
       {!isNativeTauri() && (

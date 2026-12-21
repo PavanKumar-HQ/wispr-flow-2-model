@@ -549,7 +549,7 @@ impl MeetingService {
         }
     }
 
-    fn synthesize_summary(session: &MeetingSession) -> MeetingSummary {
+    pub fn synthesize_summary(session: &MeetingSession) -> MeetingSummary {
         let duration_mins = (session.duration_seconds + 59) / 60;
         let mut executive_summary = Vec::new();
         let mut key_decisions = Vec::new();

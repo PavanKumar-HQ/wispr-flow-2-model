@@ -1242,8 +1242,8 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     };
 
     let mut record_id: Option<i64> = None;
-    let mut insertion_method = "none".to_string();
-    let mut insertion_status_str = "not_attempted".to_string();
+    let insertion_method: String;
+    let insertion_status_str: String;
 
     let mut session_lock = lock_or_recover(&state.active_session);
     if session_lock.session_id != session_id || session_lock.state == SessionState::Cancelled {
@@ -1452,7 +1452,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     }
 
     // 2. Resolve Effective Content: Snippet Expansion or Zero-Click Auto-Persona
-    let (effective_transcript, persona_label) = if let Some(ref act) = voice_action {
+    let (effective_transcript, _persona_label) = if let Some(ref act) = voice_action {
         if let Some(ref exp) = act.expanded_text {
             (exp.clone(), "Dynamic Snippet")
         } else {
@@ -3203,6 +3203,38 @@ pub fn stop_meeting_recording_cmd(
     Ok(session)
 }
 
+fn load_persisted_meeting_by_id(
+    store: &crate::store_service::StoreService,
+    session_id: &str,
+) -> Result<Option<crate::meeting_service::MeetingSession>, String> {
+    let rows = store.list_meetings_with_segments()?;
+    Ok(rows.into_iter().find(|(m, _)| m.id == session_id).map(|(m, segs)| {
+        crate::meeting_service::MeetingSession {
+            id: m.id,
+            title: m.title,
+            platform: m.platform,
+            meeting_url: m.meeting_url,
+            is_recording: m.status == "recording",
+            start_time_epoch_ms: m.started_at_ms.max(0) as u64,
+            duration_seconds: m.duration_seconds.max(0) as u64,
+            utterances: segs
+                .into_iter()
+                .map(|s| crate::meeting_service::MeetingUtterance {
+                    id: s.id,
+                    speaker: s.speaker,
+                    timestamp_offset_secs: s.timestamp_offset_secs.max(0) as u64,
+                    text: s.text,
+                    is_user: s.is_user,
+                })
+                .collect(),
+            summary: m
+                .summary_json
+                .as_deref()
+                .and_then(|j| serde_json::from_str(j).ok()),
+        }
+    }))
+}
+
 #[tauri::command]
 pub fn update_meeting_utterance_speaker_cmd(
     state: State<'_, AppState>,
@@ -3211,11 +3243,27 @@ pub fn update_meeting_utterance_speaker_cmd(
     speaker: String,
     is_user: bool,
 ) -> Result<crate::meeting_service::MeetingSession, String> {
-    let session = state
+    let clean_speaker = crate::meeting_service::sanitize_speaker_name(&speaker)
+        .ok_or_else(|| "Invalid speaker name".to_string())?;
+    if let Ok(session) = state
         .meeting
-        .update_utterance_speaker(&session_id, &utterance_id, speaker, is_user)?;
+        .update_utterance_speaker(&session_id, &utterance_id, clean_speaker.clone(), is_user)
+    {
+        let status = if session.is_recording { "recording" } else { "completed" };
+        persist_meeting_session(&state.store, &session, status)?;
+        return Ok(session);
+    }
+    // Fallback to authoritative SQLite store for meetings loaded after app restart.
+    let mut session = load_persisted_meeting_by_id(&state.store, &session_id)?
+        .ok_or_else(|| format!("Meeting session {} not found", session_id))?;
+    if let Some(utt) = session.utterances.iter_mut().find(|u| u.id == utterance_id) {
+        utt.speaker = clean_speaker;
+        utt.is_user = is_user;
+    } else {
+        return Err(format!("Utterance {} not found in session {}", utterance_id, session_id));
+    }
     let status = if session.is_recording { "recording" } else { "completed" };
-    let _ = persist_meeting_session(&state.store, &session, status);
+    persist_meeting_session(&state.store, &session, status)?;
     Ok(session)
 }
 
@@ -3243,12 +3291,25 @@ pub fn generate_meeting_summary_cmd(
     state: State<'_, AppState>,
     session_id: String,
 ) -> Result<crate::meeting_service::MeetingSummary, String> {
-    let summary = state.meeting.generate_summary_for_session(&session_id)?;
-    if let Ok(Some(session)) = state.meeting.get_active_meeting() {
-        if session.id == session_id {
-            let _ = persist_meeting_session(&state.store, &session, "completed");
+    if let Ok(summary) = state.meeting.generate_summary_for_session(&session_id) {
+        if let Ok(Some(mut session)) = load_persisted_meeting_by_id(&state.store, &session_id) {
+            session.summary = Some(summary.clone());
+            let status = if session.is_recording { "recording" } else { "completed" };
+            let _ = persist_meeting_session(&state.store, &session, status);
+        } else if let Ok(Some(session)) = state.meeting.get_active_meeting() {
+            if session.id == session_id {
+                let _ = persist_meeting_session(&state.store, &session, "completed");
+            }
         }
+        return Ok(summary);
     }
+    // Fallback to authoritative SQLite store for meetings loaded after app restart.
+    let mut session = load_persisted_meeting_by_id(&state.store, &session_id)?
+        .ok_or_else(|| format!("Meeting session {} not found", session_id))?;
+    let summary = crate::meeting_service::MeetingService::synthesize_summary(&session);
+    session.summary = Some(summary.clone());
+    let status = if session.is_recording { "recording" } else { "completed" };
+    persist_meeting_session(&state.store, &session, status)?;
     Ok(summary)
 }
 
@@ -3257,7 +3318,37 @@ pub fn export_meeting_notes_cmd(
     state: State<'_, AppState>,
     session_id: String,
 ) -> Result<String, String> {
-    state.meeting.export_notes_markdown(&session_id)
+    if let Ok(md) = state.meeting.export_notes_markdown(&session_id) {
+        return Ok(md);
+    }
+    let s = load_persisted_meeting_by_id(&state.store, &session_id)?
+        .ok_or_else(|| format!("Meeting session {} not found", session_id))?;
+    let mut md = String::new();
+    md.push_str(&format!("# Meeting Minutes: {}\n\n", s.title));
+    md.push_str(&format!("- **Platform**: {}\n", s.platform));
+    md.push_str(&format!("- **Duration**: {} seconds (approx {} mins)\n\n---\n\n", s.duration_seconds, (s.duration_seconds + 59) / 60));
+    if let Some(ref sum) = s.summary {
+        md.push_str("## Executive Summary\n\n");
+        for item in &sum.executive_summary {
+            md.push_str(&format!("- {}\n", item));
+        }
+        md.push_str("\n## Key Decisions\n\n");
+        for d in &sum.key_decisions {
+            md.push_str(&format!("- {}\n", d));
+        }
+        md.push_str("\n## Action Items\n\n");
+        for a in &sum.action_items {
+            md.push_str(&format!("- [{}] {} ({} · {})\n", a.assignee, a.task, a.priority, a.deadline));
+        }
+        md.push('\n');
+    }
+    md.push_str("## Verbatim Transcript\n\n");
+    for utt in &s.utterances {
+        let mins = utt.timestamp_offset_secs / 60;
+        let secs = utt.timestamp_offset_secs % 60;
+        md.push_str(&format!("**[{:02}:{:02}] {}:** {}\n\n", mins, secs, utt.speaker, utt.text));
+    }
+    Ok(md)
 }
 
 

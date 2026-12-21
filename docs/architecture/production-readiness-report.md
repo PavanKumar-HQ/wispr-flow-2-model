@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20  
 **Environment Verified:** macOS on `Apple M4` (`16 GB` RAM / `17179869184` bytes)  
-**Overall Release Verdict:** **NOT READY FOR FULL PRODUCTION RELEASE** — All automated build, persistence, security, context, voice-routing, conflict-mapping, listener-cleanup, timer, and UI-responsiveness checks pass (`pnpm build`: exit 0; `cargo test --lib`: **161 passed, 0 failed, 1 ignored**). Live interactive macOS `.app` TCC/GUI verification and real-speech WER measurement on consented recordings (`local_eval_corpus/`) remain `BLOCKED` pending manual execution / corpus collection.
+**Overall Release Verdict:** **NOT READY FOR FULL PRODUCTION RELEASE** — All automated build, persistence, security, context, voice-routing, conflict-mapping, listener-cleanup, timer, Yogurt speaker-clustering, dictionary-learning visibility, and saved-meeting SQLite fallback checks pass (`pnpm build`: exit 0; `cargo test --lib`: **164 passed, 0 failed, 1 ignored**). Live interactive macOS `.app` TCC/GUI verification and real-speech WER measurement on consented recordings (`local_eval_corpus/`) remain `BLOCKED` pending manual execution / corpus collection.
 
 ---
 
@@ -34,6 +34,10 @@
 6. **Regression Tests Added:** `test_invalid_time_rejected_and_reminder_uses_parsed_datetime` and domain-prompt scoping assertions in `test_context_scoped_vocabulary_and_reversal`.
 7. **Meeting Action Items → SQLite Tasks (`src/components/MeetingAssistantTab.tsx`):** Added idempotent **+ Send to Tasks** button on every synthesized meeting action item (`id: meeting-act-${sessionId}-${actionId}`) writing to SQLite via `upsertTaskInSqlite` and refreshing task views via `voxquest-utility-updated`.
 8. **Production Mock Scan:** `grep` across `src/components/`, `src/lib/`, and `src-tauri/src/` found **zero** `TODO`/`FIXME`/`mock_`/`fake_` hits outside `src-tauri/src/e2e_tests.rs`.
+9. **Yogurt Speaker Hygiene & Multi-Speaker Clustering (`src-tauri/src/meeting_service.rs`, `src-tauri/src/commands.rs`):** Ported `sanitize_speaker_name` (from `yogurt-ref/app/src/main/speakerName.ts`), `extract_voice_embedding` (12 overlapping 512-sample Hann-windowed Goertzel bands + spectral centroid/rolloff/ZCR/tilt), and `cluster_voice_embeddings` (from `yogurt-ref/app/src/main/voices/cluster.ts`), wired into live and stop meeting paths while preserving `"You"` and manually assigned names.
+10. **Saved-Meeting Restart Persistence (`src-tauri/src/commands.rs`):** Fixed `update_meeting_utterance_speaker_cmd`, `generate_meeting_summary_cmd`, and `export_meeting_notes_cmd` to fall back to SQLite (`load_persisted_meeting_by_id`) and persist updates after app restarts.
+11. **Dictionary Learning UI Visibility (`src/components/DictionaryTab.tsx`):** Fixed `Learned Candidates` tab to show both pending candidates and auto-learned active rules (`source === 'learned'`, `Auto-Active` badge + **Revert** button), and updated `Active Vocabulary` to show `Learned (Nx confirmed)` accurately instead of mislabeling learned rules as `'Vocabulary / Approved'`.
+12. **Meeting UI, Time Pickers & Navigation (`MeetingAssistantTab.tsx`, `TimePicker.tsx`, `CalendarClockWidget.tsx`, `FocusTimerWidget.tsx`, `ScheduleWidget.tsx`, `App.tsx`):** Fixed collapsed `lg:` → `md:` 2-pane meeting layout with distinct bordered cards & dates, added custom WKWebView-friendly `AM | PM` `TimePicker`, boxed timer/schedule inputs with presets, removed `Saral Tasks OS` from the menu bar, and hid nested reference repos via gitignored `.vscode/settings.json`.
 
 ## 2b. Intelligence Pipeline & Modular Architecture Truth Table
 
@@ -47,8 +51,8 @@
 
 ## 3. Exact Verification Commands & Results
 
-- `pnpm build` → `exit 0` (`✓ 2351 modules transformed`, `✓ built in 530ms`)
-- `cargo test --lib --manifest-path src-tauri/Cargo.toml` → `test result: ok. 161 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 46.89s`
+- `pnpm build` → `exit 0` (`✓ 2352 modules transformed`, `✓ built in 537ms`)
+- `cargo test --lib --manifest-path src-tauri/Cargo.toml` → `test result: ok. 164 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 58.28s`
 
 ---
 

@@ -6,8 +6,6 @@ import { MediaWidget } from './capsule/MediaWidget';
 import { ClipboardHistoryWidget } from './capsule/ClipboardHistoryWidget';
 import { ScheduleWidget } from './capsule/ScheduleWidget';
 import { ToneRewriterWidget } from './capsule/ToneRewriterWidget';
-import { VoicePaintWidget } from './capsule/VoicePaintWidget';
-import { TodoWidget } from './capsule/TodoWidget';
 import { SessionSnapshot } from '../types';
 import { safeInvoke } from '../lib/ipc';
 
@@ -40,7 +38,7 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
           <div>
             <h2 className="text-lg font-bold text-darkTeal dark:text-cream leading-tight">Utilities</h2>
             <p className="text-xs text-charcoal/65 dark:text-sage">
-              Voice-connected calendar, focus timer, commitments, tasks, and smart rewriter.
+              Voice-connected calendar, focus timer, commitments, clipboard, and smart rewriter.
             </p>
           </div>
         </div>
@@ -62,8 +60,8 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
           { id: 'all', label: 'All Tools' },
           { id: 'schedule', label: 'Calendar & Schedule' },
           { id: 'focus', label: 'Focus & Audio' },
-          { id: 'tasks', label: 'Tasks & Clipboard' },
-          { id: 'tools', label: 'AI & Canvas' },
+          { id: 'tasks', label: 'Clipboard' },
+          { id: 'tools', label: 'Smart Rewriter' },
         ].map((f) => (
           <button
             key={f.id}
@@ -118,20 +116,9 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
         </div>
         )}
 
-        {/* Tool 3: Saral Tasks & To-Do */}
+        {/* Tool 3: Voice Clipboard History */}
         {show('tasks') && (
-        <div className="space-y-2">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">
-            <span className="w-2 h-2 rounded-full bg-darkTeal" />
-            <span>Saral Tasks &amp; To-Do</span>
-          </div>
-          <TodoWidget />
-        </div>
-        )}
-
-        {/* Tool 4: Voice Clipboard History */}
-        {show('tasks') && (
-        <div className="space-y-2">
+        <div className="space-y-2 lg:col-span-2">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">
             <span className="w-2 h-2 rounded-full bg-darkTeal dark:bg-[#34A89E]" />
             <span>Voice Clipboard History</span>
@@ -140,7 +127,7 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
         </div>
         )}
 
-        {/* Tool 5: YouTube & Focus Audio Station */}
+        {/* Tool 4: YouTube & Focus Audio Station */}
         {show('focus') && (
         <div className="space-y-2">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">
@@ -151,18 +138,7 @@ export const UtilitiesTab: React.FC<UtilitiesTabProps> = ({ session, onCopy, onS
         </div>
         )}
 
-        {/* Tool 6: Voice Paint Canvas */}
-        {show('tools') && (
-        <div className="space-y-2">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">
-            <span className="w-2 h-2 rounded-full bg-darkTeal" />
-            <span>Voice Paint Canvas</span>
-          </div>
-          <VoicePaintWidget />
-        </div>
-        )}
-
-        {/* Tool 7: AI Multi-Tone & Voice Rewriter */}
+        {/* Tool 5: AI Multi-Tone & Voice Rewriter */}
         {show('tools') && (
         <div className="space-y-2 lg:col-span-2">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-charcoal/60 dark:text-sage flex items-center gap-1.5 px-1">

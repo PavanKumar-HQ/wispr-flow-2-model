@@ -1289,4 +1289,25 @@ aside nav button.bg-darkTeal svg {
   animation: micBreathingHalo 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+/* Global tactile button baseline (Tailwind utilities always override cleanly) */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+  }
+
+  button:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid #07514C;
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
+}
+
+
 

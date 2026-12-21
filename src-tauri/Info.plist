@@ -4,6 +4,10 @@
 <dict>
     <key>NSMicrophoneUsageDescription</key>
     <string>VoxQuest needs access to your microphone to transcribe speech locally on your machine without cloud services.</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>VoxQuest uses macOS audio capture to record remote meeting participants locally via Yogurt dual-stream audio.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>VoxQuest uses Apple Events only for allowlisted, user-confirmed actions such as opening applications or inserting dictated text.</string>
 </dict>
 </plist>
 

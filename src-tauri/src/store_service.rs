@@ -897,6 +897,52 @@ impl StoreService {
         Ok(rows.filter_map(|x| x.ok()).collect())
     }
 
+    /// Atomically returns all due scheduled reminders (`remind_at_ms <= now_ms`)
+    /// and marks them `status = 'fired'` so each reminder triggers exactly once,
+    /// even across app restarts.
+    pub fn claim_due_reminders(&self, now_ms: i64) -> Result<Vec<ReminderRecord>, String> {
+        let mut conn = self.open_conn()?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let due = {
+            let mut stmt = tx
+                .prepare(
+                    "SELECT id, title, remind_at_ms, timezone, status, recurrence, linked_entity_type, linked_entity_id, source, created_at_ms, updated_at_ms, deleted_at_ms
+                     FROM reminders
+                     WHERE deleted_at_ms IS NULL AND status = 'scheduled' AND remind_at_ms <= ?1
+                     ORDER BY remind_at_ms ASC",
+                )
+                .map_err(|e| e.to_string())?;
+            let mapped = stmt
+                .query_map(params![now_ms], |r| {
+                    Ok(ReminderRecord {
+                        id: r.get(0)?,
+                        title: r.get(1)?,
+                        remind_at_ms: r.get(2)?,
+                        timezone: r.get(3)?,
+                        status: r.get(4)?,
+                        recurrence: r.get(5)?,
+                        linked_entity_type: r.get(6)?,
+                        linked_entity_id: r.get(7)?,
+                        source: r.get(8)?,
+                        created_at_ms: r.get(9)?,
+                        updated_at_ms: r.get(10)?,
+                        deleted_at_ms: r.get(11)?,
+                    })
+                })
+                .map_err(|e| e.to_string())?;
+            mapped.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?
+        };
+        for rem in &due {
+            tx.execute(
+                "UPDATE reminders SET status = 'fired', updated_at_ms = ?1 WHERE id = ?2",
+                params![now_ms, rem.id],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(due)
+    }
+
     // --- Meetings & Segments Persistence ---
     pub fn upsert_meeting(&self, meeting: &MeetingRow) -> Result<(), String> {
         let conn = self.open_conn()?;
@@ -1219,6 +1265,57 @@ mod tests {
         assert_eq!(meetings[0].1.len(), 1);
         assert_eq!(meetings[0].1[0].seq, 1);
 
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_claim_due_reminders_fires_once_and_skips_future() {
+        let path = temp_db_path("due_reminders");
+        let store = StoreService::new_at_path(path.clone()).unwrap();
+        let now = 1_700_000_000_000i64;
+        store
+            .upsert_reminder(&ReminderRecord {
+                id: "rem_due".to_string(),
+                title: "15 min before: Standup".to_string(),
+                remind_at_ms: now - 1000,
+                timezone: "local".to_string(),
+                status: "scheduled".to_string(),
+                recurrence: "none".to_string(),
+                linked_entity_type: Some("commitment".to_string()),
+                linked_entity_id: Some("commit_1".to_string()),
+                source: "auto_meeting_reminder".to_string(),
+                created_at_ms: now - 60_000,
+                updated_at_ms: now - 60_000,
+                deleted_at_ms: None,
+            })
+            .unwrap();
+        store
+            .upsert_reminder(&ReminderRecord {
+                id: "rem_future".to_string(),
+                title: "Future reminder".to_string(),
+                remind_at_ms: now + 600_000,
+                timezone: "local".to_string(),
+                status: "scheduled".to_string(),
+                recurrence: "none".to_string(),
+                linked_entity_type: None,
+                linked_entity_id: None,
+                source: "voice".to_string(),
+                created_at_ms: now,
+                updated_at_ms: now,
+                deleted_at_ms: None,
+            })
+            .unwrap();
+
+        let first = store.claim_due_reminders(now).unwrap();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].id, "rem_due");
+
+        let second = store.claim_due_reminders(now).unwrap();
+        assert!(second.is_empty());
+
+        let all = store.list_reminders(false).unwrap();
+        let future = all.iter().find(|r| r.id == "rem_future").unwrap();
+        assert_eq!(future.status, "scheduled");
         let _ = std::fs::remove_file(&path);
     }
 }

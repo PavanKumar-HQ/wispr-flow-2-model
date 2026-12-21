@@ -275,7 +275,7 @@ pub fn plan_action_from_text(
     }
 
     // 6. Open application (allowlisted safe name)
-    if let Some(rest) = lower.strip_prefix("open ") {
+    if lower.starts_with("open ") {
         let app_raw = trimmed[5..].trim();
         match sanitize_app_name(app_raw) {
             Ok(app_name) => return Ok(PlannedAction::OpenApplication { app_name }),
@@ -290,6 +290,41 @@ pub fn plan_action_from_text(
 
 /// Executes a PlannedAction with risk policy, confirmation gate, idempotency,
 /// and independent verification against authoritative state.
+fn extract_remind_before_mins(lower: &str) -> i64 {
+    // Parse "remind me before 15 minutes" / "10 min before"
+    let tokens: Vec<&str> = lower.split_whitespace().collect();
+    for (i, tok) in tokens.iter().enumerate() {
+        let cleaned = tok.trim_matches(|c: char| !c.is_ascii_digit());
+        if let Ok(n) = cleaned.parse::<i64>() {
+            if (1..=240).contains(&n) {
+                let prev = if i > 0 { tokens[i - 1] } else { "" };
+                let next = if i + 1 < tokens.len() { tokens[i + 1] } else { "" };
+                let next2 = if i + 2 < tokens.len() { tokens[i + 2] } else { "" };
+                let is_min_unit = next.starts_with("min");
+                if (prev == "before" || next2 == "before") && is_min_unit {
+                    return n;
+                }
+            }
+        }
+    }
+    // Default: always remind 15 minutes before every scheduled meeting.
+    15
+}
+
+fn compute_meeting_reminder_epoch_ms(day_key: Option<&str>, time_str: Option<&str>, remind_before_mins: i64, now_ms: i64) -> i64 {
+    let day_offset = if day_key == Some("tomorrow") { 1i64 } else { 0i64 };
+    let base_day_ms = now_ms - (now_ms % 86_400_000) + day_offset * 86_400_000;
+    let time_offset_ms = time_str
+        .and_then(|ts| {
+            let (h, m) = ts.split_once(':')?;
+            let hh = h.parse::<i64>().ok()?;
+            let mm = m.parse::<i64>().ok()?;
+            Some((hh * 60 + mm) * 60_000)
+        })
+        .unwrap_or(15 * 3_600_000);
+    (base_day_ms + time_offset_ms - remind_before_mins * 60_000).max(now_ms + 60_000)
+}
+
 pub fn execute_planned_action(
     action: PlannedAction,
     idempotency_key: Option<&str>,
@@ -551,6 +586,14 @@ pub fn execute_planned_action(
             duration_mins,
         } => {
             let meet_id = format!("commit_{}", now);
+            let remind_before_mins = extract_remind_before_mins(&title.to_lowercase());
+            let rem_id = format!("rem_for_{}", meet_id);
+            let remind_at_ms = compute_meeting_reminder_epoch_ms(
+                day_key.as_deref(),
+                time_str.as_deref(),
+                remind_before_mins,
+                now,
+            );
             store.upsert_commitment(&CommitmentRecord {
                 id: meet_id.clone(),
                 title: title.clone(),
@@ -566,6 +609,21 @@ pub fn execute_planned_action(
                 updated_at_ms: now,
                 deleted_at_ms: None,
             })?;
+            // Automatically pair every scheduled meeting with a reminder (default 15 min before).
+            let _ = store.upsert_reminder(&ReminderRecord {
+                id: rem_id.clone(),
+                title: format!("{} min before: {}", remind_before_mins, title),
+                remind_at_ms,
+                timezone: "local".to_string(),
+                status: "scheduled".to_string(),
+                recurrence: "none".to_string(),
+                linked_entity_type: Some("commitment".to_string()),
+                linked_entity_id: Some(meet_id.clone()),
+                source: "auto_meeting_reminder".to_string(),
+                created_at_ms: now,
+                updated_at_ms: now,
+                deleted_at_ms: None,
+            });
             let verified = store.list_commitments(false)?.iter().any(|c| c.id == meet_id);
             let status = if verified {
                 ctx.push_entity(EntityRef {
@@ -578,7 +636,7 @@ pub fn execute_planned_action(
             } else {
                 ExecutionStatus::VerificationFailed
             };
-            let msg = format!("Scheduled '{}'", title);
+            let msg = format!("Scheduled '{}' (reminder {} min before)", title, remind_before_mins);
             store.record_action_execution(&ActionExecutionRecord {
                 id: exec_id.clone(),
                 idempotency_key: idempotency_key.map(str::to_string),
@@ -1051,6 +1109,30 @@ mod tests {
             other => panic!("Expected CreateReminder, got {:?}", other),
         }
 
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_scheduled_meeting_creates_linked_15_min_reminder() {
+        let (store, path) = temp_store("auto_reminder_15m");
+        let mut ctx = ConversationContext::new();
+        let planned = plan_action_from_text(
+            "Schedule a meeting with Satvik tomorrow at 3:00 PM and remind me before 15 minutes",
+            &mut ctx,
+            &store,
+        )
+        .unwrap();
+        let res = execute_planned_action(planned, None, false, &mut ctx, &store).unwrap();
+        assert!(res.verified);
+        assert!(res.message.contains("15 min before"), "Got: {}", res.message);
+        let meet_id = res.target_id.expect("commitment id");
+        let rems = store.list_reminders(false).unwrap();
+        assert_eq!(rems.len(), 1, "Expected 1 linked auto-reminder");
+        assert_eq!(rems[0].linked_entity_type.as_deref(), Some("commitment"));
+        assert_eq!(rems[0].linked_entity_id.as_deref(), Some(meet_id.as_str()));
+        assert!(rems[0].title.starts_with("15 min before:"));
+        assert_eq!(extract_remind_before_mins("schedule sync at 4 pm"), 15);
+        assert_eq!(extract_remind_before_mins("schedule sync at 4 pm remind me before 10 minutes"), 10);
         let _ = std::fs::remove_file(&path);
     }
 }

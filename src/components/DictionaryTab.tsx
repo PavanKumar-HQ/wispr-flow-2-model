@@ -279,6 +279,9 @@ export const DictionaryTab: React.FC = () => {
   ];
 
   const candidateEntries = (vocabEntries || []).filter((v) => v && v.status === 'candidate');
+  const learnedActiveEntries = (vocabEntries || [])
+    .filter((v) => v && v.status === 'active' && (v as any).source === 'learned')
+    .sort((a, b) => ((b as any).updated_at || 0) - ((a as any).updated_at || 0));
   const activeVocab = (vocabEntries || []).filter((v) => v && v.status === 'active');
 
   // Combined active list for display with defensive null guards
@@ -306,7 +309,12 @@ export const DictionaryTab: React.FC = () => {
     original: (v.original_text || '').trim(),
     replacement: (v.preferred_text || '').trim(),
     category: v.entry_type || 'name',
-    source: (v.positive_count && v.positive_count > 1) ? `Learned (${v.positive_count}x confirmed)` : 'Vocabulary / Approved',
+    source:
+      (v as any).source === 'learned'
+        ? `Learned (${v.positive_count || 1}x confirmed)`
+        : (v.positive_count && v.positive_count > 1)
+        ? `Learned (${v.positive_count}x confirmed)`
+        : 'Vocabulary / Approved',
     confidence: v.confidence ?? 1.0,
     applications: v.application_count || 0,
     recognitions: v.recognition_count || 0,
@@ -388,9 +396,9 @@ export const DictionaryTab: React.FC = () => {
             }`}
           >
             Learned Candidates
-            {candidateEntries.length > 0 && (
+            {candidateEntries.length + learnedActiveEntries.length > 0 && (
               <span className="ml-1.5 px-1.5 py-0.2 text-[9px] bg-amber text-charcoal rounded-full font-bold">
-                {candidateEntries.length}
+                {candidateEntries.length + learnedActiveEntries.length}
               </span>
             )}
           </button>
@@ -765,20 +773,20 @@ export const DictionaryTab: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-charcoal dark:text-cream">
-                Learned Correction Candidates ({candidateEntries.length})
+                Learned Rules & Candidates ({candidateEntries.length + learnedActiveEntries.length})
               </h3>
               <p className="text-xs text-charcoal/70 dark:text-cream/70 mt-0.5">
-                These candidate rules were automatically detected from your transcript edits. Consistent edits promote automatically, or you can approve them now.
+                Every correction detected from your edits (History, Recovery, or destination-app sync) appears here. Direct edits activate immediately and can be removed anytime.
               </p>
             </div>
           </div>
 
-          {candidateEntries.length === 0 ? (
+          {candidateEntries.length === 0 && learnedActiveEntries.length === 0 ? (
             <div className="text-center py-12 text-charcoal/60 dark:text-cream/60 space-y-2">
               <BookA className="w-8 h-8 mx-auto text-charcoal/30 dark:text-cream/30" />
-              <p className="text-sm font-bold text-charcoal dark:text-cream">No pending candidates</p>
+              <p className="text-sm font-bold text-charcoal dark:text-cream">No learned corrections yet</p>
               <p className="text-xs text-charcoal/60 dark:text-cream/60">
-                When you correct any transcribed word in History or Recovery, VoxQuest extracts the correction candidate and displays it here for review.
+                When you correct any transcribed word in History, Recovery, or a pasted app, VoxQuest learns the rule and lists it right here.
               </p>
             </div>
           ) : (
@@ -836,6 +844,43 @@ export const DictionaryTab: React.FC = () => {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                </div>
+              ))}
+              {learnedActiveEntries.map((item) => (
+                <div
+                  key={`learned-${item.id}`}
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-neutral-100/60 dark:hover:bg-darkTealElevated px-3 rounded-xl transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 bg-darkTeal/10 dark:bg-darkTealElevated text-darkTeal dark:text-mint rounded-xl border border-darkTeal/20">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-mono text-charcoal/60 dark:text-sage/70 line-through decoration-terracotta">
+                          {item.original_text}
+                        </span>
+                        <span className="text-xs text-charcoal/40 dark:text-sage/50 font-bold">→</span>
+                        <span className="text-sm font-bold text-charcoal dark:text-cream">
+                          {item.preferred_text}
+                        </span>
+                        <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-[10px] font-bold rounded-md border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 uppercase">
+                          Auto-Active
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1 text-[11px] text-charcoal/60 dark:text-cream/60 font-medium">
+                        <span>{item.positive_count || 1}x confirmed · {item.application_count || 0} applied</span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteVocab(item.id)}
+                    className="self-end sm:self-center inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealElevated hover:bg-terracotta/10 hover:border-terracotta/30 text-charcoal/70 dark:text-cream/70 hover:text-terracotta text-xs font-semibold transition-all shadow-xs active:scale-95 cursor-pointer"
+                    title="Revert & delete learned rule"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Revert</span>
+                  </button>
                 </div>
               ))}
             </div>

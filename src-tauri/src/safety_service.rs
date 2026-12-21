@@ -21,14 +21,7 @@ extern "C" {
     fn CFRelease(cf: CFTypeRef);
     fn CFStringGetCString(theString: CFStringRef, buffer: *mut std::os::raw::c_char, bufferSize: isize, encoding: u32) -> bool;
     fn CFStringCreateWithCString(alloc: *const std::ffi::c_void, cStr: *const std::os::raw::c_char, encoding: u32) -> CFStringRef;
-    fn CFArrayGetCount(theArray: CFArrayRef) -> CFIndex;
-    fn CFArrayGetValueAtIndex(theArray: CFArrayRef, idx: CFIndex) -> *const std::ffi::c_void;
 }
-
-#[cfg(target_os = "macos")]
-type CFArrayRef = *const std::ffi::c_void;
-#[cfg(target_os = "macos")]
-type CFIndex = isize;
 
 #[cfg(target_os = "macos")]
 type AXUIElementRef = *mut std::ffi::c_void;

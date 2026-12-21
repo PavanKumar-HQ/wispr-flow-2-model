@@ -41,6 +41,44 @@ pub struct FormattingMetadata {
 }
 
 /// Authoritative deterministic formatting entry point
+/// Inserts a space between an apostrophe contraction (e.g. `That's`, `it's`, `we're`, `don't`)
+/// and an immediately following digit (e.g. `That's3` -> `That's 3`), without touching
+/// technical identifiers like `M4`, `v2`, `H1`, `ES6`, `q5_1`, or `GPT4`.
+fn fix_contraction_digit_spacing(input: &str) -> String {
+    let chars: Vec<char> = input.chars().collect();
+    let mut out = String::with_capacity(input.len() + 4);
+    for i in 0..chars.len() {
+        let ch = chars[i];
+        out.push(ch);
+        if ch.is_ascii_alphabetic() && i + 1 < chars.len() && chars[i + 1].is_ascii_digit() {
+            // Check if the current alphabetic suffix follows an apostrophe within the same token.
+            let mut j = i;
+            let mut saw_apostrophe = false;
+            let mut suffix_len = 0usize;
+            while j > 0 && suffix_len < 3 {
+                let prev = chars[j - 1];
+                if prev == '\'' || prev == '\u{2019}' {
+                    // Must also have a letter immediately before the apostrophe (a real contraction).
+                    if j >= 2 && chars[j - 2].is_ascii_alphabetic() {
+                        saw_apostrophe = true;
+                    }
+                    break;
+                }
+                if prev.is_ascii_alphabetic() {
+                    suffix_len += 1;
+                    j -= 1;
+                } else {
+                    break;
+                }
+            }
+            if saw_apostrophe {
+                out.push(' ');
+            }
+        }
+    }
+    out
+}
+
 pub fn format_transcript(raw: &str, config: &FormattingConfig) -> String {
     let (final_text, _) = format_transcript_with_metadata(raw, config);
     final_text
@@ -53,7 +91,7 @@ pub fn format_transcript_with_metadata(raw: &str, config: &FormattingConfig) -> 
         return (String::new(), FormattingMetadata::default());
     }
 
-    let mut text = trimmed.to_string();
+    let mut text = fix_contraction_digit_spacing(trimmed);
     let mut meta = FormattingMetadata {
         raw_text: raw.to_string(),
         final_text: String::new(),
@@ -4040,5 +4078,22 @@ mod tests {
         assert!(out.contains("llms.txt"), "Got: {}", out);
         assert!(out.contains("ai.txt"), "Got: {}", out);
         assert!(out.contains("commands.rs"), "Got: {}", out);
+    }
+
+    #[test]
+    fn test_fix_contraction_digit_spacing_preserves_identifiers() {
+        assert_eq!(fix_contraction_digit_spacing("That's3 for three."), "That's 3 for three.");
+        assert_eq!(fix_contraction_digit_spacing("it’s2 o'clock"), "it’s 2 o'clock");
+        assert_eq!(fix_contraction_digit_spacing("We're10 minutes away"), "We're 10 minutes away");
+        assert_eq!(fix_contraction_digit_spacing("don't5"), "don't 5");
+        // Technical identifiers without a contraction apostrophe must remain untouched.
+        assert_eq!(
+            fix_contraction_digit_spacing("Apple M4 v2 H1 ES6 q5_1 GPT4"),
+            "Apple M4 v2 H1 ES6 q5_1 GPT4"
+        );
+        // Full pipeline check
+        let cfg = FormattingConfig::default();
+        let out = format_transcript("That's3 for three.", &cfg);
+        assert!(out.contains("That's 3"), "Got: {}", out);
     }
 }
