@@ -477,35 +477,77 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
             || lower_clean.contains("schedule a timer")
         {
             let words: Vec<&str> = lower_clean.split_whitespace().collect();
-            let mut parsed_secs: Option<u32> = None;
-            let mut parsed_mins: Option<u32> = None;
+            let mut total_secs: u32 = 0;
+            let mut bare_val: Option<u32> = None;
+            let mut matched_unit = false;
             for (idx, w) in words.iter().enumerate() {
-                if let Ok(val) = w.trim_matches(|c: char| !c.is_ascii_digit()).parse::<u32>() {
-                    if val == 0 {
-                        continue;
+                // Support compact tokens like "1h", "25m", "30s"
+                let clean_w = w.trim_matches(|c: char| c.is_ascii_punctuation());
+                let digit_end = clean_w.find(|c: char| !c.is_ascii_digit()).unwrap_or(clean_w.len());
+                if digit_end > 0 {
+                    if let Ok(val) = clean_w[..digit_end].parse::<u32>() {
+                        if val == 0 {
+                            continue;
+                        }
+                        let inline_unit = &clean_w[digit_end..];
+                        let next_unit = if !inline_unit.is_empty() {
+                            inline_unit
+                        } else {
+                            words
+                                .get(idx + 1)
+                                .map(|u| u.trim_matches(|c: char| c.is_ascii_punctuation()))
+                                .unwrap_or("")
+                        };
+                        if next_unit.starts_with("hour") || next_unit.starts_with("hr") || next_unit == "h" {
+                            total_secs = total_secs.saturating_add(val.saturating_mul(3600));
+                            matched_unit = true;
+                        } else if next_unit.starts_with("min") || next_unit == "m" {
+                            total_secs = total_secs.saturating_add(val.saturating_mul(60));
+                            matched_unit = true;
+                        } else if next_unit.starts_with("sec") || next_unit == "s" {
+                            total_secs = total_secs.saturating_add(val);
+                            matched_unit = true;
+                        } else if bare_val.is_none() {
+                            bare_val = Some(val);
+                        }
                     }
-                    let next_unit = words
-                        .get(idx + 1)
-                        .map(|u| u.trim_matches(|c: char| c.is_ascii_punctuation()))
-                        .unwrap_or("");
-                    if next_unit.starts_with("sec") {
-                        parsed_secs = Some(val.clamp(1, 3600));
-                    } else if next_unit.starts_with("hour") || next_unit.starts_with("hr") {
-                        let m = (val * 60).clamp(1, 180);
-                        parsed_mins = Some(m);
-                        parsed_secs = Some(m * 60);
-                    } else {
-                        let m = val.clamp(1, 180);
-                        parsed_mins = Some(m);
-                        parsed_secs = Some(m * 60);
-                    }
-                    break;
                 }
             }
-            let feedback = if let Some(m) = parsed_mins {
-                format!("Timer started ({}m)", m)
-            } else if let Some(s) = parsed_secs {
-                format!("Timer started ({}s)", s)
+            if !matched_unit {
+                if let Some(v) = bare_val {
+                    total_secs = v.saturating_mul(60);
+                }
+            }
+            const MAX_TIMER_SECS: u32 = 12 * 3600 + 59 * 60 + 59;
+            let parsed_secs: Option<u32> = if total_secs > 0 {
+                Some(total_secs.clamp(1, MAX_TIMER_SECS))
+            } else {
+                None
+            };
+            let parsed_mins: Option<u32> = parsed_secs.and_then(|s| {
+                if s >= 60 {
+                    Some(s / 60)
+                } else {
+                    None
+                }
+            });
+            let feedback = if let Some(s) = parsed_secs {
+                let h = s / 3600;
+                let m = (s % 3600) / 60;
+                let rem_s = s % 60;
+                if h > 0 && rem_s > 0 {
+                    format!("Timer started ({}h {}m {}s)", h, m, rem_s)
+                } else if h > 0 && m > 0 {
+                    format!("Timer started ({}h {}m)", h, m)
+                } else if h > 0 {
+                    format!("Timer started ({}h)", h)
+                } else if m > 0 && rem_s > 0 {
+                    format!("Timer started ({}m {}s)", m, rem_s)
+                } else if m > 0 {
+                    format!("Timer started ({}m)", m)
+                } else {
+                    format!("Timer started ({}s)", rem_s)
+                }
             } else {
                 "Timer started".to_string()
             };
@@ -1405,5 +1447,21 @@ mod tests {
         assert!(!res.suppress_paste);
         assert_eq!(res.expanded_text.as_deref(), Some("Hello team, meeting starts at 3 PM"));
         assert!(res.feedback_message.contains("TextEdit"));
+    }
+
+    #[test]
+    fn test_compound_timer_durations() {
+        let t1 = detect_voice_action("Set timer for 1 hour 35 minutes").unwrap();
+        assert_eq!(t1.action_type, "system_timer");
+        assert_eq!(t1.utility_payload.unwrap().duration_sec, Some(95 * 60));
+
+        let t2 = detect_voice_action("Start a timer for 1 hour and 35 minutes").unwrap();
+        assert_eq!(t2.utility_payload.unwrap().duration_sec, Some(95 * 60));
+
+        let t3 = detect_voice_action("Set timer for 2 hours 10 minutes 30 seconds").unwrap();
+        assert_eq!(t3.utility_payload.unwrap().duration_sec, Some(2 * 3600 + 10 * 60 + 30));
+
+        let t4 = detect_voice_action("Timer 1h 25m").unwrap();
+        assert_eq!(t4.utility_payload.unwrap().duration_sec, Some(85 * 60));
     }
 }
