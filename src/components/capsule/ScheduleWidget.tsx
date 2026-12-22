@@ -15,6 +15,7 @@ import {
   parseTimeToMinutes,
   formatMinutesToHHMM,
   getCommitmentWindow,
+  isCommitmentExpired,
 } from '../../lib/schedule';
 
 export const ScheduleWidget: React.FC = () => {
@@ -31,25 +32,16 @@ export const ScheduleWidget: React.FC = () => {
   const [commitments, setCommitments] = useState<Commitment[]>(() => {
     try {
       const stored = localStorage.getItem('voxquest_saved_commitments');
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((c: Commitment) => c.id !== 'slot-auto' && !isCommitmentExpired(c));
+        }
+      }
     } catch (e) {
       console.warn('Load commitments failed:', e);
     }
-    // Dynamic initial commitment based on actual current system time + 30 mins
-    const futureTime = new Date(Date.now() + 30 * 60000).toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-    return [
-      {
-        id: 'slot-auto',
-        title: 'Platform Architecture Sync',
-        platform: 'Google Meet',
-        url: 'https://meet.google.com/new',
-        durationMins: 30,
-        timeStr: `Starts at ${futureTime}`,
-      },
-    ];
+    return [];
   });
 
   const toSqliteCommitment = (c: Commitment): SqliteCommitmentRecord => ({
@@ -69,27 +61,47 @@ export const ScheduleWidget: React.FC = () => {
   });
 
   useEffect(() => {
+    const pruneExpired = (list: Commitment[]) => {
+      const now = new Date();
+      const active: Commitment[] = [];
+      for (const c of list) {
+        if (isCommitmentExpired(c, now)) {
+          deleteCommitmentInSqlite(c.id).catch(() => {});
+        } else {
+          active.push(c);
+        }
+      }
+      return active;
+    };
+
     const loadFromSqlite = () => {
       listCommitmentsFromSqlite()
         .then((rows) => {
-          if (!Array.isArray(rows) || rows.length === 0) return;
-          setCommitments(
-            rows.map((r) => ({
-              id: r.id,
-              title: r.title,
-              platform: (r.platform === 'Zoom' || r.platform === 'Focus Slot' ? r.platform : 'Google Meet') as Commitment['platform'],
-              url: r.meeting_url ?? '',
-              durationMins: r.duration_mins,
-              timeStr: r.time_str ?? 'Scheduled',
-              dayKey: r.day_key ?? undefined,
-            }))
-          );
+          if (!Array.isArray(rows)) return;
+          const mapped: Commitment[] = rows.map((r) => ({
+            id: r.id,
+            title: r.title,
+            platform: (r.platform === 'Zoom' || r.platform === 'Focus Slot' ? r.platform : 'Google Meet') as Commitment['platform'],
+            url: r.meeting_url ?? '',
+            durationMins: r.duration_mins,
+            timeStr: r.time_str ?? 'Scheduled',
+            dayKey: r.day_key ?? undefined,
+            startMinutes: parseTimeToMinutes(r.time_str ?? '') ?? undefined,
+          }));
+          setCommitments(pruneExpired(mapped));
         })
         .catch((e) => console.warn('SQLite commitments load failed:', e));
     };
+
     loadFromSqlite();
+    const timer = setInterval(() => {
+      setCommitments((prev) => pruneExpired(prev));
+    }, 30000);
     window.addEventListener('voxquest-utility-updated', loadFromSqlite);
-    return () => window.removeEventListener('voxquest-utility-updated', loadFromSqlite);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('voxquest-utility-updated', loadFromSqlite);
+    };
   }, []);
 
   useEffect(() => {

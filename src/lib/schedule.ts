@@ -46,6 +46,16 @@ export function getCommitmentWindow(c: Commitment): { dayKey: string; start: num
   return { dayKey, start, end: start + dur };
 }
 
+export function isCommitmentExpired(c: Commitment, now: Date = new Date()): boolean {
+  const win = getCommitmentWindow(c);
+  if (!win) return false;
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (win.dayKey < todayKey) return true;
+  if (win.dayKey > todayKey) return false;
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  return win.end <= nowMins;
+}
+
 export function findScheduleConflicts(
   candidate: Commitment,
   existing: Commitment[]
