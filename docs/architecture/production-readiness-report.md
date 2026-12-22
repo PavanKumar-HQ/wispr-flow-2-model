@@ -38,6 +38,15 @@
 10. **Saved-Meeting Restart Persistence (`src-tauri/src/commands.rs`):** Fixed `update_meeting_utterance_speaker_cmd`, `generate_meeting_summary_cmd`, and `export_meeting_notes_cmd` to fall back to SQLite (`load_persisted_meeting_by_id`) and persist updates after app restarts.
 11. **Dictionary Learning UI Visibility (`src/components/DictionaryTab.tsx`):** Fixed `Learned Candidates` tab to show both pending candidates and auto-learned active rules (`source === 'learned'`, `Auto-Active` badge + **Revert** button), and updated `Active Vocabulary` to show `Learned (Nx confirmed)` accurately instead of mislabeling learned rules as `'Vocabulary / Approved'`.
 12. **Meeting UI, Time Pickers & Navigation (`MeetingAssistantTab.tsx`, `TimePicker.tsx`, `CalendarClockWidget.tsx`, `FocusTimerWidget.tsx`, `ScheduleWidget.tsx`, `App.tsx`):** Fixed collapsed `lg:` → `md:` 2-pane meeting layout with distinct bordered cards & dates, added custom WKWebView-friendly `AM | PM` `TimePicker`, boxed timer/schedule inputs with presets, removed `Saral Tasks OS` from the menu bar, and hid nested reference repos via gitignored `.vscode/settings.json`.
+13. **Speech-Engine Reliability & Fast-Speech Regression Fixes (`src-tauri/src/whisper_service.rs`, `src-tauri/src/audio_service.rs`):**
+    - Replaced `segment.to_str()` with `segment.to_str_lossy()` so stray bytes at token boundaries never silently drop an entire segment.
+    - Widened long-dictation pause finder from 20ms to 120ms energy valleys (`±4s` around `24s`), upgraded chunked decoding from `Greedy(1)` to `BeamSearch(2)`, and relaxed `no_speech_thold` (`0.92`), `logprob_thold` (`-2.25`), and `entropy_thold` (`2.60`).
+    - Replaced naive consecutive-duplicate skipping with `should_suppress_duplicate_segment` (preserves legitimate 2× repeats; suppresses 3+ loop hallucinations).
+    - Added `merge_chunk_prompt` so personal vocabulary/domain hints survive into chunks 2+ of long dictations while staying bounded to 260 chars.
+    - Added privacy-preserving `[VoxQuest ASR]` timing logs (`audio_s`, `chunks`, `lang`, `model`, `infer_ms`, `rtf` — zero raw audio or transcript text).
+    - Increased boundary pad (`500ms`) and lowered windowed AGC floor (`0.0008` RMS) in `audio_service.rs`.
+    - Added regression tests: `test_should_suppress_duplicate_segment_allows_natural_repeats`, `test_merge_chunk_prompt_preserves_vocab_and_bounds_size`, and `test_linear_resample_preserves_duration_and_finite_range`.
+    - **Honest limitation:** Synthetic tests validate pipeline correctness, not real-speech fast-speech WER; `local_eval_corpus/` remains required to measure actual WER.
 
 ## 2b. Intelligence Pipeline & Modular Architecture Truth Table
 

@@ -851,4 +851,19 @@ mod tests {
         assert!(trimmed.len() < audio.len());
         assert!(trimmed.len() >= sample_rate);
     }
+
+    #[test]
+    fn test_linear_resample_preserves_duration_and_finite_range() {
+        let from_rate = 48000u32;
+        let to_rate = 16000u32;
+        let input: Vec<f32> = (0..from_rate)
+            .map(|i| {
+                let t = i as f32 / from_rate as f32;
+                0.5 * (2.0 * std::f32::consts::PI * 440.0 * t).sin()
+            })
+            .collect();
+        let out = linear_resample(&input, from_rate, to_rate);
+        assert_eq!(out.len(), to_rate as usize, "1s of 48kHz must resample cleanly to 16000 samples");
+        assert!(out.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
 }

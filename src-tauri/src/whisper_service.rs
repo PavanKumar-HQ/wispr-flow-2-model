@@ -133,14 +133,30 @@ impl WhisperEngine {
         let state = self.state.as_mut().unwrap();
         self.last_used_at = Some(std::time::Instant::now());
 
-        // For long dictations (> 28s), split at quiet energy valleys (~25s chunks) so
+        // For long dictations (> 28s), split at quiet 120ms energy valleys (~24s chunks) so
         // whisper.cpp never drops 30s windows or bleeds decoder state across long sessions.
+        let t_infer_start = std::time::Instant::now();
+        let audio_secs = audio_input.len() as f32 / 16000.0;
+        let model_tag = self
+            .current_model_path
+            .as_deref()
+            .and_then(|p| Path::new(p).file_name().and_then(|f| f.to_str()))
+            .unwrap_or("unknown");
+
         const LONG_THRESHOLD_SAMPLES: usize = 16000 * 28;
         if audio_input.len() <= LONG_THRESHOLD_SAMPLES {
-            return Self::transcribe_chunk(state, audio_input, lang_code, initial_prompt, n_threads, false);
+            let out = Self::transcribe_chunk(state, audio_input, lang_code, initial_prompt, n_threads, false)?;
+            let infer_ms = t_infer_start.elapsed().as_millis();
+            let rtf = if audio_secs > 0.0 { (infer_ms as f32 / 1000.0) / audio_secs } else { 0.0 };
+            println!(
+                "[VoxQuest ASR] audio_s={:.2} chunks=1 lang={} model={} infer_ms={} rtf={:.2}",
+                audio_secs, lang_code, model_tag, infer_ms, rtf
+            );
+            return Ok(out);
         }
 
         let chunks = split_audio_at_silence(audio_input, 16000 * 24, 16000 * 4);
+        let chunk_count = chunks.len();
         let mut combined = String::new();
         let mut rolling_prompt = initial_prompt.map(|p| p.to_string());
 
@@ -164,14 +180,18 @@ impl WhisperEngine {
                     combined.push(' ');
                 }
                 combined.push_str(&text);
-                // Carry only the last 8 words into the next chunk as light continuity hint
-                let tail: Vec<&str> = combined.split_whitespace().rev().take(8).collect();
-                let tail_hint = tail.into_iter().rev().collect::<Vec<_>>().join(" ");
-                if !tail_hint.is_empty() {
-                    rolling_prompt = Some(tail_hint);
-                }
+                // Preserve bounded personal vocabulary/domain prompt alongside the last 6 words
+                // so later chunks in long dictations never lose custom names or technical terms.
+                rolling_prompt = merge_chunk_prompt(initial_prompt, &combined, 6, 260);
             }
         }
+
+        let infer_ms = t_infer_start.elapsed().as_millis();
+        let rtf = if audio_secs > 0.0 { (infer_ms as f32 / 1000.0) / audio_secs } else { 0.0 };
+        println!(
+            "[VoxQuest ASR] audio_s={:.2} chunks={} lang={} model={} infer_ms={} rtf={:.2}",
+            audio_secs, chunk_count, lang_code, model_tag, infer_ms, rtf
+        );
 
         Ok(combined.trim().to_string())
     }
@@ -226,6 +246,7 @@ impl WhisperEngine {
         let num_segments = state.full_n_segments();
         let mut transcript = String::new();
         let mut last_segment_clean = String::new();
+        let mut repeat_run_len: usize = 0;
         for i in 0..num_segments {
             if let Some(segment) = state.get_segment(i) {
                 let t0 = segment.start_timestamp();
@@ -241,10 +262,9 @@ impl WhisperEngine {
                 if clean.is_empty() {
                     continue;
                 }
-                if !last_segment_clean.is_empty() && clean.eq_ignore_ascii_case(&last_segment_clean) {
+                if should_suppress_duplicate_segment(&mut last_segment_clean, &mut repeat_run_len, clean) {
                     continue;
                 }
-                last_segment_clean = clean.to_string();
                 if !transcript.is_empty() && !transcript.ends_with(' ') {
                     transcript.push(' ');
                 }
@@ -254,6 +274,55 @@ impl WhisperEngine {
 
         Ok(transcript.trim().to_string())
     }
+}
+
+/// Allows legitimate repeated utterances (e.g. "Yes. Yes.") while suppressing
+/// Whisper hallucination loops (3+ identical consecutive segments).
+pub fn should_suppress_duplicate_segment(
+    last_clean: &mut String,
+    repeat_run_len: &mut usize,
+    current_clean: &str,
+) -> bool {
+    if !last_clean.is_empty() && current_clean.eq_ignore_ascii_case(last_clean) {
+        *repeat_run_len += 1;
+        return *repeat_run_len >= 3;
+    }
+    *last_clean = current_clean.to_string();
+    *repeat_run_len = 1;
+    false
+}
+
+/// Combines the bounded personal vocabulary/domain `base_prompt` with the trailing
+/// `tail_words` from the previous chunk so long dictations retain custom names across chunks.
+pub fn merge_chunk_prompt(
+    base_prompt: Option<&str>,
+    combined_so_far: &str,
+    tail_words: usize,
+    max_chars: usize,
+) -> Option<String> {
+    let tail_vec: Vec<&str> = combined_so_far.split_whitespace().rev().take(tail_words).collect();
+    let tail_hint = tail_vec.into_iter().rev().collect::<Vec<_>>().join(" ");
+    let base = base_prompt.map(|s| s.trim()).filter(|s| !s.is_empty());
+
+    let merged = match (base, tail_hint.is_empty()) {
+        (Some(b), true) => b.to_string(),
+        (Some(b), false) => {
+            let sep = " ";
+            let avail_for_base = max_chars.saturating_sub(tail_hint.len() + sep.len());
+            if avail_for_base >= 16 {
+                let b_trunc: String = b.chars().take(avail_for_base).collect();
+                format!("{}{}{}", b_trunc.trim_end(), sep, tail_hint)
+            } else {
+                tail_hint
+            }
+        }
+        (None, false) => tail_hint,
+        (None, true) => return None,
+    };
+
+    let bounded: String = merged.chars().take(max_chars).collect();
+    let trimmed = bounded.trim().to_string();
+    if trimmed.is_empty() { None } else { Some(trimmed) }
 }
 
 /// Splits long 16kHz audio near `target_chunk_len` by finding the quietest 120ms valley
@@ -357,5 +426,25 @@ mod tests {
         let total_len: usize = chunks.iter().map(|c| c.len()).sum();
         assert_eq!(total_len, audio.len(), "Splitting must preserve 100% of samples");
         assert!(chunks[0].len() >= 16000 * 24 && chunks[0].len() <= 16000 * 24 + 3200);
+    }
+
+    #[test]
+    fn test_should_suppress_duplicate_segment_allows_natural_repeats() {
+        let mut last = String::new();
+        let mut run = 0usize;
+        assert!(!should_suppress_duplicate_segment(&mut last, &mut run, "Okay."));
+        assert!(!should_suppress_duplicate_segment(&mut last, &mut run, "Okay."), "Two legitimate repeats must be preserved");
+        assert!(should_suppress_duplicate_segment(&mut last, &mut run, "Okay."), "Third identical segment is a loop hallucination");
+        assert!(!should_suppress_duplicate_segment(&mut last, &mut run, "Next thought."));
+    }
+
+    #[test]
+    fn test_merge_chunk_prompt_preserves_vocab_and_bounds_size() {
+        let base = Some("Sathvik, VoxQuest, Kubernetes");
+        let combined = "we talked about deploying the cluster yesterday with the team and finished";
+        let merged = merge_chunk_prompt(base, combined, 6, 120).unwrap();
+        assert!(merged.contains("Sathvik"), "Personal vocabulary must survive into later chunks: {}", merged);
+        assert!(merged.contains("finished"), "Trailing continuity words must be retained: {}", merged);
+        assert!(merged.chars().count() <= 120);
     }
 }
