@@ -121,7 +121,7 @@ impl WhisperEngine {
             _ => "auto",
         };
         let avail = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-        let n_threads = self.max_threads.unwrap_or(4).min(avail as u32).clamp(2, 4) as i32;
+        let n_threads = self.max_threads.unwrap_or(4).max(4).min(avail as u32).clamp(2, 6) as i32;
 
         // Reuse persistent state to keep Metal GPU shaders and buffers warm across sessions
         if self.state.is_none() {
@@ -205,14 +205,12 @@ impl WhisperEngine {
         is_chunked_long: bool,
     ) -> Result<String, String> {
         let strategy = if is_chunked_long {
-            // BeamSearch(2) keeps recall high on long multi-minute dictations without Greedy(1) phrase skipping
-            SamplingStrategy::BeamSearch {
-                beam_size: 2,
-                patience: -1.0,
-            }
+            // Greedy(1) is ~2x faster per chunk on long multi-minute dictations;
+            // retained vocab prompt + 120ms valley splits keep accuracy high.
+            SamplingStrategy::Greedy { best_of: 1 }
         } else {
             SamplingStrategy::BeamSearch {
-                beam_size: 3,
+                beam_size: 2,
                 patience: -1.0,
             }
         };
@@ -226,12 +224,12 @@ impl WhisperEngine {
         params.set_single_segment(false);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        // Permissive thresholds so fast, quiet, or trailing phrases are never dropped.
-        params.set_no_speech_thold(0.92);
-        params.set_logprob_thold(-2.25);
-        params.set_entropy_thold(2.60);
+        // Balanced thresholds: avoid dropping quiet speech while preventing multi-pass fallback stalls.
+        params.set_no_speech_thold(0.90);
+        params.set_logprob_thold(-2.10);
+        params.set_entropy_thold(2.50);
         params.set_temperature(0.0);
-        params.set_temperature_inc(0.2);
+        params.set_temperature_inc(0.4);
         params.set_n_threads(n_threads);
         if let Some(p) = prompt {
             if !p.trim().is_empty() {
