@@ -680,10 +680,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             data-tauri-no-drag
             className="pl-1 pr-1.5 py-1 rounded-2xl flex items-center gap-1.5 w-[184px] max-w-[calc(100vw-8px)] animate-fadeIn shadow-lg"
             style={{
-              background: 'linear-gradient(135deg, rgba(6, 46, 52, 0.88) 0%, rgba(10, 62, 58, 0.86) 100%)',
+              background: 'linear-gradient(135deg, rgba(9, 69, 82, 0.90) 0%, rgba(14, 107, 120, 0.88) 100%)',
               backdropFilter: 'blur(18px) saturate(165%)',
               WebkitBackdropFilter: 'blur(18px) saturate(165%)',
-              border: '1px solid rgba(45, 212, 191, 0.28)',
+              border: '1px solid rgba(103, 232, 249, 0.30)',
             }}
             title={
               nowPlaying?.title

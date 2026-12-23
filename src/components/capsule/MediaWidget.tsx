@@ -204,12 +204,12 @@ export const MediaWidget: React.FC = () => {
         </div>
       )}
 
-      {/* Frosted Now Playing Artwork Banner (teal & green theme, zero video decoding) */}
+      {/* Frosted Now Playing Artwork Banner (pure teal theme, zero video decoding) */}
       <div
-        className="relative rounded-2xl overflow-hidden min-h-[168px] flex flex-col justify-between p-3.5 text-white shadow-md border border-teal-300/25"
+        className="relative rounded-2xl overflow-hidden min-h-[168px] flex flex-col justify-between p-3.5 text-white shadow-md border border-cyan-300/30"
         style={{
           background:
-            'radial-gradient(120% 100% at 15% 15%, rgba(45, 212, 191, 0.36) 0%, transparent 55%), radial-gradient(110% 100% at 88% 82%, rgba(16, 185, 129, 0.42) 0%, transparent 58%), linear-gradient(145deg, #04252B 0%, #084852 54%, #0B5E54 100%)',
+            'radial-gradient(120% 100% at 15% 15%, rgba(56, 189, 212, 0.40) 0%, transparent 55%), radial-gradient(110% 100% at 88% 82%, rgba(14, 165, 194, 0.42) 0%, transparent 58%), linear-gradient(145deg, #094552 0%, #0E6B78 54%, #138794 100%)',
         }}
       >
         {nowPlaying?.artwork_url && (
@@ -223,7 +223,7 @@ export const MediaWidget: React.FC = () => {
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(4, 37, 43, 0.56) 0%, rgba(6, 48, 52, 0.38) 45%, rgba(4, 28, 32, 0.84) 100%)',
+                  'linear-gradient(180deg, rgba(9, 69, 82, 0.56) 0%, rgba(14, 107, 120, 0.36) 45%, rgba(7, 46, 56, 0.86) 100%)',
               }}
             />
           </>
@@ -231,8 +231,8 @@ export const MediaWidget: React.FC = () => {
 
         <div className="relative z-10 flex items-start justify-between gap-2.5">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/35 backdrop-blur-md border border-teal-300/25 text-teal-200">
-              <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-emerald-400 animate-pulse' : 'bg-white/50'}`} />
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/30 backdrop-blur-md border border-cyan-300/30 text-cyan-100">
+              <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-cyan-300 animate-pulse' : 'bg-white/50'}`} />
               <span>{isPlaying ? 'Now Playing' : 'Idle'}</span>
               {nowPlaying?.source && (
                 <span className="text-white/80">· {nowPlaying.source}</span>
@@ -242,31 +242,31 @@ export const MediaWidget: React.FC = () => {
               {nowPlaying?.title || (isPlaying ? 'Audio Playing' : 'No track playing')}
             </div>
             {nowPlaying?.artist && (
-              <div className="text-[11px] font-medium text-teal-100/85 truncate drop-shadow-xs">
+              <div className="text-[11px] font-medium text-cyan-100/85 truncate drop-shadow-xs">
                 {nowPlaying.artist}
               </div>
             )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Animated teal & green equalizer bars */}
-            <div className="h-8 px-2 rounded-xl bg-black/30 backdrop-blur-md border border-teal-300/20 flex items-end gap-[3px] pb-1.5">
-              <span className={`w-[3px] h-3.5 rounded-full bg-teal-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1.5 opacity-50'}`} />
-              <span className={`w-[3px] h-5 rounded-full bg-emerald-400 ${isPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-2 opacity-50'}`} />
-              <span className={`w-[3px] h-4 rounded-full bg-cyan-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1.5 opacity-50'}`} />
-              <span className={`w-[3px] h-5 rounded-full bg-teal-400 ${isPlaying ? 'vq-beat-bar vq-beat-bar-4' : 'h-2 opacity-50'}`} />
-              <span className={`w-[3px] h-3 rounded-full bg-emerald-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-5' : 'h-1.5 opacity-50'}`} />
+            {/* Animated teal equalizer bars */}
+            <div className="h-8 px-2 rounded-xl bg-black/25 backdrop-blur-md border border-cyan-300/25 flex items-end gap-[3px] pb-1.5">
+              <span className={`w-[3px] h-3.5 rounded-full bg-cyan-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1.5 opacity-50'}`} />
+              <span className={`w-[3px] h-5 rounded-full bg-sky-200 ${isPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-2 opacity-50'}`} />
+              <span className={`w-[3px] h-4 rounded-full bg-teal-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1.5 opacity-50'}`} />
+              <span className={`w-[3px] h-5 rounded-full bg-cyan-200 ${isPlaying ? 'vq-beat-bar vq-beat-bar-4' : 'h-2 opacity-50'}`} />
+              <span className={`w-[3px] h-3 rounded-full bg-sky-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-5' : 'h-1.5 opacity-50'}`} />
             </div>
 
             {nowPlaying?.artwork_url ? (
               <img
                 src={nowPlaying.artwork_url}
                 alt={nowPlaying.title || 'Album art'}
-                className="w-11 h-11 rounded-xl object-cover border border-teal-300/35 shadow-md shrink-0"
+                className="w-11 h-11 rounded-xl object-cover border border-cyan-200/40 shadow-md shrink-0"
               />
             ) : (
-              <div className="w-9 h-9 rounded-xl bg-teal-400/15 backdrop-blur-md border border-teal-300/25 flex items-center justify-center shrink-0">
-                <Music className="w-4 h-4 text-teal-200" />
+              <div className="w-9 h-9 rounded-xl bg-cyan-300/15 backdrop-blur-md border border-cyan-200/30 flex items-center justify-center shrink-0">
+                <Music className="w-4 h-4 text-cyan-100" />
               </div>
             )}
           </div>
@@ -276,10 +276,10 @@ export const MediaWidget: React.FC = () => {
         <div
           className="relative z-10 mt-4 px-3 py-2.5 rounded-xl space-y-2 shadow-lg"
           style={{
-            backgroundColor: 'rgba(6, 26, 30, 0.68)',
+            backgroundColor: 'rgba(8, 38, 46, 0.68)',
             backdropFilter: 'blur(18px) saturate(165%)',
             WebkitBackdropFilter: 'blur(18px) saturate(165%)',
-            border: '1px solid rgba(45, 212, 191, 0.22)',
+            border: '1px solid rgba(103, 232, 249, 0.24)',
           }}
         >
           {/* Progress track with elapsed & total duration */}
@@ -289,11 +289,11 @@ export const MediaWidget: React.FC = () => {
                 className="h-full rounded-full transition-all duration-700 ease-linear"
                 style={{
                   width: `${nowPlaying?.duration_secs ? progressPct : isPlaying ? 38 : 0}%`,
-                  background: 'linear-gradient(90deg, #2DD4BF 0%, #10B981 100%)',
+                  background: 'linear-gradient(90deg, #67E8F9 0%, #0EA5C2 100%)',
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[9.5px] font-mono text-teal-100/80 tabular-nums">
+            <div className="flex items-center justify-between text-[9.5px] font-mono text-cyan-100/85 tabular-nums">
               <span>{nowPlaying?.duration_secs ? formatDuration(displayPos) : isPlaying ? 'LIVE' : '0:00'}</span>
               <span>{nowPlaying?.duration_secs ? formatDuration(nowPlaying.duration_secs) : '--:--'}</span>
             </div>
@@ -304,7 +304,7 @@ export const MediaWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleMediaControl('previous')}
-                className="p-1.5 rounded-lg text-teal-100/85 hover:text-white hover:bg-teal-400/15 active:scale-90 transition-all cursor-pointer"
+                className="p-1.5 rounded-lg text-cyan-100/85 hover:text-white hover:bg-cyan-300/15 active:scale-90 transition-all cursor-pointer"
                 title="Previous Track"
               >
                 <SkipBack className="w-4 h-4" />
@@ -312,7 +312,7 @@ export const MediaWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleMediaControl('playpause')}
-                className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-300 to-emerald-400 text-[#04252B] hover:from-white hover:to-teal-100 flex items-center justify-center active:scale-90 transition-all shadow-sm cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-200 to-cyan-400 text-[#094552] hover:from-white hover:to-cyan-100 flex items-center justify-center active:scale-90 transition-all shadow-sm cursor-pointer"
                 title={isPlaying ? 'Pause' : 'Play'}
               >
                 {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
@@ -320,7 +320,7 @@ export const MediaWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleMediaControl('next')}
-                className="p-1.5 rounded-lg text-teal-100/85 hover:text-white hover:bg-teal-400/15 active:scale-90 transition-all cursor-pointer"
+                className="p-1.5 rounded-lg text-cyan-100/85 hover:text-white hover:bg-cyan-300/15 active:scale-90 transition-all cursor-pointer"
                 title="Next Track"
               >
                 <SkipForward className="w-4 h-4" />
@@ -333,7 +333,7 @@ export const MediaWidget: React.FC = () => {
               className={`p-1.5 rounded-lg transition-all cursor-pointer ${
                 isMuted
                   ? 'bg-terracotta text-white'
-                  : 'text-teal-100/85 hover:text-white hover:bg-teal-400/15'
+                  : 'text-cyan-100/85 hover:text-white hover:bg-cyan-300/15'
               }`}
               title={isMuted ? 'Unmute System Audio' : 'Mute System Audio'}
             >

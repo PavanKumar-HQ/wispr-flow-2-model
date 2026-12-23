@@ -24,6 +24,43 @@ pub static NOW_PLAYING_INFO: Mutex<Option<NowPlayingInfo>> = Mutex::new(None);
 static LAST_MEDIA_PROBE_MS: Mutex<u64> = Mutex::new(0);
 static MEDIA_PROBE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 static ARTWORK_CACHE: Mutex<Option<std::collections::HashMap<String, Option<String>>>> = Mutex::new(None);
+static YT_DURATION_CACHE: Mutex<Option<std::collections::HashMap<String, Option<f64>>>> = Mutex::new(None);
+
+/// Fetches the exact total duration (in seconds) for a YouTube video ID from its watch page metadata.
+/// Cached per video ID so it runs at most once per song — works even when Brave/Chrome blocks AppleScript JS.
+fn fetch_youtube_duration_secs(video_id: &str) -> Option<f64> {
+    if cfg!(test) || video_id.len() != 11 {
+        return None;
+    }
+    if let Ok(guard) = YT_DURATION_CACHE.lock() {
+        if let Some(map) = guard.as_ref() {
+            if let Some(cached) = map.get(video_id) {
+                return *cached;
+            }
+        }
+    }
+
+    let url = format!("https://www.youtube.com/watch?v={}", video_id);
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_millis(2000))
+        .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+        .build()
+        .ok()?;
+    let html = client.get(&url).send().ok()?.text().ok()?;
+    let key = "\"lengthSeconds\":\"";
+    let start = html.find(key)? + key.len();
+    let end = html[start..].find('"')?;
+    let secs = html[start..start + end].parse::<f64>().ok().filter(|v| *v > 0.0 && v.is_finite());
+
+    if let Ok(mut guard) = YT_DURATION_CACHE.lock() {
+        let map = guard.get_or_insert_with(std::collections::HashMap::new);
+        if map.len() > 120 {
+            map.clear();
+        }
+        map.insert(video_id.to_string(), secs);
+    }
+    secs
+}
 
 fn url_encode_simple(input: &str) -> String {
     input
@@ -248,8 +285,13 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
         if title.is_empty() {
             return None;
         }
-        let artwork_url = extract_youtube_video_id(url)
+        let yt_id = extract_youtube_video_id(url);
+        let artwork_url = yt_id
+            .as_ref()
             .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id));
+        let resolved_duration = duration_secs.or_else(|| {
+            yt_id.as_deref().and_then(fetch_youtube_duration_secs)
+        });
         let final_source = if url.contains("music.youtube.com") {
             "YouTube Music"
         } else {
@@ -262,7 +304,7 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
             artist: None,
             artwork_url,
             position_secs,
-            duration_secs,
+            duration_secs: resolved_duration,
         });
     }
 
