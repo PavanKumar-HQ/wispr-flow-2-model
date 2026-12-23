@@ -218,7 +218,7 @@ fn send_macos_media_key(key_type: i32) {
         let ns_event_cls = class!(NSEvent);
         for &down in &[true, false] {
             let flags: u64 = if down { 0x0a00 } else { 0x0b00 };
-            let data1: i64 = ((key_type as i64) << 16) | ((flags as i64) << 8);
+            let data1: i64 = ((key_type as i64) << 16) | (flags as i64);
             let event: *mut objc::runtime::Object = msg_send![
                 ns_event_cls,
                 otherEventWithType: 14u64
