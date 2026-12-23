@@ -143,6 +143,21 @@ impl WhisperEngine {
             .and_then(|p| Path::new(p).file_name().and_then(|f| f.to_str()))
             .unwrap_or("unknown");
 
+        // Single-word / ultra-short utterance guard: pad short clips (< 1.5s) with gentle
+        // leading/trailing silence so Whisper's encoder never drops crisp monosyllables.
+        let padded_buf: Vec<f32>;
+        let audio_input: &[f32] = if audio_input.len() < 16000 * 3 / 2 {
+            let target_len = (16000 * 5 / 4).max(audio_input.len() + 6400); // >= 1.25s, +200ms each side
+            let pad_total = target_len.saturating_sub(audio_input.len());
+            let pad_left = pad_total / 2;
+            let mut buf = vec![0.0f32; target_len];
+            buf[pad_left..pad_left + audio_input.len()].copy_from_slice(audio_input);
+            padded_buf = buf;
+            &padded_buf
+        } else {
+            audio_input
+        };
+
         const LONG_THRESHOLD_SAMPLES: usize = 16000 * 28;
         if audio_input.len() <= LONG_THRESHOLD_SAMPLES {
             let out = Self::transcribe_chunk(state, audio_input, lang_code, initial_prompt, n_threads, false)?;

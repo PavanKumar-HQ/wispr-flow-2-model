@@ -584,7 +584,7 @@ impl BiquadLpf {
 
 /// Pre-inference acoustic energy and duration check to eliminate silence hallucinations & useless inference
 pub fn is_audio_silent_or_too_short(audio_samples: &[f32]) -> bool {
-    if audio_samples.len() < 3200 {
+    if audio_samples.len() < 2400 {
         return true;
     }
     let peak = audio_samples.iter().fold(0.0f32, |m, &s| m.max(s.abs()));
