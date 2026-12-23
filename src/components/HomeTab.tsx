@@ -19,6 +19,7 @@ import {
 import { InsightsData, HistoryRecord, SessionSnapshot } from '../types';
 import { AudioWaveform } from './AudioWaveform';
 import { VoxQuestLogo } from './VoxQuestLogo';
+import { NowPlayingBanner } from './capsule/MediaWidget';
 import { EnhanceReviewCard } from './EnhanceReviewCard';
 import { WpmSpeedometer, WordMilestoneBar, SevenDayStreakStrip } from './MetricsVisuals';
 import { safeInvoke } from '../lib/ipc';
@@ -291,6 +292,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* Live Now Playing Cover Card (only shown when music is playing) */}
+      <NowPlayingBanner hideWhenIdle />
 
       {/* 3. Visual Progress Ribbon: Word Milestone + WPM Speedometer + 7-Day Streak */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

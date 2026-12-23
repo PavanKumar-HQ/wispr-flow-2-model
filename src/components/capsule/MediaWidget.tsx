@@ -74,17 +74,7 @@ const CURATED_CHANNELS: FocusChannel[] = [
   },
 ];
 
-export const MediaWidget: React.FC = () => {
-  const [selectedService, setSelectedService] = useState<MusicService>(() => {
-    try {
-      return (localStorage.getItem('voxquest_preferred_music_service') as MusicService) || 'spotify';
-    } catch {
-      return 'spotify';
-    }
-  });
-
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [feedback, setFeedback] = useState<string | null>(null);
+export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhenIdle = false }) => {
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
   const [displayPos, setDisplayPos] = useState<number>(0);
@@ -103,26 +93,28 @@ export const MediaWidget: React.FC = () => {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
 
-    safeInvoke<NowPlayingInfo | null>('get_now_playing_cmd').then((info) => {
-      if (!cancelled && info) setNowPlaying(info);
-    });
-
     safeListen<NowPlayingInfo | null>('now-playing-changed', (e) => {
       if (!cancelled) setNowPlaying(e.payload);
     }).then((fn) => {
       unlisten = fn;
     });
 
-    const checkAudio = () => {
+    const pollMedia = () => {
       if (cancelled || document.hidden) return;
+      safeInvoke<NowPlayingInfo | null>('get_now_playing_cmd')
+        .then((info) => {
+          if (!cancelled && info) setNowPlaying(info);
+        })
+        .catch(() => {});
       safeInvoke<boolean>('is_system_audio_playing')
         .then((playing) => {
           if (!cancelled) setIsSystemAudioPlaying(Boolean(playing));
         })
         .catch(() => {});
     };
-    checkAudio();
-    const timer = setInterval(checkAudio, 3000);
+
+    pollMedia();
+    const timer = setInterval(pollMedia, 2500);
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -153,6 +145,171 @@ export const MediaWidget: React.FC = () => {
       ? Math.min(100, Math.max(0, (displayPos / nowPlaying.duration_secs) * 100))
       : 0;
 
+  const handleControl = async (action: 'playpause' | 'next' | 'previous' | 'mute') => {
+    try {
+      if (action === 'mute') setIsMuted((m) => !m);
+      if (action === 'playpause') {
+        setNowPlaying((prev) => (prev ? { ...prev, is_playing: !prev.is_playing } : prev));
+        setIsSystemAudioPlaying((prev) => !prev);
+      }
+      await safeInvoke<string>('media_control_cmd', { action });
+    } catch (e) {
+      console.error('Media control error:', e);
+    }
+  };
+
+  if (hideWhenIdle && !isPlaying && !nowPlaying?.title) return null;
+
+  return (
+    <div
+      data-tauri-no-drag
+      className="relative rounded-2xl overflow-hidden min-h-[168px] flex flex-col justify-between p-3.5 text-white shadow-md border border-cyan-300/30 select-none"
+      style={{
+        background: nowPlaying?.artwork_url
+          ? '#072229'
+          : 'linear-gradient(145deg, #094552 0%, #0E6B78 54%, #138794 100%)',
+      }}
+    >
+      {nowPlaying?.artwork_url && (
+        <>
+          <img
+            src={nowPlaying.artwork_url}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover object-center scale-[1.03]"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(6, 20, 24, 0.34) 0%, rgba(6, 20, 24, 0.14) 42%, rgba(6, 20, 24, 0.78) 100%)',
+            }}
+          />
+        </>
+      )}
+
+      <div className="relative z-10 flex items-start justify-between gap-2.5">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/45 backdrop-blur-md border border-white/20 text-white">
+            <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-cyan-300 animate-pulse' : 'bg-white/50'}`} />
+            <span>{isPlaying ? 'Now Playing' : 'Idle'}</span>
+            {nowPlaying?.source && <span className="text-white/80">· {nowPlaying.source}</span>}
+          </div>
+          <div className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate mt-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+            {nowPlaying?.title || (isPlaying ? 'Audio Playing' : 'No track playing')}
+          </div>
+          {nowPlaying?.artist && (
+            <div className="text-[11px] font-medium text-white/90 truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
+              {nowPlaying.artist}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="h-8 px-2 rounded-xl bg-black/40 backdrop-blur-md border border-white/20 flex items-end gap-[3px] pb-1.5">
+            <span className={`w-[3px] h-3.5 rounded-full bg-cyan-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1.5 opacity-50'}`} />
+            <span className={`w-[3px] h-5 rounded-full bg-sky-200 ${isPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-2 opacity-50'}`} />
+            <span className={`w-[3px] h-4 rounded-full bg-teal-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1.5 opacity-50'}`} />
+            <span className={`w-[3px] h-5 rounded-full bg-cyan-200 ${isPlaying ? 'vq-beat-bar vq-beat-bar-4' : 'h-2 opacity-50'}`} />
+            <span className={`w-[3px] h-3 rounded-full bg-sky-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-5' : 'h-1.5 opacity-50'}`} />
+          </div>
+
+          {nowPlaying?.artwork_url ? (
+            <img
+              src={nowPlaying.artwork_url}
+              alt={nowPlaying.title || 'Album cover'}
+              className="w-11 h-11 rounded-xl object-cover border border-white/35 shadow-lg shrink-0"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-xl bg-black/35 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <Music className="w-4 h-4 text-cyan-100" />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div
+        className="relative z-10 mt-4 px-3 py-2.5 rounded-xl space-y-2 shadow-lg"
+        style={{
+          backgroundColor: 'rgba(8, 22, 26, 0.66)',
+          backdropFilter: 'blur(18px) saturate(165%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(165%)',
+          border: '1px solid rgba(255, 255, 255, 0.18)',
+        }}
+      >
+        <div className="space-y-1">
+          <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-700 ease-linear"
+              style={{
+                width: `${nowPlaying?.duration_secs ? progressPct : isPlaying ? 38 : 0}%`,
+                background: 'linear-gradient(90deg, #67E8F9 0%, #0EA5C2 100%)',
+              }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[9.5px] font-mono text-white/85 tabular-nums">
+            <span>{nowPlaying?.duration_secs ? formatDuration(displayPos) : isPlaying ? 'LIVE' : '0:00'}</span>
+            <span>{nowPlaying?.duration_secs ? formatDuration(nowPlaying.duration_secs) : '--:--'}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleControl('previous')}
+              className="p-1.5 rounded-lg text-white/85 hover:text-white hover:bg-white/15 active:scale-90 transition-all cursor-pointer"
+              title="Previous Track"
+            >
+              <SkipBack className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleControl('playpause')}
+              className="w-8 h-8 rounded-lg bg-white text-[#094552] hover:bg-cyan-200 flex items-center justify-center active:scale-90 transition-all shadow-sm cursor-pointer"
+              title={isPlaying ? 'Pause' : 'Play'}
+            >
+              {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleControl('next')}
+              className="p-1.5 rounded-lg text-white/85 hover:text-white hover:bg-white/15 active:scale-90 transition-all cursor-pointer"
+              title="Next Track"
+            >
+              <SkipForward className="w-4 h-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleControl('mute')}
+            className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              isMuted
+                ? 'bg-terracotta text-white'
+                : 'text-white/85 hover:text-white hover:bg-white/15'
+            }`}
+            title={isMuted ? 'Unmute System Audio' : 'Mute System Audio'}
+          >
+            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const MediaWidget: React.FC = () => {
+  const [selectedService, setSelectedService] = useState<MusicService>(() => {
+    try {
+      return (localStorage.getItem('voxquest_preferred_music_service') as MusicService) || 'spotify';
+    } catch {
+      return 'spotify';
+    }
+  });
+
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [feedback, setFeedback] = useState<string | null>(null);
+
   const handleSelectService = (service: MusicService) => {
     setSelectedService(service);
     try {
@@ -179,19 +336,6 @@ export const MediaWidget: React.FC = () => {
     setSearchQuery('');
   };
 
-  const handleMediaControl = async (action: 'playpause' | 'next' | 'previous' | 'mute') => {
-    try {
-      if (action === 'mute') setIsMuted(!isMuted);
-      const res = await safeInvoke<string>('media_control_cmd', { action });
-      if (res) {
-        setFeedback(res);
-        setTimeout(() => setFeedback(null), 2000);
-      }
-    } catch (e) {
-      console.error('Media control error:', e);
-    }
-  };
-
   return (
     <div
       data-tauri-no-drag
@@ -204,144 +348,8 @@ export const MediaWidget: React.FC = () => {
         </div>
       )}
 
-      {/* Frosted Now Playing Artwork Banner (pure teal theme, zero video decoding) */}
-      <div
-        className="relative rounded-2xl overflow-hidden min-h-[168px] flex flex-col justify-between p-3.5 text-white shadow-md border border-cyan-300/30"
-        style={{
-          background:
-            'radial-gradient(120% 100% at 15% 15%, rgba(56, 189, 212, 0.40) 0%, transparent 55%), radial-gradient(110% 100% at 88% 82%, rgba(14, 165, 194, 0.42) 0%, transparent 58%), linear-gradient(145deg, #094552 0%, #0E6B78 54%, #138794 100%)',
-        }}
-      >
-        {nowPlaying?.artwork_url && (
-          <>
-            <img
-              src={nowPlaying.artwork_url}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover object-center scale-105"
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(9, 69, 82, 0.56) 0%, rgba(14, 107, 120, 0.36) 45%, rgba(7, 46, 56, 0.86) 100%)',
-              }}
-            />
-          </>
-        )}
-
-        <div className="relative z-10 flex items-start justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/30 backdrop-blur-md border border-cyan-300/30 text-cyan-100">
-              <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-cyan-300 animate-pulse' : 'bg-white/50'}`} />
-              <span>{isPlaying ? 'Now Playing' : 'Idle'}</span>
-              {nowPlaying?.source && (
-                <span className="text-white/80">· {nowPlaying.source}</span>
-              )}
-            </div>
-            <div className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate mt-2 drop-shadow-sm">
-              {nowPlaying?.title || (isPlaying ? 'Audio Playing' : 'No track playing')}
-            </div>
-            {nowPlaying?.artist && (
-              <div className="text-[11px] font-medium text-cyan-100/85 truncate drop-shadow-xs">
-                {nowPlaying.artist}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Animated teal equalizer bars */}
-            <div className="h-8 px-2 rounded-xl bg-black/25 backdrop-blur-md border border-cyan-300/25 flex items-end gap-[3px] pb-1.5">
-              <span className={`w-[3px] h-3.5 rounded-full bg-cyan-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1.5 opacity-50'}`} />
-              <span className={`w-[3px] h-5 rounded-full bg-sky-200 ${isPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-2 opacity-50'}`} />
-              <span className={`w-[3px] h-4 rounded-full bg-teal-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1.5 opacity-50'}`} />
-              <span className={`w-[3px] h-5 rounded-full bg-cyan-200 ${isPlaying ? 'vq-beat-bar vq-beat-bar-4' : 'h-2 opacity-50'}`} />
-              <span className={`w-[3px] h-3 rounded-full bg-sky-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-5' : 'h-1.5 opacity-50'}`} />
-            </div>
-
-            {nowPlaying?.artwork_url ? (
-              <img
-                src={nowPlaying.artwork_url}
-                alt={nowPlaying.title || 'Album art'}
-                className="w-11 h-11 rounded-xl object-cover border border-cyan-200/40 shadow-md shrink-0"
-              />
-            ) : (
-              <div className="w-9 h-9 rounded-xl bg-cyan-300/15 backdrop-blur-md border border-cyan-200/30 flex items-center justify-center shrink-0">
-                <Music className="w-4 h-4 text-cyan-100" />
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Floating frosted glass control bar + progress duration readout */}
-        <div
-          className="relative z-10 mt-4 px-3 py-2.5 rounded-xl space-y-2 shadow-lg"
-          style={{
-            backgroundColor: 'rgba(8, 38, 46, 0.68)',
-            backdropFilter: 'blur(18px) saturate(165%)',
-            WebkitBackdropFilter: 'blur(18px) saturate(165%)',
-            border: '1px solid rgba(103, 232, 249, 0.24)',
-          }}
-        >
-          {/* Progress track with elapsed & total duration */}
-          <div className="space-y-1">
-            <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-700 ease-linear"
-                style={{
-                  width: `${nowPlaying?.duration_secs ? progressPct : isPlaying ? 38 : 0}%`,
-                  background: 'linear-gradient(90deg, #67E8F9 0%, #0EA5C2 100%)',
-                }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[9.5px] font-mono text-cyan-100/85 tabular-nums">
-              <span>{nowPlaying?.duration_secs ? formatDuration(displayPos) : isPlaying ? 'LIVE' : '0:00'}</span>
-              <span>{nowPlaying?.duration_secs ? formatDuration(nowPlaying.duration_secs) : '--:--'}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleMediaControl('previous')}
-                className="p-1.5 rounded-lg text-cyan-100/85 hover:text-white hover:bg-cyan-300/15 active:scale-90 transition-all cursor-pointer"
-                title="Previous Track"
-              >
-                <SkipBack className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleMediaControl('playpause')}
-                className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-200 to-cyan-400 text-[#094552] hover:from-white hover:to-cyan-100 flex items-center justify-center active:scale-90 transition-all shadow-sm cursor-pointer"
-                title={isPlaying ? 'Pause' : 'Play'}
-              >
-                {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleMediaControl('next')}
-                className="p-1.5 rounded-lg text-cyan-100/85 hover:text-white hover:bg-cyan-300/15 active:scale-90 transition-all cursor-pointer"
-                title="Next Track"
-              >
-                <SkipForward className="w-4 h-4" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleMediaControl('mute')}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                isMuted
-                  ? 'bg-terracotta text-white'
-                  : 'text-cyan-100/85 hover:text-white hover:bg-cyan-300/15'
-              }`}
-              title={isMuted ? 'Unmute System Audio' : 'Mute System Audio'}
-            >
-              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* Frosted Now Playing Artwork Banner (shared component with Home page) */}
+      <NowPlayingBanner />
 
       {/* Header Bar: Service Picker */}
       <div className="space-y-2 pb-2 border-b border-charcoal/10 dark:border-darkTealBorder">

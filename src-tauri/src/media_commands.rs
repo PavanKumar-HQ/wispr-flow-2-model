@@ -260,7 +260,18 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
         .arg("-e")
         .arg(script)
         .output()
+        .map_err(|e| {
+            eprintln!("[MediaProbe] failed to spawn osascript: {}", e);
+            e
+        })
         .ok()?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        if !err.trim().is_empty() {
+            eprintln!("[MediaProbe] osascript error: {}", err.trim());
+        }
+        return None;
+    }
     let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
     if raw.is_empty() {
         return None;
@@ -537,7 +548,8 @@ pub fn get_now_playing_cmd(app: AppHandle) -> Option<NowPlayingInfo> {
 /// Zero-overhead CoreAudio check: returns true if ANY app (YouTube, Instagram, Spotify,
 /// Apple Music, etc.) is actively playing audio through the default output device.
 #[tauri::command]
-pub fn is_system_audio_playing() -> bool {
+pub fn is_system_audio_playing(app: AppHandle) -> bool {
+    spawn_now_playing_probe(Some(app));
     if let Ok(g) = NOW_PLAYING_INFO.lock() {
         if let Some(ref info) = *g {
             if info.is_playing {
