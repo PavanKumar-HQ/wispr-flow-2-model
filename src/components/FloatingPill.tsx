@@ -422,7 +422,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
           <>
             {/* Left: Hub Trigger */}
             {/* Middle: Source Pill + Track Name */}
-            <div className="flex-1 min-w-0 flex items-center justify-between gap-1.5 px-1 font-sans">
+            <div className="flex-1 min-w-0 max-w-[205px] overflow-hidden flex items-center justify-between gap-1.5 px-1 font-sans">
               <div
                 className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden"
                 title={`${nowPlaying.title} • ${nowPlaying.source}`}
@@ -438,7 +438,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 >
                   {nowPlaying.source}
                 </span>
-                <span className="text-[11px] font-semibold text-charcoal/90 truncate tracking-tight">
+                <span className="text-[11px] font-semibold text-charcoal/90 truncate tracking-tight min-w-0 flex-1">
                   {nowPlaying.title}
                 </span>
               </div>

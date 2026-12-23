@@ -80,6 +80,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
   const [displayPos, setDisplayPos] = useState<number>(0);
   const [isSeeking, setIsSeeking] = useState<boolean>(false);
   const [isSystemAudioPlaying, setIsSystemAudioPlaying] = useState<boolean>(false);
+  const manualToggleUntilRef = React.useRef<number>(0);
 
   const formatDuration = (secs: number) => {
     const s = Math.max(0, Math.floor(secs));
@@ -109,7 +110,9 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
         .catch(() => {});
       safeInvoke<boolean>('is_system_audio_playing')
         .then((playing) => {
-          if (!cancelled) setIsSystemAudioPlaying(Boolean(playing));
+          if (!cancelled && Date.now() >= manualToggleUntilRef.current) {
+            setIsSystemAudioPlaying(Boolean(playing));
+          }
         })
         .catch(() => {});
     };
@@ -123,7 +126,10 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
     };
   }, []);
 
-  const isPlaying = isSystemAudioPlaying;
+  const isPlaying =
+    typeof nowPlaying?.is_playing === 'boolean' && Date.now() < manualToggleUntilRef.current
+      ? nowPlaying.is_playing
+      : isSystemAudioPlaying;
 
   useEffect(() => {
     if (!isSeeking) {
@@ -150,6 +156,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
     try {
       if (action === 'mute') setIsMuted((m) => !m);
       if (action === 'playpause') {
+        manualToggleUntilRef.current = Date.now() + 3000;
         setNowPlaying((prev) => (prev ? { ...prev, is_playing: !prev.is_playing } : prev));
         setIsSystemAudioPlaying((prev) => !prev);
       }
@@ -164,7 +171,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
   return (
     <div
       data-tauri-no-drag
-      className="relative rounded-2xl overflow-hidden min-h-[168px] flex flex-col justify-between p-3.5 text-white shadow-md border border-cyan-300/30 select-none"
+      className="relative rounded-2xl overflow-hidden min-h-[144px] flex flex-col justify-between p-3 text-white shadow-md border border-cyan-300/30 select-none"
       style={{
         background: nowPlaying?.artwork_url
           ? '#072229'
@@ -229,7 +236,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
       </div>
 
       <div
-        className="relative z-10 mt-4 px-3 py-2.5 rounded-xl space-y-2 shadow-lg"
+        className="relative z-10 mt-3 px-3 py-2 rounded-xl space-y-1.5 shadow-lg"
         style={{
           backgroundColor: 'rgba(8, 22, 26, 0.66)',
           backdropFilter: 'blur(18px) saturate(165%)',
