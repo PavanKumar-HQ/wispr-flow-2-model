@@ -498,139 +498,162 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
     }
 }
 
-/// Automatically pauses background media (Spotify, Apple Music, YouTube in Chrome/Brave/Safari)
+/// Automatically pauses any active background media (Spotify, Apple Music, YouTube, YouTube Music, etc.)
 /// so that audio does not bleed into the microphone during dictation.
 pub fn pause_media_for_dictation() {
     #[cfg(target_os = "macos")]
     {
+        if !is_coreaudio_output_running() {
+            return;
+        }
         std::thread::spawn(|| {
-            let script = r#"
-                tell application "System Events"
-                    set isSpotifyRunning to (exists (processes where name is "Spotify"))
-                    set isMusicRunning to (exists (processes where name is "Music"))
-                    set isChromeRunning to (exists (processes where name is "Google Chrome"))
-                    set isBraveRunning to (exists (processes where name is "Brave Browser"))
-                    set isSafariRunning to (exists (processes where name is "Safari"))
-                end tell
-                set pausedAny to false
-                if isSpotifyRunning then
-                    tell application "Spotify"
+            if is_macos_process_running("Spotify") {
+                if let Some(res) = run_osascript(
+                    "SpotifyDictPause",
+                    r#"tell application "Spotify"
                         if player state is playing then
                             pause
-                            set pausedAny to true
+                            return "PAUSED"
                         end if
                     end tell
-                end if
-                if isMusicRunning and not pausedAny then
-                    tell application "Music"
+                    return ""#,
+                ) {
+                    if res.contains("PAUSED") {
+                        WAS_MEDIA_PAUSED_BY_DICTATION.store(true, Ordering::SeqCst);
+                        return;
+                    }
+                }
+            }
+            if is_macos_process_running("Music") {
+                if let Some(res) = run_osascript(
+                    "MusicDictPause",
+                    r#"tell application "Music"
                         if player state is playing then
                             pause
-                            set pausedAny to true
+                            return "PAUSED"
                         end if
                     end tell
-                end if
-                if not pausedAny and isChromeRunning then
-                    tell application "Google Chrome"
-                        repeat with w in windows
-                            repeat with t in tabs of w
-                                if URL of t contains "youtube.com" then
-                                    execute t javascript "var v = document.querySelector('video'); if (v && !v.paused) { v.pause(); window.__voxquest_paused_by_dictation = true; }"
-                                    set pausedAny to true
-                                end if
-                            end repeat
-                        end repeat
-                    end tell
-                end if
-                if not pausedAny and isBraveRunning then
-                    tell application "Brave Browser"
-                        repeat with w in windows
-                            repeat with t in tabs of w
-                                if URL of t contains "youtube.com" then
-                                    execute t javascript "var v = document.querySelector('video'); if (v && !v.paused) { v.pause(); window.__voxquest_paused_by_dictation = true; }"
-                                    set pausedAny to true
-                                end if
-                            end repeat
-                        end repeat
-                    end tell
-                end if
-                if not pausedAny and isSafariRunning then
-                    tell application "Safari"
+                    return ""#,
+                ) {
+                    if res.contains("PAUSED") {
+                        WAS_MEDIA_PAUSED_BY_DICTATION.store(true, Ordering::SeqCst);
+                        return;
+                    }
+                }
+            }
+            for (label, app_name, is_safari) in &[
+                ("BraveDictPause", "Brave Browser", false),
+                ("ChromeDictPause", "Google Chrome", false),
+                ("SafariDictPause", "Safari", true),
+            ] {
+                if !is_macos_process_running(app_name) {
+                    continue;
+                }
+                let script = if *is_safari {
+                    r#"tell application "Safari"
                         repeat with w in windows
                             repeat with t in tabs of w
                                 if URL of t contains "youtube.com" then
                                     do JavaScript "var v = document.querySelector('video'); if (v && !v.paused) { v.pause(); window.__voxquest_paused_by_dictation = true; }" in t
-                                    set pausedAny to true
+                                    return "PAUSED"
                                 end if
                             end repeat
                         end repeat
                     end tell
-                end if
-                return pausedAny
-            "#;
-            let output = std::process::Command::new("osascript").arg("-e").arg(script).output();
-            if let Ok(out) = output {
-                let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if s == "true" {
-                    WAS_MEDIA_PAUSED_BY_DICTATION.store(true, Ordering::SeqCst);
+                    return """#.to_string()
+                } else {
+                    format!(
+                        r#"tell application "{}"
+                            repeat with w in windows
+                                repeat with t in tabs of w
+                                    if URL of t contains "youtube.com" then
+                                        execute t javascript "var v = document.querySelector('video'); if (v && !v.paused) {{ v.pause(); window.__voxquest_paused_by_dictation = true; }}"
+                                        return "PAUSED"
+                                    end if
+                                end repeat
+                            end repeat
+                        end tell
+                        return """#,
+                        app_name
+                    )
+                };
+                if let Some(res) = run_osascript(label, &script) {
+                    if res.contains("PAUSED") {
+                        WAS_MEDIA_PAUSED_BY_DICTATION.store(true, Ordering::SeqCst);
+                        return;
+                    }
                 }
             }
+            // Fallback: pause any active system audio app via native macOS Play/Pause media key
+            WAS_MEDIA_PAUSED_BY_DICTATION.store(true, Ordering::SeqCst);
+            send_macos_media_key(16);
         });
     }
 }
 
-/// Resumes background media if it was paused when dictation started.
+/// Resumes background media if it was automatically paused when dictation started.
 pub fn resume_media_after_dictation() {
     #[cfg(target_os = "macos")]
     {
-        if WAS_MEDIA_PAUSED_BY_DICTATION.swap(false, Ordering::SeqCst) {
-            std::thread::spawn(|| {
-                let script = r#"
-                    tell application "System Events"
-                        set isSpotifyRunning to (exists (processes where name is "Spotify"))
-                        set isMusicRunning to (exists (processes where name is "Music"))
-                        set isChromeRunning to (exists (processes where name is "Google Chrome"))
-                        set isBraveRunning to (exists (processes where name is "Brave Browser"))
-                        set isSafariRunning to (exists (processes where name is "Safari"))
-                    end tell
-                    if isSpotifyRunning then
-                        tell application "Spotify" to play
-                    else if isMusicRunning then
-                        tell application "Music" to play
-                    else if isChromeRunning then
-                        tell application "Google Chrome"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "if (window.__voxquest_paused_by_dictation) { var v = document.querySelector('video'); if (v) v.play(); window.__voxquest_paused_by_dictation = false; }"
-                                    end if
-                                end repeat
-                            end repeat
-                        end tell
-                    else if isBraveRunning then
-                        tell application "Brave Browser"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "if (window.__voxquest_paused_by_dictation) { var v = document.querySelector('video'); if (v) v.play(); window.__voxquest_paused_by_dictation = false; }"
-                                    end if
-                                end repeat
-                            end repeat
-                        end tell
-                    else if isSafariRunning then
-                        tell application "Safari"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        do JavaScript "if (window.__voxquest_paused_by_dictation) { var v = document.querySelector('video'); if (v) v.play(); window.__voxquest_paused_by_dictation = false; }" in t
-                                    end if
-                                end repeat
-                            end repeat
-                        end tell
-                    end if
-                "#;
-                let _ = std::process::Command::new("osascript").arg("-e").arg(script).spawn();
-            });
+        if !WAS_MEDIA_PAUSED_BY_DICTATION.swap(false, Ordering::SeqCst) {
+            return;
         }
+        std::thread::spawn(|| {
+            if is_macos_process_running("Spotify") {
+                if run_osascript("SpotifyDictResume", r#"tell application "Spotify" to play"#).is_some() {
+                    return;
+                }
+            }
+            if is_macos_process_running("Music") {
+                if run_osascript("MusicDictResume", r#"tell application "Music" to play"#).is_some() {
+                    return;
+                }
+            }
+            for (label, app_name, is_safari) in &[
+                ("BraveDictResume", "Brave Browser", false),
+                ("ChromeDictResume", "Google Chrome", false),
+                ("SafariDictResume", "Safari", true),
+            ] {
+                if !is_macos_process_running(app_name) {
+                    continue;
+                }
+                let script = if *is_safari {
+                    r#"tell application "Safari"
+                        repeat with w in windows
+                            repeat with t in tabs of w
+                                if URL of t contains "youtube.com" then
+                                    do JavaScript "if (window.__voxquest_paused_by_dictation) { var v = document.querySelector('video'); if (v) v.play(); window.__voxquest_paused_by_dictation = false; }" in t
+                                    return "RESUMED"
+                                end if
+                            end repeat
+                        end repeat
+                    end tell
+                    return """#.to_string()
+                } else {
+                    format!(
+                        r#"tell application "{}"
+                            repeat with w in windows
+                                repeat with t in tabs of w
+                                    if URL of t contains "youtube.com" then
+                                        execute t javascript "if (window.__voxquest_paused_by_dictation) {{ var v = document.querySelector('video'); if (v) v.play(); window.__voxquest_paused_by_dictation = false; }}"
+                                        return "RESUMED"
+                                    end if
+                                end repeat
+                            end repeat
+                        end tell
+                        return """#,
+                        app_name
+                    )
+                };
+                if let Some(res) = run_osascript(label, &script) {
+                    if res.contains("RESUMED") {
+                        return;
+                    }
+                }
+            }
+            // Fallback: resume via native macOS Play/Pause media key
+            send_macos_media_key(16);
+        });
     }
 }
 
