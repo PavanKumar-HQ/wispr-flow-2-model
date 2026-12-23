@@ -7,6 +7,8 @@ export interface Commitment {
   timeStr: string;
   dayKey?: string;
   startMinutes?: number;
+  startAtMs?: number;
+  createdAtMs?: number;
 }
 
 export function getLocalDayKey(dayOffset = 0): string {
@@ -47,13 +49,29 @@ export function getCommitmentWindow(c: Commitment): { dayKey: string; start: num
 }
 
 export function isCommitmentExpired(c: Commitment, now: Date = new Date()): boolean {
+  const nowMs = now.getTime();
+  const durMs = Math.max(1, c.durationMins || 30) * 60000;
+
+  if (typeof c.startAtMs === 'number' && c.startAtMs > 0) {
+    return c.startAtMs + durMs <= nowMs;
+  }
+
   const win = getCommitmentWindow(c);
-  if (!win) return false;
-  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  if (win.dayKey < todayKey) return true;
-  if (win.dayKey > todayKey) return false;
-  const nowMins = now.getHours() * 60 + now.getMinutes();
-  return win.end <= nowMins;
+  if (win) {
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (win.dayKey < todayKey) return true;
+    if (win.dayKey > todayKey) return false;
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    return win.end <= nowMins;
+  }
+
+  // Fallback for untimed rows like "Scheduled" (no clock time): expire after createdAtMs + duration
+  if (typeof c.createdAtMs === 'number' && c.createdAtMs > 0) {
+    return c.createdAtMs + durMs <= nowMs;
+  }
+
+  // Last resort: if timeStr is literally "Scheduled" with no parseable time or timestamp, treat as stale
+  return c.timeStr.trim().toLowerCase() === 'scheduled';
 }
 
 export function findScheduleConflicts(

@@ -25,6 +25,7 @@ export const ScheduleWidget: React.FC = () => {
     const d = new Date(Date.now() + 30 * 60000);
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   });
+  const [selectedDayKey, setSelectedDayKey] = useState<string>(() => getLocalDayKey(0));
   const [urlInput, setUrlInput] = useState<string>('');
   const [slotPreviewTime, setSlotPreviewTime] = useState<string>('');
   const [showKeywords, setShowKeywords] = useState<boolean>(false);
@@ -49,13 +50,13 @@ export const ScheduleWidget: React.FC = () => {
     title: c.title,
     platform: c.platform,
     meeting_url: c.url ?? null,
-    start_at_ms: null,
+    start_at_ms: c.startAtMs ?? null,
     duration_mins: c.durationMins,
     day_key: c.dayKey ?? null,
     time_str: c.timeStr ?? null,
     status: 'scheduled',
     source: 'voxquest_ui',
-    created_at_ms: Date.now(),
+    created_at_ms: c.createdAtMs ?? Date.now(),
     updated_at_ms: Date.now(),
     deleted_at_ms: null,
   });
@@ -78,16 +79,26 @@ export const ScheduleWidget: React.FC = () => {
       listCommitmentsFromSqlite()
         .then((rows) => {
           if (!Array.isArray(rows)) return;
-          const mapped: Commitment[] = rows.map((r) => ({
-            id: r.id,
-            title: r.title,
-            platform: (r.platform === 'Zoom' || r.platform === 'Focus Slot' ? r.platform : 'Google Meet') as Commitment['platform'],
-            url: r.meeting_url ?? '',
-            durationMins: r.duration_mins,
-            timeStr: r.time_str ?? 'Scheduled',
-            dayKey: r.day_key ?? undefined,
-            startMinutes: parseTimeToMinutes(r.time_str ?? '') ?? undefined,
-          }));
+          const mapped: Commitment[] = rows.map((r) => {
+            const rawTitle = r.title || '';
+            // Also recover time from title if time_str was saved without it
+            const parsedStart =
+              parseTimeToMinutes(r.time_str ?? '') ??
+              parseTimeToMinutes(rawTitle) ??
+              undefined;
+            return {
+              id: r.id,
+              title: rawTitle,
+              platform: (r.platform === 'Zoom' || r.platform === 'Focus Slot' ? r.platform : 'Google Meet') as Commitment['platform'],
+              url: r.meeting_url ?? '',
+              durationMins: r.duration_mins,
+              timeStr: r.time_str ?? 'Scheduled',
+              dayKey: r.day_key ?? undefined,
+              startMinutes: parsedStart,
+              startAtMs: r.start_at_ms ?? undefined,
+              createdAtMs: r.created_at_ms ?? undefined,
+            };
+          });
           setCommitments(pruneExpired(mapped));
         })
         .catch((e) => console.warn('SQLite commitments load failed:', e));
@@ -104,28 +115,77 @@ export const ScheduleWidget: React.FC = () => {
     };
   }, []);
 
+  const getDayLabel = (dayKey: string) => {
+    const today = getLocalDayKey(0);
+    const tomorrow = getLocalDayKey(1);
+    if (dayKey === today) return 'Today';
+    if (dayKey === tomorrow) return 'Tomorrow';
+    const [y, m, d] = dayKey.split('-').map(Number);
+    if (!y || !m || !d) return dayKey;
+    return new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  };
+
   useEffect(() => {
-    const target = new Date(Date.now() + selectedDuration * 60000);
-    setSlotPreviewTime(target.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-    setCustomClockTime(`${String(target.getHours()).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`);
-  }, [selectedDuration]);
+    if (scheduleMode === 'relative') {
+      const target = new Date(Date.now() + selectedDuration * 60000);
+      setSlotPreviewTime(target.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+      setCustomClockTime(`${String(target.getHours()).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`);
+      setSelectedDayKey(getLocalDayKey(target.getDate() === new Date().getDate() ? 0 : 1));
+    } else {
+      const [hStr, mStr] = customClockTime.split(':');
+      const h = parseInt(hStr, 10);
+      const m = parseInt(mStr, 10);
+      if (!Number.isNaN(h) && !Number.isNaN(m)) {
+        const [y, mo, d] = selectedDayKey.split('-').map(Number);
+        const dt = new Date(y, (mo || 1) - 1, d || 1, h, m, 0, 0);
+        const tLabel = dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        setSlotPreviewTime(`${getDayLabel(selectedDayKey)} • ${tLabel}`);
+      }
+    }
+  }, [scheduleMode, selectedDuration, customClockTime, selectedDayKey]);
 
   const handleSave = () => {
     if (!urlInput.trim()) return;
     const url = urlInput.trim();
     const isZoom = url.toLowerCase().includes('zoom');
     const now = new Date();
-    const startMinutes = now.getHours() * 60 + now.getMinutes();
-    const futureTime = formatMinutesToHHMM(startMinutes);
+
+    let dayKey: string;
+    let startMinutes: number;
+    let meetingStartMs: number;
+    let durationMins: number;
+
+    if (scheduleMode === 'exact') {
+      const [hStr, mStr] = customClockTime.split(':');
+      const h = parseInt(hStr, 10);
+      const m = parseInt(mStr, 10);
+      const [y, mo, d] = selectedDayKey.split('-').map(Number);
+      const target = new Date(y, (mo || 1) - 1, d || 1, Number.isNaN(h) ? now.getHours() : h, Number.isNaN(m) ? now.getMinutes() : m, 0, 0);
+      dayKey = selectedDayKey;
+      startMinutes = target.getHours() * 60 + target.getMinutes();
+      meetingStartMs = target.getTime();
+      durationMins = 30;
+    } else {
+      const target = new Date(now.getTime() + selectedDuration * 60000);
+      dayKey = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+      startMinutes = target.getHours() * 60 + target.getMinutes();
+      meetingStartMs = target.getTime();
+      durationMins = selectedDuration;
+    }
+
+    const hhmm = formatMinutesToHHMM(startMinutes);
+    const dayLabel = getDayLabel(dayKey);
     const newCommitment: Commitment = {
       id: Date.now().toString(),
       title: isZoom ? 'Zoom Meeting' : 'Google Meet Sync',
       platform: isZoom ? 'Zoom' : 'Google Meet',
       url,
-      durationMins: selectedDuration,
-      timeStr: `Today • ${futureTime}`,
-      dayKey: getLocalDayKey(0),
-      startMinutes: parseTimeToMinutes(futureTime) ?? startMinutes,
+      durationMins,
+      timeStr: `${dayLabel} • ${hhmm}`,
+      dayKey,
+      startMinutes,
+      startAtMs: meetingStartMs,
+      createdAtMs: now.getTime(),
     };
     const updated = [newCommitment, ...commitments];
     setCommitments(updated);
@@ -134,7 +194,6 @@ export const ScheduleWidget: React.FC = () => {
       console.warn('SQLite commitment upsert failed:', e)
     );
     // Automatically schedule a linked 15-minute-before native OS reminder in SQLite.
-    const meetingStartMs = Date.now() + selectedDuration * 60000;
     const remindAtMs = Math.max(Date.now() + 30000, meetingStartMs - 15 * 60000);
     upsertReminderInSqlite({
       id: `rem_for_${newCommitment.id}`,
@@ -324,28 +383,63 @@ export const ScheduleWidget: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <TimePicker
-              value={customClockTime}
-              onChange={(nextHHMM) => {
-                setCustomClockTime(nextHHMM);
-                const [hStr, mStr] = nextHHMM.split(':');
-                const h = parseInt(hStr, 10);
-                const m = parseInt(mStr, 10);
-                if (Number.isNaN(h) || Number.isNaN(m)) return;
-                const now = new Date();
-                const target = new Date(now);
-                target.setHours(h, m, 0, 0);
-                if (target.getTime() <= now.getTime()) {
-                  target.setDate(target.getDate() + 1);
-                }
-                const diffMins = Math.max(1, Math.min(1440, Math.round((target.getTime() - now.getTime()) / 60000)));
-                setSelectedDuration(diffMins);
-              }}
-            />
-            <span className="text-[11px] font-mono font-bold text-darkTeal dark:text-mint">
-              Starts {slotPreviewTime}
-            </span>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TimePicker
+                value={customClockTime}
+                onChange={(nextHHMM) => {
+                  setCustomClockTime(nextHHMM);
+                  const [hStr, mStr] = nextHHMM.split(':');
+                  const h = parseInt(hStr, 10);
+                  const m = parseInt(mStr, 10);
+                  if (Number.isNaN(h) || Number.isNaN(m)) return;
+                  const now = new Date();
+                  const todayTarget = new Date(now);
+                  todayTarget.setHours(h, m, 0, 0);
+                  // Auto-select Today if that AM/PM time is still ahead, or Tomorrow if it has already passed today.
+                  setSelectedDayKey(todayTarget.getTime() > now.getTime() ? getLocalDayKey(0) : getLocalDayKey(1));
+                }}
+              />
+              <span className="text-[11px] font-mono font-bold text-darkTeal dark:text-mint">
+                {slotPreviewTime}
+              </span>
+            </div>
+
+            {/* Day selector (auto-picked from AM/PM, and user-adjustable) */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setSelectedDayKey(getLocalDayKey(0))}
+                className={`px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-all ${
+                  selectedDayKey === getLocalDayKey(0)
+                    ? 'bg-darkTeal text-white border-darkTeal shadow-2xs'
+                    : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDayKey(getLocalDayKey(1))}
+                className={`px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-all ${
+                  selectedDayKey === getLocalDayKey(1)
+                    ? 'bg-darkTeal text-white border-darkTeal shadow-2xs'
+                    : 'bg-stone-50 dark:bg-darkTealCanvas text-charcoal/75 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50'
+                }`}
+              >
+                Tomorrow
+              </button>
+              <input
+                type="date"
+                min={getLocalDayKey(0)}
+                value={selectedDayKey}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDayKey(e.target.value);
+                }}
+                aria-label="Select commitment date"
+                className="px-2 py-1 rounded-lg border border-charcoal/20 dark:border-darkTealBorder bg-stone-50 dark:bg-darkTealCanvas text-[11px] font-mono font-bold text-darkTeal dark:text-cream focus:outline-none focus:border-darkTeal"
+              />
+            </div>
           </div>
         )}
       </div>
