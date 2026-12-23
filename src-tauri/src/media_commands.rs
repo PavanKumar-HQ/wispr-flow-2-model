@@ -303,7 +303,7 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                             set tTitle to title of t
                             set tTime to ""
                             try
-                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()"
+                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0)+'|||'+(v.paused?'0':'1'):'';})()"
                             end try
                             return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
                         end if
@@ -329,7 +329,7 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                             set tTitle to title of t
                             set tTime to ""
                             try
-                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()"
+                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0)+'|||'+(v.paused?'0':'1'):'';})()"
                             end try
                             return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
                         end if
@@ -355,7 +355,7 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                             set tTitle to name of t
                             set tTime to ""
                             try
-                                set tTime to do JavaScript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()" in t
+                                set tTime to do JavaScript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0)+'|||'+(v.paused?'0':'1'):'';})()" in t
                             end try
                             return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
                         end if
@@ -378,6 +378,11 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
     };
     let position_secs = parse_opt_secs(4);
     let duration_secs = parse_opt_secs(5).filter(|v| *v > 0.0);
+    let exact_is_playing = parts.get(6).and_then(|s| match s.trim() {
+        "1" => Some(true),
+        "0" => Some(false),
+        _ => None,
+    });
 
     let source = parts[0].trim();
     if source == "YouTube" {
@@ -399,7 +404,7 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
             "YouTube"
         };
         return Some(NowPlayingInfo {
-            is_playing: is_coreaudio_output_running(),
+            is_playing: exact_is_playing.unwrap_or_else(is_coreaudio_output_running),
             title,
             source: final_source.to_string(),
             artist: None,
