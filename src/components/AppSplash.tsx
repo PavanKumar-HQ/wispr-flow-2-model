@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { VoxQuestLogo } from './VoxQuestLogo';
 
+const LEFT_BARS = [14, 24, 34, 22];
+const RIGHT_BARS = [22, 34, 24, 14];
+
 /**
- * Clean orbital-arc launch splash (~1.8s total) centered on the smiling robot mark.
- * Smooth SVG stroke sweep (teal -> amber) draws around the logo as the app initializes.
+ * Dark-teal aurora launch reveal with dual reactive equalizer waveforms flanking
+ * the smiling VoxQuest robot mark — zero spinner rings, zero plain background.
  */
 export const AppSplash: React.FC = () => {
-  const [phase, setPhase] = useState<'enter' | 'fill' | 'fading' | 'done'>('enter');
+  const [phase, setPhase] = useState<'visible' | 'fading' | 'done'>('visible');
 
   useEffect(() => {
-    const fillTimer = requestAnimationFrame(() => setPhase('fill'));
-    const fadeTimer = setTimeout(() => setPhase('fading'), 1350);
-    const doneTimer = setTimeout(() => setPhase('done'), 1800);
+    const fadeTimer = setTimeout(() => setPhase('fading'), 1450);
+    const doneTimer = setTimeout(() => setPhase('done'), 1950);
     return () => {
-      cancelAnimationFrame(fillTimer);
       clearTimeout(fadeTimer);
       clearTimeout(doneTimer);
     };
@@ -21,73 +22,87 @@ export const AppSplash: React.FC = () => {
 
   if (phase === 'done') return null;
 
-  const r = 46;
-  const circumference = 2 * Math.PI * r;
-  const progressOffset = phase === 'enter' ? circumference : 0;
-
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-[200] flex flex-col items-center justify-center select-none"
+      className="fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden select-none"
       style={{
-        backgroundColor: '#DFDFD4',
-        backgroundImage:
-          'radial-gradient(560px 380px at 50% 44%, rgba(7, 81, 76, 0.12), transparent 68%), radial-gradient(400px 280px at 50% 58%, rgba(221, 164, 77, 0.12), transparent 70%)',
+        background: 'linear-gradient(145deg, #031F1D 0%, #063E3A 52%, #07514C 100%)',
         opacity: phase === 'fading' ? 0 : 1,
-        transform: phase === 'fading' ? 'scale(1.02)' : 'scale(1)',
-        transition: 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+        transform: phase === 'fading' ? 'translateY(-14px) scale(1.03)' : 'translateY(0) scale(1)',
+        transition: 'opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
         pointerEvents: phase === 'fading' ? 'none' : 'auto',
       }}
     >
-      <div className="flex flex-col items-center gap-4">
-        <div className="relative flex items-center justify-center w-28 h-28">
-          <svg
-            width="112"
-            height="112"
-            viewBox="0 0 112 112"
-            className="absolute inset-0 -rotate-90"
-          >
-            <defs>
-              <linearGradient id="vq-splash-arc" x1="0" y1="0" x2="112" y2="112" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#07514C" />
-                <stop offset="65%" stopColor="#1E8F86" />
-                <stop offset="100%" stopColor="#DDA44D" />
-              </linearGradient>
-            </defs>
-            {/* Subtle track */}
-            <circle
-              cx="56"
-              cy="56"
-              r={r}
-              fill="rgba(255,255,255,0.55)"
-              stroke="rgba(7, 81, 76, 0.12)"
-              strokeWidth="3"
-            />
-            {/* Smooth sweeping progress ring */}
-            <circle
-              cx="56"
-              cy="56"
-              r={r}
-              fill="none"
-              stroke="url(#vq-splash-arc)"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={progressOffset}
-              style={{
-                transition: 'stroke-dashoffset 1200ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            />
-          </svg>
+      {/* Drifting ambient aurora orbs */}
+      <div
+        className="pointer-events-none absolute -top-28 -left-24 w-[420px] h-[420px] rounded-full blur-[90px] vq-aurora-a"
+        style={{ background: 'radial-gradient(circle, rgba(44, 163, 153, 0.42) 0%, transparent 70%)' }}
+      />
+      <div
+        className="pointer-events-none absolute -bottom-32 -right-20 w-[460px] h-[460px] rounded-full blur-[100px] vq-aurora-b"
+        style={{ background: 'radial-gradient(circle, rgba(221, 164, 77, 0.30) 0%, transparent 70%)' }}
+      />
 
-          <div className="relative z-10 vq-splash-logo drop-shadow-[0_8px_18px_rgba(7,81,76,0.24)]">
-            <VoxQuestLogo size={60} />
+      {/* Fine diagonal sheen texture */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.06]"
+        style={{
+          backgroundImage:
+            'radial-gradient(rgba(255,255,255,0.9) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
+      />
+
+      {/* Center stage: Left EQ bars — Robot Logo — Right EQ bars */}
+      <div className="relative z-10 flex flex-col items-center gap-6">
+        <div className="flex items-center gap-5">
+          <div className="flex items-center gap-1.5 h-10">
+            {LEFT_BARS.map((h, i) => (
+              <span
+                key={`l-${i}`}
+                className="w-[3.5px] rounded-full vq-eq-bar"
+                style={{
+                  height: `${h}px`,
+                  background: 'linear-gradient(180deg, #6EE7B7 0%, #2CA399 100%)',
+                  animationDelay: `${i * 95}ms`,
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="vq-splash-logo drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)]">
+            <VoxQuestLogo size={76} />
+          </div>
+
+          <div className="flex items-center gap-1.5 h-10">
+            {RIGHT_BARS.map((h, i) => (
+              <span
+                key={`r-${i}`}
+                className="w-[3.5px] rounded-full vq-eq-bar"
+                style={{
+                  height: `${h}px`,
+                  background: 'linear-gradient(180deg, #F7C76C 0%, #DDA44D 100%)',
+                  animationDelay: `${(RIGHT_BARS.length - 1 - i) * 95}ms`,
+                }}
+              />
+            ))}
           </div>
         </div>
 
-        <span className="text-[15px] font-extrabold tracking-[0.28em] text-darkTeal pl-1 vq-splash-wordmark">
-          VOXQUEST
-        </span>
+        {/* Crisp wordmark */}
+        <div className="flex flex-col items-center gap-2 vq-splash-wordmark">
+          <span
+            className="text-xl font-extrabold tracking-[0.34em] pl-1"
+            style={{
+              background: 'linear-gradient(90deg, #FFFFFF 0%, #F7E8C6 55%, #DDA44D 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+            }}
+          >
+            VOXQUEST
+          </span>
+        </div>
       </div>
     </div>
   );
