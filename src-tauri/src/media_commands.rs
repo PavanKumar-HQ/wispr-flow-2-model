@@ -570,7 +570,15 @@ fn detect_active_audio_app_macos() -> Option<String> {
                     .unwrap_or(&path);
                 let lower = raw_name.to_lowercase();
                 if lower.contains("coreaudiod")
+                    || lower.contains("corespeechd")
                     || lower.contains("systemsound")
+                    || lower.contains("audiomxd")
+                    || lower.contains("audioaccessory")
+                    || lower.contains("callservices")
+                    || lower.contains("controlcenter")
+                    || lower.contains("avconference")
+                    || lower.contains("mediaremoted")
+                    || lower.contains("siri")
                     || lower.contains("voxquest")
                 {
                     continue;
@@ -781,9 +789,11 @@ pub fn pause_media_for_dictation() {
                     }
                 }
             }
-            // Fallback: pause any active system audio app via native macOS Play/Pause media key
-            WAS_MEDIA_PAUSED_BY_DICTATION.store(true, Ordering::SeqCst);
-            send_macos_media_key(16);
+            // Fallback: ONLY send Play/Pause media key if a REAL user app (not a macOS daemon like corespeechd) is outputting audio
+            if detect_active_audio_app_macos().is_some() {
+                WAS_MEDIA_PAUSED_BY_DICTATION.store(true, Ordering::SeqCst);
+                send_macos_media_key(16);
+            }
         });
     }
 }
