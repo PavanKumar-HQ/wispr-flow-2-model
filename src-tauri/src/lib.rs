@@ -444,7 +444,7 @@ pub fn run() {
                     WebviewUrl::App("index.html#pill".into())
                 )
                 .title("VoxQuest Status")
-                .inner_size(328.0, 54.0)
+                .inner_size(340.0, 60.0)
                 .decorations(false)
                 .always_on_top(true)
                 .transparent(true)
