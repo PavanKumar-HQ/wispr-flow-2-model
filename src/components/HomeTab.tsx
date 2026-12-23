@@ -154,18 +154,18 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   return (
     <div className="space-y-5 animate-fadeIn select-none w-full max-w-6xl mx-auto">
       {/* 1. Compact Single-Row Hero Card: Mascot + Greeting + Mode Toggle + Tap to Speak */}
-      <div className="bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder rounded-2xl px-5 py-4 shadow-sm relative overflow-hidden space-y-3">
+      <div className="bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder rounded-2xl px-5 py-3.5 shadow-sm relative overflow-hidden space-y-3">
         <div
           className="pointer-events-none absolute -top-20 -right-16 w-60 h-60 rounded-full blur-3xl"
           style={{ background: 'radial-gradient(circle, rgba(7, 81, 76, 0.08) 0%, rgba(221, 164, 77, 0.08) 45%, transparent 72%)' }}
         />
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {/* Left: Mascot + Greeting */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <VoxQuestLogo size={46} className="drop-shadow-[0_4px_10px_rgba(7,81,76,0.16)]" />
+          <div className="flex items-center gap-3 min-w-0">
+            <VoxQuestLogo size={42} className="drop-shadow-[0_4px_10px_rgba(7,81,76,0.16)]" />
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-darkTeal dark:text-white truncate leading-tight">
+              <h1 className="text-lg sm:text-[19px] font-extrabold tracking-tight text-darkTeal dark:text-white truncate leading-tight">
                 {greetingText}
               </h1>
               {isRecording && (
@@ -184,7 +184,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
 
           {/* Right: Activation Toggle + Primary CTA side-by-side */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
             <div className="flex items-center p-1 rounded-xl bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/12 dark:border-darkTealBorder shrink-0">
               <button
                 type="button"
