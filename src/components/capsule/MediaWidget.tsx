@@ -291,7 +291,6 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
           </div>
           <div className="flex items-center justify-between text-[9.5px] font-mono text-white/85 tabular-nums">
             <span>{nowPlaying?.duration_secs ? formatDuration(displayPos) : isPlaying ? 'LIVE' : '0:00'}</span>
-            <span>{nowPlaying?.duration_secs ? formatDuration(nowPlaying.duration_secs) : '--:--'}</span>
           </div>
         </div>
 

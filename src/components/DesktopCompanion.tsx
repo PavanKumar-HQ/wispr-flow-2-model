@@ -723,7 +723,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                 )}
                 <span className="truncate">
                   {nowPlaying?.duration_secs
-                    ? `${formatMediaTime(displayPos)} / ${formatMediaTime(nowPlaying.duration_secs)}`
+                    ? formatMediaTime(displayPos)
                     : nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
                 </span>
               </div>
