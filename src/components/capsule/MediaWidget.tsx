@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Play,
+  Pause,
   SkipForward,
   SkipBack,
   VolumeX,
@@ -8,7 +9,8 @@ import {
   Search,
   Music,
 } from 'lucide-react';
-import { safeInvoke } from '../../lib/ipc';
+import { safeInvoke, safeListen } from '../../lib/ipc';
+import { NowPlayingInfo } from '../../types';
 
 type MusicService = 'spotify' | 'apple_music' | 'youtube_music' | 'youtube';
 
@@ -84,6 +86,41 @@ export const MediaWidget: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
+  const [isSystemAudioPlaying, setIsSystemAudioPlaying] = useState<boolean>(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    safeInvoke<NowPlayingInfo | null>('get_now_playing_cmd').then((info) => {
+      if (!cancelled && info) setNowPlaying(info);
+    });
+
+    safeListen<NowPlayingInfo | null>('now-playing-changed', (e) => {
+      if (!cancelled) setNowPlaying(e.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    const checkAudio = () => {
+      if (cancelled || document.hidden) return;
+      safeInvoke<boolean>('is_system_audio_playing')
+        .then((playing) => {
+          if (!cancelled) setIsSystemAudioPlaying(Boolean(playing));
+        })
+        .catch(() => {});
+    };
+    checkAudio();
+    const timer = setInterval(checkAudio, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      if (unlisten) unlisten();
+    };
+  }, []);
+
+  const isPlaying = Boolean(nowPlaying?.is_playing || isSystemAudioPlaying);
 
   const handleSelectService = (service: MusicService) => {
     setSelectedService(service);
@@ -136,59 +173,86 @@ export const MediaWidget: React.FC = () => {
         </div>
       )}
 
-      {/* Header Bar: Music Controller & Service Picker */}
-      <div className="space-y-2 pb-2 border-b border-charcoal/10 dark:border-darkTealBorder">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-xl bg-darkTeal text-white shrink-0 shadow-xs">
-              <Music className="w-4 h-4" />
+      {/* Frosted Now Playing Artwork Banner (zero video decoding, real track state) */}
+      <div
+        className="relative rounded-2xl overflow-hidden min-h-[146px] flex flex-col justify-between p-3.5 text-white shadow-md border border-white/20"
+        style={{
+          background:
+            'radial-gradient(120% 100% at 15% 15%, rgba(221, 164, 77, 0.42) 0%, transparent 55%), radial-gradient(110% 100% at 88% 82%, rgba(44, 163, 153, 0.55) 0%, transparent 58%), linear-gradient(145deg, #0B3A37 0%, #062927 55%, #16242E 100%)',
+        }}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/30 backdrop-blur-md border border-white/15 text-amber">
+              <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-emerald-400 animate-pulse' : 'bg-white/50'}`} />
+              <span>{isPlaying ? 'Now Playing' : 'Idle'}</span>
+              {nowPlaying?.source && (
+                <span className="text-white/75">· {nowPlaying.source}</span>
+              )}
             </div>
-            <div>
-              <div className="text-xs font-bold text-charcoal dark:text-cream">Music & Flow Audio</div>
-              <div className="text-[10px] text-charcoal/50 dark:text-sage/70">Universal playback & stream controller</div>
+            <div className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate mt-2 drop-shadow-xs">
+              {nowPlaying?.title || (isPlaying ? 'System Audio Playing' : 'No track playing')}
             </div>
           </div>
+          <div className="w-9 h-9 rounded-xl bg-white/12 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0">
+            <Music className="w-4 h-4 text-amber" />
+          </div>
+        </div>
 
-          {/* Quick Floating Playback Controls (Play/Pause, Next, Prev, Mute) */}
-          <div className="flex items-center gap-1 bg-stone-100 dark:bg-darkTealCanvas p-1 rounded-xl border border-charcoal/15 dark:border-darkTealBorder shadow-2xs">
+        {/* Floating frosted glass control bar (inspired by reference) */}
+        <div
+          className="mt-4 px-3 py-2 rounded-xl flex items-center justify-between gap-2 shadow-lg"
+          style={{
+            backgroundColor: 'rgba(12, 18, 20, 0.62)',
+            backdropFilter: 'blur(18px) saturate(160%)',
+            WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
+          }}
+        >
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => handleMediaControl('previous')}
-              className="p-1 rounded-lg text-charcoal/70 dark:text-cream hover:text-charcoal hover:bg-white dark:hover:bg-darkTealElevated active:scale-90 transition-all cursor-pointer"
+              className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-all cursor-pointer"
               title="Previous Track"
             >
-              <SkipBack className="w-3.5 h-3.5" />
+              <SkipBack className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => handleMediaControl('playpause')}
-              className="p-1 px-1.5 rounded-lg bg-darkTeal dark:bg-[#0D6E67] text-white hover:bg-darkTeal/90 active:scale-90 transition-all shadow-2xs cursor-pointer"
-              title="Play / Pause"
+              className="w-8 h-8 rounded-lg bg-white text-[#073B37] hover:bg-amber hover:text-charcoal flex items-center justify-center active:scale-90 transition-all shadow-sm cursor-pointer"
+              title={isPlaying ? 'Pause' : 'Play'}
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
+              {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
             </button>
             <button
               type="button"
               onClick={() => handleMediaControl('next')}
-              className="p-1 rounded-lg text-charcoal/70 dark:text-cream hover:text-charcoal hover:bg-white dark:hover:bg-darkTealElevated active:scale-90 transition-all cursor-pointer"
+              className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-all cursor-pointer"
               title="Next Track"
             >
-              <SkipForward className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleMediaControl('mute')}
-              className={`p-1 rounded-lg transition-all cursor-pointer ${
-                isMuted
-                  ? 'bg-terracotta text-white'
-                  : 'text-charcoal/70 dark:text-cream hover:text-charcoal hover:bg-white dark:hover:bg-darkTealElevated'
-              }`}
-              title="Toggle System Mute"
-            >
-              {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              <SkipForward className="w-4 h-4" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => handleMediaControl('mute')}
+            className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              isMuted
+                ? 'bg-terracotta text-white'
+                : 'text-white/80 hover:text-white hover:bg-white/12'
+            }`}
+            title={isMuted ? 'Unmute System Audio' : 'Mute System Audio'}
+          >
+            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
         </div>
+      </div>
+
+      {/* Header Bar: Service Picker */}
+      <div className="space-y-2 pb-2 border-b border-charcoal/10 dark:border-darkTealBorder">
 
         {/* Destination Service Selector Tabs: Spotify, Apple Music, YouTube Music, YouTube */}
         <div className="grid grid-cols-4 gap-1 pt-1">
