@@ -318,9 +318,16 @@ pub fn get_companion_gaze(app: AppHandle) -> (i8, i8, i32, i32) {
     let ly = (cursor.y - pos.y as f64) / scale;
     let logical_w = size.width as f64 / scale;
     let logical_h = size.height as f64 / scale;
-    // Keep both the full top music pill and VoxBot body clickable (never clip clicks to the window behind)
-    let in_pill = lx >= 2.0 && lx <= logical_w - 2.0 && ly >= 2.0 && ly <= 68.0;
-    let in_robot = lx >= 6.0 && lx <= logical_w - 6.0 && ly >= 14.0 && ly <= logical_h - 4.0;
+    let has_music_pill = crate::media_commands::NOW_PLAYING_INFO
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|i| !i.title.is_empty()))
+        .unwrap_or(false);
+    // Only capture clicks inside the top pill when a music pill is actually visible;
+    // otherwise keep a tight silhouette around the centered robot so nearby buttons stay clickable.
+    let cx = logical_w * 0.5;
+    let in_pill = has_music_pill && lx >= 2.0 && lx <= logical_w - 2.0 && ly >= 2.0 && ly <= 64.0;
+    let in_robot = lx >= cx - 56.0 && lx <= cx + 56.0 && ly >= logical_h - 134.0 && ly <= logical_h - 4.0;
     let should_ignore = !(in_pill || in_robot);
     if COMPANION_IGNORE_CURSOR.swap(should_ignore, Ordering::SeqCst) != should_ignore {
         let _ = w.set_ignore_cursor_events(should_ignore);
