@@ -185,7 +185,7 @@ impl Default for AppSettings {
             enable_wake_word: false,
             wake_word_name: "Hey Vox".to_string(),
             assistant_greeting: "I'm at your service! Listening...".to_string(),
-            user_name: String::new(),
+            user_name: detect_system_first_name(),
         }
     }
 }
@@ -197,9 +197,38 @@ pub fn get_settings_path() -> PathBuf {
     dir.join("settings.json")
 }
 
+fn detect_system_first_name() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(out) = Command::new("/usr/bin/id").arg("-F").output() {
+            if out.status.success() {
+                let full = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if let Some(first) = full.split_whitespace().next() {
+                    if !first.is_empty() {
+                        return first.to_string();
+                    }
+                }
+            }
+        }
+    }
+    if let Ok(u) = std::env::var("USER").or_else(|_| std::env::var("USERNAME")) {
+        let trimmed = u.trim();
+        if !trimmed.is_empty() {
+            let mut chars = trimmed.chars();
+            if let Some(c) = chars.next() {
+                return c.to_uppercase().collect::<String>() + chars.as_str();
+            }
+        }
+    }
+    String::new()
+}
+
 pub fn load_settings_with_store(path: &Path, store: &dyn SecretStore) -> AppSettings {
     let mut settings = if let Ok(content) = fs::read_to_string(path) {
         if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&content) {
+            if parsed.user_name.trim().is_empty() {
+                parsed.user_name = detect_system_first_name();
+            }
             // Ensure destination sync is enabled with a battery-friendly observation window (max 12s)
             parsed.enable_destination_sync = true;
             if parsed.destination_sync_duration_secs > 12 {

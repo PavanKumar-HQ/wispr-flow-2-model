@@ -41,11 +41,11 @@ interface HomeTabProps {
 
 function getTimeGreeting(): string {
   const hour = new Date().getHours();
-  if (hour < 5) return 'Good night';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  if (hour < 21) return 'Good evening';
-  return 'Good night';
+  if (hour < 5) return 'Good Night';
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  if (hour < 21) return 'Good Evening';
+  return 'Good Night';
 }
 
 export const HomeTab: React.FC<HomeTabProps> = ({
@@ -153,32 +153,26 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
   return (
     <div className="space-y-5 animate-fadeIn select-none w-full max-w-6xl mx-auto">
-      {/* 1. Unified Hero Banner: Greeting + Mascot + Status + Dictation CTA + Activation Mode */}
-      <div
-        className="text-cream rounded-2xl p-5 sm:p-6 shadow-lg relative overflow-hidden space-y-5"
-        style={{
-          background: 'linear-gradient(135deg, #095C56 0%, #07514C 52%, #043834 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.14)',
-        }}
-      >
+      {/* 1. Unified Clean Light Hero Card: Greeting + Mascot + Status + Dictation CTA + Activation Mode */}
+      <div className="bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder rounded-2xl p-5 sm:p-6 shadow-sm relative overflow-hidden space-y-5">
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(221, 164, 77, 0.18) 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, rgba(7, 81, 76, 0.08) 0%, rgba(221, 164, 77, 0.08) 45%, transparent 72%)' }}
         />
 
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <div className="shrink-0">
-              <VoxQuestLogo size={54} className="drop-shadow-[0_8px_16px_rgba(0,0,0,0.3)]" />
+              <VoxQuestLogo size={54} className="drop-shadow-[0_6px_14px_rgba(7,81,76,0.16)]" />
             </div>
             <div className="min-w-0 space-y-1">
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate leading-tight">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-darkTeal dark:text-white truncate leading-tight">
                 {greetingText}
               </h1>
-              <p className="text-xs text-cream/85 font-sans leading-relaxed flex flex-wrap items-center gap-1.5">
+              <p className="text-xs text-charcoal/70 dark:text-cream/80 font-sans leading-relaxed flex flex-wrap items-center gap-1.5">
                 {isRecording ? (
                   <>
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta/25 text-[#FFB49A] border border-terracotta/40">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta/12 text-terracotta border border-terracotta/30">
                       <span className="w-1.5 h-1.5 rounded-full bg-terracotta animate-ping" />
                       Listening
                     </span>
@@ -186,7 +180,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   </>
                 ) : isTranscribing ? (
                   <>
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber/20 text-amber border border-amber/35">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber/20 text-charcoal border border-amber/40">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" />
                       Processing
                     </span>
@@ -194,25 +188,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   </>
                 ) : (
                   <>
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                      style={{
-                        backgroundColor: 'rgba(52, 211, 153, 0.14)',
-                        color: '#6EE7B7',
-                        border: '1px solid rgba(52, 211, 153, 0.28)',
-                      }}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                       Ready
                     </span>
                     <span>Press</span>
-                    <kbd
-                      className="px-1.5 py-0.5 rounded font-mono text-[11px] font-bold text-amber"
-                      style={{
-                        backgroundColor: 'rgba(0, 0, 0, 0.28)',
-                        border: '1px solid rgba(255, 255, 255, 0.18)',
-                      }}
-                    >
+                    <kbd className="px-1.5 py-0.5 rounded bg-stone-100 border border-charcoal/15 font-mono text-[11px] font-bold text-darkTeal shadow-2xs">
                       {formatShortcut(shortcut)}
                     </kbd>
                     <span>anywhere or tap to dictate.</span>
@@ -225,12 +206,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           {/* Main Action Button */}
           <button
             onClick={onToggleDictation}
-            className={`tactile-btn w-full sm:w-auto justify-center px-6 py-3.5 text-xs font-bold transition-all shadow-md active:scale-95 shrink-0 ${
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 shrink-0 cursor-pointer border ${
               isRecording
-                ? 'tactile-btn-danger animate-pulse'
+                ? 'bg-terracotta text-white border-terracotta animate-pulse'
                 : isTranscribing
-                ? 'tactile-btn-primary opacity-90 cursor-wait'
-                : 'tactile-btn-primary'
+                ? 'bg-amber text-charcoal border-amber/80 cursor-wait'
+                : 'bg-darkTeal hover:bg-[#0B6660] text-white border-darkTeal'
             }`}
           >
             {isRecording ? (
@@ -251,7 +232,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               </>
             ) : (
               <>
-                <Mic className="w-4 h-4 text-charcoal fill-charcoal/20" />
+                <Mic className="w-4 h-4 text-amber" />
                 <span>Tap to Speak</span>
               </>
             )}
@@ -260,17 +241,11 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
         {/* Proactive Adaptive Model Shifting Suggestion */}
         {session.technical_suggestion && (
-          <div
-            className="relative rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fadeIn"
-            style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.24)',
-              border: '1px solid rgba(221, 164, 77, 0.35)',
-            }}
-          >
+          <div className="relative bg-amber/12 border border-amber/40 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fadeIn">
             <div className="flex items-start gap-2.5">
-              <Gauge className="w-4 h-4 text-amber shrink-0 mt-0.5" />
-              <div className="text-xs text-cream">
-                <span className="font-bold text-amber mr-1.5">Adaptive Mode:</span>
+              <Gauge className="w-4 h-4 text-darkTeal shrink-0 mt-0.5" />
+              <div className="text-xs text-charcoal">
+                <span className="font-bold text-darkTeal mr-1.5">Adaptive Mode:</span>
                 {session.technical_suggestion}
               </div>
             </div>
@@ -281,7 +256,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   const targetProfile = session.technical_suggestion?.includes('Developer') ? 'developer' : 'balanced';
                   await safeInvoke('switch_speech_profile', { profile: targetProfile });
                 }}
-                className="px-3 py-1 rounded-lg bg-amber text-charcoal text-[11px] font-bold cursor-pointer"
+                className="px-3 py-1 rounded-lg bg-darkTeal text-white text-[11px] font-bold cursor-pointer"
               >
                 Switch
               </button>
@@ -290,7 +265,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 onClick={async () => {
                   await safeInvoke('dismiss_technical_suggestion');
                 }}
-                className="px-2.5 py-1 rounded-lg bg-white/10 text-cream text-[11px] font-bold cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-white border border-charcoal/15 text-charcoal text-[11px] font-bold cursor-pointer"
               >
                 Dismiss
               </button>
@@ -299,29 +274,20 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         )}
 
         {/* Activation Mode Selector: Push-to-Talk vs Toggle */}
-        <div
-          className="relative pt-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"
-          style={{ borderTop: '1px solid rgba(255, 255, 255, 0.12)' }}
-        >
-          <div className="flex items-center gap-2 text-cream/80 text-[11px]">
-            <span className="font-bold text-amber">Activation:</span>
+        <div className="relative pt-3.5 border-t border-charcoal/10 dark:border-darkTealBorder flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-charcoal/65 dark:text-sage text-[11px]">
+            <span className="font-bold text-darkTeal dark:text-amber">Activation:</span>
             <span>{interactionMode === 'push_to_talk' ? 'Hold shortcut while speaking, release to paste' : 'Tap shortcut once to speak hands-free, tap again to paste'}</span>
           </div>
 
-          <div
-            className="flex items-center p-1 rounded-xl shrink-0"
-            style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.28)',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-            }}
-          >
+          <div className="flex items-center p-1 rounded-xl bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/12 dark:border-darkTealBorder shrink-0">
             <button
               type="button"
               onClick={() => onUpdateInteractionMode && onUpdateInteractionMode('push_to_talk')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 interactionMode === 'push_to_talk'
-                  ? 'bg-amber text-charcoal shadow-sm'
-                  : 'text-cream/75 hover:text-white hover:bg-white/10'
+                  ? 'bg-darkTeal text-white shadow-xs'
+                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
               }`}
               title="Hold key to talk, release key to paste"
             >
@@ -333,8 +299,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               onClick={() => onUpdateInteractionMode && onUpdateInteractionMode('toggle')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 interactionMode !== 'push_to_talk'
-                  ? 'bg-amber text-charcoal shadow-sm'
-                  : 'text-cream/75 hover:text-white hover:bg-white/10'
+                  ? 'bg-darkTeal text-white shadow-xs'
+                  : 'text-charcoal/70 dark:text-sage hover:text-darkTeal'
               }`}
               title="Tap shortcut once to speak, tap again to paste"
             >
@@ -346,13 +312,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
         {/* Live Audio Visualizer when speaking */}
         {isRecording && (
-          <div
-            className="relative p-3.5 rounded-xl flex items-center justify-center animate-fadeIn"
-            style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.22)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-            }}
-          >
+          <div className="relative p-3.5 rounded-xl bg-darkTeal border border-darkTeal/20 flex items-center justify-center animate-fadeIn">
             <AudioWaveform isRecording={true} isTranscribing={false} liveLevel={0.5} barCount={23} theme="dark" />
           </div>
         )}
