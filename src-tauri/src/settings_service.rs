@@ -131,6 +131,7 @@ pub struct AppSettings {
     pub enable_wake_word: bool,
     pub wake_word_name: String,
     pub assistant_greeting: String,
+    pub user_name: String,
 }
 
 impl Default for AppSettings {
@@ -184,6 +185,7 @@ impl Default for AppSettings {
             enable_wake_word: false,
             wake_word_name: "Hey Vox".to_string(),
             assistant_greeting: "I'm at your service! Listening...".to_string(),
+            user_name: String::new(),
         }
     }
 }

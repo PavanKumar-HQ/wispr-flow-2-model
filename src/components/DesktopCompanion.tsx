@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bell, Mic, MapPin, Footprints, AppWindow, X, Moon, Music, Smile, RotateCcw } from 'lucide-react';
+import { Bell, Mic, MapPin, Footprints, AppWindow, X, Moon, Music, Smile, RotateCcw, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { VoxBotFullBody, VoxBotPose, VoxBotVisorStatus } from './VoxBotFullBody';
 import { SessionSnapshot, NowPlayingInfo } from '../types';
 import { safeInvoke, safeListen } from '../lib/ipc';
@@ -103,8 +103,21 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     setTimeout(() => setActionToast(null), 2000);
   };
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
+  const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
   const [isCleaning, setIsCleaning] = useState<boolean>(false);
   const [transcribeSecs, setTranscribeSecs] = useState<number>(0);
+
+  const handleMediaControl = async (action: 'playpause' | 'next' | 'previous') => {
+    try {
+      await safeInvoke('media_control_cmd', { action });
+      if (action === 'playpause') {
+        setNowPlaying((prev) => (prev ? { ...prev, is_playing: !prev.is_playing } : null));
+        setIsMusicPlaying((prev) => !prev);
+      }
+    } catch (e) {
+      console.warn('Media control failed:', e);
+    }
+  };
 
   useEffect(() => {
     if (status.state !== 'transcribing' && status.state !== 'formatting') {
@@ -128,6 +141,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   });
 
   const lastSessionIdRef = useRef<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCursorRef = useRef<{ x: number; y: number; movedAt: number }>({
     x: -1,
     y: -1,
@@ -170,8 +185,17 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     } catch {}
   };
 
-  // Brief celebration & action confirmation bubble when a transcription/command completes
+  // Brief celebration & action confirmation bubble when a transcription/command completes.
+  // Use dedicated refs so subsequent state updates (completed -> idle) NEVER cancel the auto-clear timer!
   useEffect(() => {
+    if (status.state === 'recording') {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      setActionToast(null);
+      setShowSuccessFlash(false);
+      return;
+    }
+
     if (
       (status.state === 'completed' || status.state === 'recovery_required') &&
       status.session_id &&
@@ -179,21 +203,35 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     ) {
       lastSessionIdRef.current = status.session_id;
       setShowSuccessFlash(true);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = setTimeout(() => {
+        setShowSuccessFlash(false);
+      }, 2200);
+
       const msg = status.message || '';
       if (
         msg.startsWith('Playing') ||
         msg.startsWith('Searching') ||
-        msg.startsWith('Opened')
+        msg.startsWith('Opened') ||
+        msg.startsWith('Timer') ||
+        msg.startsWith('Reminder') ||
+        msg.startsWith('Scheduled')
       ) {
         setActionToast(msg.length > 26 ? `${msg.slice(0, 24)}…` : msg);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+          setActionToast(null);
+        }, 2500);
       }
-      const timer = setTimeout(() => {
-        setShowSuccessFlash(false);
-        setActionToast(null);
-      }, 2400);
-      return () => clearTimeout(timer);
     }
   }, [status.state, status.session_id, status.message]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    };
+  }, []);
 
   // Natural blinking when awake
   useEffect(() => {
@@ -211,9 +249,17 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     let cancelled = false;
     let unlisten: (() => void) | undefined;
 
+    safeInvoke<NowPlayingInfo | null>('get_now_playing_cmd').then((info) => {
+      if (!cancelled && info) {
+        setNowPlaying(info);
+        setIsMusicPlaying(Boolean(info.is_playing));
+      }
+    });
+
     safeListen<NowPlayingInfo | null>('now-playing-changed', (e) => {
-      if (!cancelled && e.payload) {
-        setIsMusicPlaying(Boolean(e.payload.is_playing));
+      if (!cancelled) {
+        setNowPlaying(e.payload);
+        setIsMusicPlaying(Boolean(e.payload?.is_playing));
       }
     }).then((fn) => {
       unlisten = fn;
@@ -222,9 +268,16 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     const checkAudio = async () => {
       if (cancelled || document.hidden || status.state !== 'idle') return;
       try {
-        const playing = await safeInvoke<boolean>('is_system_audio_playing');
+        const [playing, info] = await Promise.all([
+          safeInvoke<boolean>('is_system_audio_playing').catch(() => false),
+          safeInvoke<NowPlayingInfo | null>('get_now_playing_cmd').catch(() => null),
+        ]);
         if (!cancelled) {
-          setIsMusicPlaying((prev) => (prev === Boolean(playing) ? prev : Boolean(playing)));
+          if (info) setNowPlaying(info);
+          setIsMusicPlaying((prev) => {
+            const next = Boolean(playing) || Boolean(info?.is_playing);
+            return prev === next ? prev : next;
+          });
         }
       } catch {}
     };
@@ -574,8 +627,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       className="w-screen h-screen flex flex-col items-center justify-end pb-0.5 pt-1.5 select-none bg-transparent overflow-visible"
       style={{ background: 'transparent' }}
     >
-      {/* Tiny Sleek Listening / Transcribing / Action Pill Above Robot (No clipped card) */}
-      <div className="h-5 flex items-center justify-center mb-0.5 shrink-0 z-40">
+      {/* Compact Live Music Controls Pill (matches FloatingPill) OR Status Pill Above Robot */}
+      <div className="min-h-5 flex flex-col items-center justify-center gap-1 mb-0.5 shrink-0 z-40">
         {status.state === 'recording' ? (
           <div className="px-2 py-[1px] rounded-full text-[8.5px] font-bold tracking-wider uppercase border border-terracotta bg-cream/95 text-terracotta shadow-xs animate-fadeIn flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-terracotta" />
@@ -593,8 +646,45 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             </span>
           </div>
         ) : actionToast ? (
-          <div className="px-2 py-[1px] rounded-full text-[8.5px] font-bold tracking-tight border border-darkTeal/40 bg-cream/95 text-darkTeal shadow-xs animate-fadeIn max-w-[152px] truncate">
+          <div className="px-2 py-[1px] rounded-full text-[8.5px] font-bold tracking-tight border border-darkTeal/40 bg-cream/95 text-darkTeal shadow-xs animate-fadeIn max-w-[160px] truncate">
             {actionToast}
+          </div>
+        ) : (isMusicPlaying || nowPlaying?.title) ? (
+          <div
+            data-tauri-no-drag
+            className="px-2 py-1 rounded-full border border-darkTeal/25 bg-[#F8F8F4]/95 backdrop-blur-md shadow-sm flex items-center gap-1.5 max-w-[172px] animate-fadeIn"
+            title={nowPlaying?.title || 'Now Playing'}
+          >
+            <Music className="w-2.5 h-2.5 text-terracotta shrink-0" />
+            <span className="text-[8.5px] font-bold text-darkTeal truncate flex-1 min-w-0">
+              {nowPlaying?.title || 'Playing'}
+            </span>
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); handleMediaControl('previous'); }}
+                className="p-0.5 rounded hover:bg-darkTeal/10 text-darkTeal cursor-pointer"
+                title="Previous track"
+              >
+                <SkipBack className="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); handleMediaControl('playpause'); }}
+                className="p-0.5 rounded bg-darkTeal text-white hover:bg-darkTeal/90 cursor-pointer"
+                title={isMusicPlaying ? 'Pause' : 'Play'}
+              >
+                {isMusicPlaying ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5 fill-current" />}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); handleMediaControl('next'); }}
+                className="p-0.5 rounded hover:bg-darkTeal/10 text-darkTeal cursor-pointer"
+                title="Next track"
+              >
+                <SkipForward className="w-2.5 h-2.5" />
+              </button>
+            </div>
           </div>
         ) : null}
       </div>

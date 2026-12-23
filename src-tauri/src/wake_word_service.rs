@@ -101,35 +101,66 @@ impl WakeWordService {
 
                 let sample_rate = config.sample_rate();
                 let channels = config.channels() as usize;
+                let sample_format = config.sample_format();
                 let stream_config: cpal::StreamConfig = config.into();
 
-                // Rolling 1.6 second ring-buffer
+                // Rolling 2.0 second ring-buffer so "Hey Vox" is never truncated
                 let ring_buffer = Arc::new(std::sync::Mutex::new(Vec::<f32>::with_capacity(sample_rate as usize * 2)));
                 let ring_clone = Arc::clone(&ring_buffer);
                 let paused_in_stream = Arc::clone(&is_paused);
+                let ring_clone_i16 = Arc::clone(&ring_buffer);
+                let paused_in_stream_i16 = Arc::clone(&is_paused);
 
-                let stream_res = device.build_input_stream(
-                    stream_config,
-                    move |data: &[f32], _: &_| {
-                        if paused_in_stream.load(Ordering::Relaxed) {
-                            return;
-                        }
-                        if let Ok(mut buf) = ring_clone.lock() {
-                            let inv_ch = 1.0 / channels as f32;
-                            for chunk in data.chunks_exact(channels) {
-                                let s = chunk.iter().sum::<f32>() * inv_ch;
-                                buf.push(s);
+                let stream_res = match sample_format {
+                    cpal::SampleFormat::F32 => device.build_input_stream(
+                        stream_config,
+                        move |data: &[f32], _: &_| {
+                            if paused_in_stream.load(Ordering::Relaxed) {
+                                return;
                             }
-                            let max_len = (sample_rate as usize * 16) / 10;
-                            if buf.len() > max_len {
-                                let excess = buf.len() - max_len;
-                                buf.drain(0..excess);
+                            if let Ok(mut buf) = ring_clone.lock() {
+                                let inv_ch = 1.0 / channels as f32;
+                                for chunk in data.chunks_exact(channels) {
+                                    let s = chunk.iter().sum::<f32>() * inv_ch;
+                                    buf.push(s);
+                                }
+                                let max_len = sample_rate as usize * 2;
+                                if buf.len() > max_len {
+                                    let excess = buf.len() - max_len;
+                                    buf.drain(0..excess);
+                                }
                             }
-                        }
-                    },
-                    |_| {},
-                    None,
-                );
+                        },
+                        |_| {},
+                        None,
+                    ),
+                    cpal::SampleFormat::I16 => device.build_input_stream(
+                        stream_config,
+                        move |data: &[i16], _: &_| {
+                            if paused_in_stream_i16.load(Ordering::Relaxed) {
+                                return;
+                            }
+                            if let Ok(mut buf) = ring_clone_i16.lock() {
+                                let inv_ch = 1.0 / (32768.0 * channels as f32);
+                                for chunk in data.chunks_exact(channels) {
+                                    let s = chunk.iter().map(|&v| v as f32).sum::<f32>() * inv_ch;
+                                    buf.push(s);
+                                }
+                                let max_len = sample_rate as usize * 2;
+                                if buf.len() > max_len {
+                                    let excess = buf.len() - max_len;
+                                    buf.drain(0..excess);
+                                }
+                            }
+                        },
+                        |_| {},
+                        None,
+                    ),
+                    _ => {
+                        std::thread::sleep(Duration::from_millis(1000));
+                        continue;
+                    }
+                };
 
                 let stream = match stream_res {
                     Ok(s) => s,
@@ -190,11 +221,10 @@ impl WakeWordService {
                         let rms = (sum_sq / recent_len as f32).sqrt();
                         let peak = recent.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
 
-                        // Only evaluate speech with Whisper when clear intentional vocal energy is detected
-                        // (prevents ambient room noise, fans, or distant speech from firing Metal GPU inference)
-                        if rms >= 0.008 && peak >= 0.030 {
-                            // Apply 1.4s cooldown before next Whisper wake evaluation to keep CPU/GPU cool
-                            last_check = Instant::now() + Duration::from_millis(900);
+                        // Sensitive enough for normal speaking volume without waking on pure silence
+                        if rms >= 0.004 && peak >= 0.015 {
+                            // Apply 1.2s cooldown before next Whisper wake evaluation to keep CPU/GPU cool
+                            last_check = Instant::now() + Duration::from_millis(700);
                             let samples_16k = if sample_rate != 16000 {
                                 crate::audio_service::linear_resample(&samples, sample_rate, 16000)
                             } else {
@@ -231,7 +261,8 @@ impl WakeWordService {
                             }
 
                             let lang = if language == "auto" { None } else { Some(language.as_str()) };
-                            if let Ok(transcript) = engine.transcribe(&samples_16k, lang, None) {
+                            let wake_prompt = format!("{}.", wake_name.trim());
+                            if let Ok(transcript) = engine.transcribe(&samples_16k, lang, Some(&wake_prompt)) {
                                 let normalized = transcript
                                     .to_lowercase()
                                     .replace([',', '.', '!', '?', ':', ';'], " ");
@@ -247,8 +278,17 @@ impl WakeWordService {
                                     ""
                                 };
 
+                                let vox_phonetic = target_trimmed.contains("vox")
+                                    && (lower.contains("hey box")
+                                        || lower.contains("hey fox")
+                                        || lower.contains("hey vocks")
+                                        || lower.contains("hey folks")
+                                        || lower.contains("voxquest")
+                                        || lower.split_whitespace().any(|w| matches!(w, "vox" | "vocks" | "voxquest")));
+
                                 let matched = (!target_trimmed.is_empty() && lower.contains(target_trimmed))
-                                    || (!alt_target.is_empty() && lower.contains(alt_target));
+                                    || (!alt_target.is_empty() && lower.contains(alt_target))
+                                    || vox_phonetic;
 
                                 if matched {
                                     println!("[VoxQuest] Wake word '{}' detected! Handing over to dictation...", wake_name);

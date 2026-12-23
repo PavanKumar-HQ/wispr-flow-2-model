@@ -122,8 +122,28 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <span className="text-[10px] font-bold text-amber bg-black/30 border border-amber/30 px-2.5 py-0.5 rounded-full font-mono uppercase">Config</span>
         </div>
         <p className="relative text-xs text-cream/80">
-          Customize your voice shortcut, language, and smart formatting preferences.
+          Customize your name, voice shortcut, language, wake word, and smart formatting preferences.
         </p>
+      </div>
+
+      {/* Personal Profile / Greeting Name */}
+      <div className="p-5 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <label htmlFor="vq-user-name" className="text-xs font-bold uppercase tracking-wider text-darkTeal dark:text-mint block">
+            Your Name
+          </label>
+          <p className="text-[11px] text-charcoal/65 dark:text-sage">
+            Used for the time-based greeting on Home (e.g., &ldquo;Good morning, Pavan&rdquo;).
+          </p>
+        </div>
+        <input
+          id="vq-user-name"
+          type="text"
+          value={settings.user_name ?? ''}
+          onChange={(e) => handleChange('user_name', e.target.value)}
+          placeholder="Enter your name..."
+          className="w-full sm:w-64 px-3 py-2 rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-stone-50 dark:bg-darkTealCanvas text-xs font-semibold text-charcoal dark:text-cream focus:outline-none focus:border-darkTeal"
+        />
       </div>
 
       <div className="grid gap-5">

@@ -36,6 +36,7 @@ export interface AppSettings {
   enable_wake_word?: boolean;
   wake_word_name?: string;
   assistant_greeting?: string;
+  user_name?: string;
 }
 
 export interface AppUsageStat {

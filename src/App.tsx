@@ -1234,6 +1234,7 @@ export default function App() {
               history={history}
               session={session}
               shortcut={settings.shortcut}
+              userName={settings.user_name}
               interactionMode={settings.interaction_mode}
               onUpdateInteractionMode={(mode) => handleUpdateSettings({ ...settings, interaction_mode: mode })}
               onCopy={handleCopy}
