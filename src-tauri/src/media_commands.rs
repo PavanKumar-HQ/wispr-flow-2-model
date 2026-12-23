@@ -489,6 +489,25 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
                         }
                     }
                 }
+            } else {
+                // No active media tab/player (e.g. YouTube tab was closed) — clear stale song card immediately
+                let had_info = NOW_PLAYING_INFO
+                    .lock()
+                    .ok()
+                    .map(|mut g| g.take().is_some())
+                    .unwrap_or(false);
+                if had_info {
+                    if let Some(handle) = app {
+                        let empty: Option<NowPlayingInfo> = None;
+                        let _ = handle.emit("now-playing-changed", &empty);
+                        if let Some(w) = handle.get_webview_window("floating-indicator") {
+                            let _ = w.emit("now-playing-changed", &empty);
+                        }
+                        if let Some(w) = handle.get_webview_window("desktop-companion") {
+                            let _ = w.emit("now-playing-changed", &empty);
+                        }
+                    }
+                }
             }
         });
     }
