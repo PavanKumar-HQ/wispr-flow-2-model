@@ -310,7 +310,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     };
 
     checkAudio();
-    const timer = setInterval(checkAudio, 2500);
+    const timer = setInterval(checkAudio, 4500);
     return () => {
       cancelled = true;
       clearInterval(timer);

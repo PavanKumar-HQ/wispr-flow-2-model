@@ -118,7 +118,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
     };
 
     pollMedia();
-    const timer = setInterval(pollMedia, 2500);
+    const timer = setInterval(pollMedia, 4500);
     return () => {
       cancelled = true;
       clearInterval(timer);
