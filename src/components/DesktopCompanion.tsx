@@ -652,18 +652,50 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
         ) : (isMusicPlaying || nowPlaying?.title) ? (
           <div
             data-tauri-no-drag
-            className="px-2 py-1 rounded-full border border-darkTeal/25 bg-[#F8F8F4]/95 backdrop-blur-md shadow-sm flex items-center gap-1.5 max-w-[172px] animate-fadeIn"
-            title={nowPlaying?.title || 'Now Playing'}
+            className="pl-1 pr-1.5 py-1 rounded-2xl flex items-center gap-1.5 max-w-[178px] animate-fadeIn shadow-lg"
+            style={{
+              backgroundColor: 'rgba(11, 18, 20, 0.78)',
+              backdropFilter: 'blur(18px) saturate(165%)',
+              WebkitBackdropFilter: 'blur(18px) saturate(165%)',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+            }}
+            title={
+              nowPlaying?.title
+                ? nowPlaying.artist
+                  ? `${nowPlaying.title} — ${nowPlaying.artist}`
+                  : nowPlaying.title
+                : 'Now Playing'
+            }
           >
-            <Music className="w-2.5 h-2.5 text-terracotta shrink-0" />
-            <span className="text-[8.5px] font-bold text-darkTeal truncate flex-1 min-w-0">
-              {nowPlaying?.title || 'Playing'}
-            </span>
+            {/* Mini artwork thumbnail (static image, zero video) or animated EQ */}
+            {nowPlaying?.artwork_url ? (
+              <img
+                src={nowPlaying.artwork_url}
+                alt=""
+                className="w-6 h-6 rounded-lg object-cover shrink-0 border border-white/15"
+              />
+            ) : (
+              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#2CA399]/40 to-[#DDA44D]/35 border border-white/15 flex items-end justify-center gap-[1.5px] pb-1.5 shrink-0">
+                <span className={`w-[2px] rounded-full bg-[#DDA44D] ${isMusicPlaying ? 'h-2.5 animate-pulse' : 'h-1.5'}`} />
+                <span className={`w-[2px] rounded-full bg-[#34A89E] ${isMusicPlaying ? 'h-3.5 animate-pulse' : 'h-2'}`} style={{ animationDelay: '150ms' }} />
+                <span className={`w-[2px] rounded-full bg-white/90 ${isMusicPlaying ? 'h-2 animate-pulse' : 'h-1'}`} style={{ animationDelay: '300ms' }} />
+              </div>
+            )}
+
+            <div className="flex-1 min-w-0 pr-0.5">
+              <div className="text-[8.5px] font-bold text-white/95 truncate leading-tight">
+                {nowPlaying?.title || 'System Audio'}
+              </div>
+              <div className="text-[7px] font-medium text-white/55 truncate leading-tight">
+                {nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
+              </div>
+            </div>
+
             <div className="flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('previous'); }}
-                className="p-0.5 rounded hover:bg-darkTeal/10 text-darkTeal cursor-pointer"
+                className="p-0.5 rounded-md hover:bg-white/15 text-white/75 hover:text-white cursor-pointer transition-colors"
                 title="Previous track"
               >
                 <SkipBack className="w-2.5 h-2.5" />
@@ -671,15 +703,15 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('playpause'); }}
-                className="p-0.5 rounded bg-darkTeal text-white hover:bg-darkTeal/90 cursor-pointer"
+                className="w-5 h-5 rounded-md bg-white text-[#073B37] hover:bg-[#DDA44D] hover:text-[#141C1E] flex items-center justify-center cursor-pointer transition-colors shadow-xs"
                 title={isMusicPlaying ? 'Pause' : 'Play'}
               >
-                {isMusicPlaying ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5 fill-current" />}
+                {isMusicPlaying ? <Pause className="w-2.5 h-2.5 fill-current" /> : <Play className="w-2.5 h-2.5 fill-current ml-[1px]" />}
               </button>
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('next'); }}
-                className="p-0.5 rounded hover:bg-darkTeal/10 text-darkTeal cursor-pointer"
+                className="p-0.5 rounded-md hover:bg-white/15 text-white/75 hover:text-white cursor-pointer transition-colors"
                 title="Next track"
               >
                 <SkipForward className="w-2.5 h-2.5" />

@@ -208,6 +208,8 @@ export interface NowPlayingInfo {
   is_playing: boolean;
   title: string;
   source: string;
+  artist?: string | null;
+  artwork_url?: string | null;
 }
 
 export interface SystemTelemetry {

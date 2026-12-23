@@ -10,9 +10,243 @@ pub struct NowPlayingInfo {
     pub is_playing: bool,
     pub title: String,
     pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artwork_url: Option<String>,
 }
 
 pub static NOW_PLAYING_INFO: Mutex<Option<NowPlayingInfo>> = Mutex::new(None);
+static LAST_MEDIA_PROBE_MS: Mutex<u64> = Mutex::new(0);
+static MEDIA_PROBE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+fn extract_youtube_video_id(url: &str) -> Option<String> {
+    if let Some(pos) = url.find("v=") {
+        let rest = &url[pos + 2..];
+        let id: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        if id.len() == 11 {
+            return Some(id);
+        }
+    }
+    if let Some(pos) = url.find("youtu.be/") {
+        let rest = &url[pos + 9..];
+        let id: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        if id.len() == 11 {
+            return Some(id);
+        }
+    }
+    None
+}
+
+fn clean_youtube_title(raw: &str) -> String {
+    let mut t = raw.trim();
+    if let Some(stripped) = t.strip_suffix(" - YouTube") {
+        t = stripped.trim();
+    }
+    if let Some(stripped) = t.strip_suffix(" - YouTube Music") {
+        t = stripped.trim();
+    }
+    // Strip leading notification count like "(2) "
+    if t.starts_with('(') {
+        if let Some(close) = t.find(')') {
+            if t[1..close].chars().all(|c| c.is_ascii_digit()) {
+                t = t[close + 1..].trim();
+            }
+        }
+    }
+    t.to_string()
+}
+
+/// Probes active macOS media players (Spotify, Apple Music, or YouTube tab in Chrome/Brave/Safari)
+/// for real track title, artist, and static artwork URL (no video playback).
+#[cfg(target_os = "macos")]
+fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
+    let script = r#"
+        tell application "System Events"
+            set isSpotify to (exists (processes where name is "Spotify"))
+            set isMusic to (exists (processes where name is "Music"))
+            set isChrome to (exists (processes where name is "Google Chrome"))
+            set isBrave to (exists (processes where name is "Brave Browser"))
+            set isSafari to (exists (processes where name is "Safari"))
+        end tell
+        if isSpotify then
+            tell application "Spotify"
+                if player state is playing then
+                    set tName to name of current track
+                    set tArtist to artist of current track
+                    set tArt to ""
+                    try
+                        set tArt to artwork url of current track
+                    end try
+                    return "Spotify|||" & tName & "|||" & tArtist & "|||" & tArt
+                end if
+            end tell
+        end if
+        if isMusic then
+            tell application "Music"
+                if player state is playing then
+                    set tName to name of current track
+                    set tArtist to artist of current track
+                    return "Apple Music|||" & tName & "|||" & tArtist & "|||"
+                end if
+            end tell
+        end if
+        if isChrome then
+            tell application "Google Chrome"
+                repeat with w in windows
+                    repeat with t in tabs of w
+                        set u to URL of t
+                        if u contains "youtube.com/watch" or u contains "music.youtube.com" then
+                            set tTitle to title of t
+                            return "YouTube|||" & tTitle & "|||" & u & "|||"
+                        end if
+                    end repeat
+                end repeat
+            end tell
+        end if
+        if isBrave then
+            tell application "Brave Browser"
+                repeat with w in windows
+                    repeat with t in tabs of w
+                        set u to URL of t
+                        if u contains "youtube.com/watch" or u contains "music.youtube.com" then
+                            set tTitle to title of t
+                            return "YouTube|||" & tTitle & "|||" & u & "|||"
+                        end if
+                    end repeat
+                end repeat
+            end tell
+        end if
+        if isSafari then
+            tell application "Safari"
+                repeat with w in windows
+                    repeat with t in tabs of w
+                        set u to URL of t
+                        if u contains "youtube.com/watch" or u contains "music.youtube.com" then
+                            set tTitle to name of t
+                            return "YouTube|||" & tTitle & "|||" & u & "|||"
+                        end if
+                    end repeat
+                end repeat
+            end tell
+        end if
+        return ""
+    "#;
+    let out = std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .ok()?;
+    let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if raw.is_empty() {
+        return None;
+    }
+    let parts: Vec<&str> = raw.split("|||").collect();
+    if parts.len() < 4 {
+        return None;
+    }
+    let source = parts[0].trim();
+    if source == "YouTube" {
+        let title = clean_youtube_title(parts[1]);
+        let url = parts[2].trim();
+        if title.is_empty() {
+            return None;
+        }
+        let artwork_url = extract_youtube_video_id(url)
+            .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id));
+        let final_source = if url.contains("music.youtube.com") {
+            "YouTube Music"
+        } else {
+            "YouTube"
+        };
+        return Some(NowPlayingInfo {
+            is_playing: true,
+            title,
+            source: final_source.to_string(),
+            artist: None,
+            artwork_url,
+        });
+    }
+
+    let title = parts[1].trim().to_string();
+    if title.is_empty() {
+        return None;
+    }
+    let artist = if parts[2].trim().is_empty() {
+        None
+    } else {
+        Some(parts[2].trim().to_string())
+    };
+    let artwork_url = if parts[3].trim().starts_with("http") {
+        Some(parts[3].trim().to_string())
+    } else {
+        None
+    };
+
+    Some(NowPlayingInfo {
+        is_playing: true,
+        title,
+        source: source.to_string(),
+        artist,
+        artwork_url,
+    })
+}
+
+fn spawn_now_playing_probe(app: Option<AppHandle>) {
+    #[cfg(target_os = "macos")]
+    {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        if let Ok(mut last) = LAST_MEDIA_PROBE_MS.lock() {
+            if now_ms.saturating_sub(*last) < 4000 {
+                return;
+            }
+            *last = now_ms;
+        }
+        if MEDIA_PROBE_IN_FLIGHT.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        std::thread::spawn(move || {
+            let probed = probe_system_now_playing_macos();
+            MEDIA_PROBE_IN_FLIGHT.store(false, Ordering::SeqCst);
+            if let Some(info) = probed {
+                let mut changed = false;
+                if let Ok(mut g) = NOW_PLAYING_INFO.lock() {
+                    let same = g.as_ref().map(|prev| {
+                        prev.title == info.title
+                            && prev.source == info.source
+                            && prev.artwork_url == info.artwork_url
+                            && prev.is_playing == info.is_playing
+                    }).unwrap_or(false);
+                    if !same {
+                        *g = Some(info.clone());
+                        changed = true;
+                    }
+                }
+                if changed {
+                    if let Some(handle) = app {
+                        let _ = handle.emit("now-playing-changed", &Some(info.clone()));
+                        if let Some(w) = handle.get_webview_window("floating-indicator") {
+                            let _ = w.emit("now-playing-changed", &Some(info));
+                        }
+                    }
+                }
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+    }
+}
 
 /// Automatically pauses background media (Spotify, Apple Music, YouTube in Chrome/Brave/Safari)
 /// so that audio does not bleed into the microphone during dictation.
@@ -151,7 +385,8 @@ pub fn resume_media_after_dictation() {
 }
 
 #[tauri::command]
-pub fn get_now_playing_cmd() -> Option<NowPlayingInfo> {
+pub fn get_now_playing_cmd(app: AppHandle) -> Option<NowPlayingInfo> {
+    spawn_now_playing_probe(Some(app));
     NOW_PLAYING_INFO.lock().ok().and_then(|g| g.clone())
 }
 
@@ -275,6 +510,8 @@ pub fn media_control_cmd(app: AppHandle, action: String) -> Result<String, Strin
                         is_playing: true,
                         title: "Lo-Fi Focus Stream".to_string(),
                         source: "YouTube".to_string(),
+                        artist: None,
+                        artwork_url: None,
                     };
                     *g = Some(new_info.clone());
                     updated_info = Some(new_info);
@@ -461,6 +698,8 @@ pub fn media_control_cmd(app: AppHandle, action: String) -> Result<String, Strin
                 is_playing: true,
                 title: "Lo-Fi Coding & Focus Live".to_string(),
                 source: "YouTube".to_string(),
+                artist: None,
+                artwork_url: None,
             };
             if let Ok(mut g) = NOW_PLAYING_INFO.lock() {
                 *g = Some(info.clone());
@@ -547,6 +786,9 @@ pub fn play_music_internal(query: Option<String>, service: Option<String>) -> Re
                     is_playing: true,
                     title: "Audio Stream".to_string(),
                     source: "Stream".to_string(),
+                    artist: None,
+                    artwork_url: extract_youtube_video_id(&stream_url)
+                        .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id)),
                 };
                 return Ok(("Opened stream link".to_string(), info));
             }
@@ -587,6 +829,9 @@ pub fn play_music_internal(query: Option<String>, service: Option<String>) -> Re
                 is_playing: true,
                 title: q_clean.to_string(),
                 source: app_label.to_string(),
+                artist: None,
+                artwork_url: extract_youtube_video_id(&url)
+                    .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id)),
             };
             return Ok((format!("Playing \"{}\" on {}", q_clean, app_label), info));
         }
@@ -603,6 +848,9 @@ pub fn play_music_internal(query: Option<String>, service: Option<String>) -> Re
         is_playing: true,
         title: "Flow Audio".to_string(),
         source: "YouTube".to_string(),
+        artist: None,
+        artwork_url: extract_youtube_video_id(&default_url)
+            .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id)),
     };
     Ok(("Playing flow audio".to_string(), info))
 }

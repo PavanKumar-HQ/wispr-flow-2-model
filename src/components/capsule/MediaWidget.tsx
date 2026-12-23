@@ -173,35 +173,65 @@ export const MediaWidget: React.FC = () => {
         </div>
       )}
 
-      {/* Frosted Now Playing Artwork Banner (zero video decoding, real track state) */}
+      {/* Frosted Now Playing Artwork Banner (zero video decoding, real track state + static album art) */}
       <div
-        className="relative rounded-2xl overflow-hidden min-h-[146px] flex flex-col justify-between p-3.5 text-white shadow-md border border-white/20"
+        className="relative rounded-2xl overflow-hidden min-h-[156px] flex flex-col justify-between p-3.5 text-white shadow-md border border-white/20"
         style={{
           background:
             'radial-gradient(120% 100% at 15% 15%, rgba(221, 164, 77, 0.42) 0%, transparent 55%), radial-gradient(110% 100% at 88% 82%, rgba(44, 163, 153, 0.55) 0%, transparent 58%), linear-gradient(145deg, #0B3A37 0%, #062927 55%, #16242E 100%)',
         }}
       >
-        <div className="flex items-start justify-between gap-2">
+        {nowPlaying?.artwork_url && (
+          <>
+            <img
+              src={nowPlaying.artwork_url}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover object-center scale-105"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(8, 16, 18, 0.52) 0%, rgba(8, 16, 18, 0.32) 45%, rgba(8, 16, 18, 0.80) 100%)',
+              }}
+            />
+          </>
+        )}
+
+        <div className="relative z-10 flex items-start justify-between gap-2.5">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/30 backdrop-blur-md border border-white/15 text-amber">
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/35 backdrop-blur-md border border-white/15 text-amber">
               <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-emerald-400 animate-pulse' : 'bg-white/50'}`} />
               <span>{isPlaying ? 'Now Playing' : 'Idle'}</span>
               {nowPlaying?.source && (
-                <span className="text-white/75">· {nowPlaying.source}</span>
+                <span className="text-white/80">· {nowPlaying.source}</span>
               )}
             </div>
-            <div className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate mt-2 drop-shadow-xs">
+            <div className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate mt-2 drop-shadow-sm">
               {nowPlaying?.title || (isPlaying ? 'System Audio Playing' : 'No track playing')}
             </div>
+            {nowPlaying?.artist && (
+              <div className="text-[11px] font-medium text-white/80 truncate drop-shadow-xs">
+                {nowPlaying.artist}
+              </div>
+            )}
           </div>
-          <div className="w-9 h-9 rounded-xl bg-white/12 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0">
-            <Music className="w-4 h-4 text-amber" />
-          </div>
+          {nowPlaying?.artwork_url ? (
+            <img
+              src={nowPlaying.artwork_url}
+              alt={nowPlaying.title || 'Album art'}
+              className="w-11 h-11 rounded-xl object-cover border border-white/25 shadow-md shrink-0"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-xl bg-white/12 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0">
+              <Music className="w-4 h-4 text-amber" />
+            </div>
+          )}
         </div>
 
         {/* Floating frosted glass control bar (inspired by reference) */}
         <div
-          className="mt-4 px-3 py-2 rounded-xl flex items-center justify-between gap-2 shadow-lg"
+          className="relative z-10 mt-4 px-3 py-2 rounded-xl flex items-center justify-between gap-2 shadow-lg"
           style={{
             backgroundColor: 'rgba(12, 18, 20, 0.62)',
             backdropFilter: 'blur(18px) saturate(160%)',
