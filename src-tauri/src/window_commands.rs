@@ -316,9 +316,12 @@ pub fn get_companion_gaze(app: AppHandle) -> (i8, i8, i32, i32) {
     let scale = w.scale_factor().unwrap_or(1.0);
     let lx = (cursor.x - pos.x as f64) / scale;
     let ly = (cursor.y - pos.y as f64) / scale;
-    // Tight silhouette around VoxBot so empty transparent margins pass clicks through to apps underneath
-    let in_robot = lx >= 6.0 && lx <= 138.0 && ly >= 14.0 && ly <= 180.0;
-    let should_ignore = !in_robot;
+    let logical_w = size.width as f64 / scale;
+    let logical_h = size.height as f64 / scale;
+    // Keep both the full top music pill and VoxBot body clickable (never clip clicks to the window behind)
+    let in_pill = lx >= 2.0 && lx <= logical_w - 2.0 && ly >= 2.0 && ly <= 68.0;
+    let in_robot = lx >= 6.0 && lx <= logical_w - 6.0 && ly >= 14.0 && ly <= logical_h - 4.0;
+    let should_ignore = !(in_pill || in_robot);
     if COMPANION_IGNORE_CURSOR.swap(should_ignore, Ordering::SeqCst) != should_ignore {
         let _ = w.set_ignore_cursor_events(should_ignore);
     }
