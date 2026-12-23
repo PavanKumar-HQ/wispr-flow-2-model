@@ -78,6 +78,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
   const [displayPos, setDisplayPos] = useState<number>(0);
+  const [isSeeking, setIsSeeking] = useState<boolean>(false);
   const [isSystemAudioPlaying, setIsSystemAudioPlaying] = useState<boolean>(false);
 
   const formatDuration = (secs: number) => {
@@ -125,20 +126,20 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
   const isPlaying = Boolean(nowPlaying?.is_playing || isSystemAudioPlaying);
 
   useEffect(() => {
-    if (typeof nowPlaying?.position_secs === 'number') {
+    if (!isSeeking && typeof nowPlaying?.position_secs === 'number') {
       setDisplayPos(nowPlaying.position_secs);
     }
-  }, [nowPlaying?.position_secs, nowPlaying?.title]);
+  }, [nowPlaying?.position_secs, nowPlaying?.title, isSeeking]);
 
   useEffect(() => {
-    if (!isPlaying || !nowPlaying?.duration_secs) return;
+    if (!isPlaying || !nowPlaying?.duration_secs || isSeeking) return;
     const t = setInterval(() => {
       setDisplayPos((prev) =>
         nowPlaying.duration_secs ? Math.min(nowPlaying.duration_secs, prev + 1) : prev + 1
       );
     }, 1000);
     return () => clearInterval(t);
-  }, [isPlaying, nowPlaying?.duration_secs]);
+  }, [isPlaying, nowPlaying?.duration_secs, isSeeking]);
 
   const progressPct =
     nowPlaying?.duration_secs && nowPlaying.duration_secs > 0
@@ -237,14 +238,56 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
         }}
       >
         <div className="space-y-1">
-          <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-700 ease-linear"
-              style={{
-                width: `${nowPlaying?.duration_secs ? progressPct : isPlaying ? 38 : 0}%`,
-                background: 'linear-gradient(90deg, #67E8F9 0%, #0EA5C2 100%)',
-              }}
-            />
+          <div className="relative h-4 flex items-center group">
+            <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
+              <div
+                className={`h-full rounded-full ${isSeeking ? '' : 'transition-all duration-700 ease-linear'}`}
+                style={{
+                  width: `${nowPlaying?.duration_secs ? progressPct : isPlaying ? 38 : 0}%`,
+                  background: 'linear-gradient(90deg, #67E8F9 0%, #0EA5C2 100%)',
+                }}
+              />
+            </div>
+
+            {nowPlaying?.duration_secs && nowPlaying.duration_secs > 0 && (
+              <>
+                <span
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-[#0EA5C2] shadow-[0_0_8px_rgba(103,232,249,0.85)] transition-transform group-hover:scale-110"
+                  style={{ left: `${progressPct}%` }}
+                />
+                <input
+                  type="range"
+                  min={0}
+                  max={nowPlaying.duration_secs}
+                  step={1}
+                  value={Math.min(displayPos, nowPlaying.duration_secs)}
+                  aria-label="Seek track position"
+                  onMouseDown={() => setIsSeeking(true)}
+                  onTouchStart={() => setIsSeeking(true)}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setIsSeeking(true);
+                    setDisplayPos(next);
+                  }}
+                  onMouseUp={(e) => {
+                    const next = Number((e.target as HTMLInputElement).value);
+                    setIsSeeking(false);
+                    safeInvoke('seek_media_cmd', { positionSecs: next }).catch(() => {});
+                  }}
+                  onTouchEnd={(e) => {
+                    const next = Number((e.target as HTMLInputElement).value);
+                    setIsSeeking(false);
+                    safeInvoke('seek_media_cmd', { positionSecs: next }).catch(() => {});
+                  }}
+                  onKeyUp={(e) => {
+                    const next = Number((e.target as HTMLInputElement).value);
+                    setIsSeeking(false);
+                    safeInvoke('seek_media_cmd', { positionSecs: next }).catch(() => {});
+                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </>
+            )}
           </div>
           <div className="flex items-center justify-between text-[9.5px] font-mono text-white/85 tabular-nums">
             <span>{nowPlaying?.duration_secs ? formatDuration(displayPos) : isPlaying ? 'LIVE' : '0:00'}</span>

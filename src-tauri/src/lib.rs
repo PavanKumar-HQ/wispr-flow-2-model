@@ -635,6 +635,7 @@ pub fn run() {
             commands::set_pill_persistent,
             commands::get_pill_persistent,
             commands::media_control_cmd,
+            commands::seek_media_cmd,
             commands::play_music_cmd,
             commands::get_now_playing_cmd,
             commands::set_now_playing_cmd,

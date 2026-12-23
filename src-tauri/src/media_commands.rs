@@ -1078,3 +1078,103 @@ pub fn play_music_cmd(app: AppHandle, query: Option<String>, service: Option<Str
     Ok(msg)
 }
 
+#[tauri::command]
+pub fn seek_media_cmd(app: AppHandle, position_secs: f64) -> Result<(), String> {
+    let target = position_secs.max(0.0);
+    let mut updated: Option<NowPlayingInfo> = None;
+    if let Ok(mut g) = NOW_PLAYING_INFO.lock() {
+        if let Some(ref mut info) = *g {
+            let clamped = info
+                .duration_secs
+                .map(|d| target.min(d))
+                .unwrap_or(target);
+            info.position_secs = Some(clamped);
+            updated = Some(info.clone());
+        }
+    }
+    if let Some(ref info) = updated {
+        let _ = app.emit("now-playing-changed", info);
+        if let Some(w) = app.get_webview_window("floating-indicator") {
+            let _ = w.emit("now-playing-changed", info);
+        }
+        if let Some(w) = app.get_webview_window("desktop-companion") {
+            let _ = w.emit("now-playing-changed", info);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let secs = target.round() as i64;
+        std::thread::spawn(move || {
+            if is_macos_process_running("Spotify") {
+                let script = format!(
+                    r#"tell application "Spotify" to if player state is playing or player state is paused then set player position to {}"#,
+                    secs
+                );
+                let _ = run_osascript("SpotifySeek", &script);
+                return;
+            }
+            if is_macos_process_running("Music") {
+                let script = format!(
+                    r#"tell application "Music" to if player state is playing or player state is paused then set player position to {}"#,
+                    secs
+                );
+                let _ = run_osascript("MusicSeek", &script);
+                return;
+            }
+            if is_macos_process_running("Brave Browser") {
+                let script = format!(
+                    r#"tell application "Brave Browser"
+                        repeat with w in windows
+                            repeat with t in tabs of w
+                                if URL of t contains "youtube.com/watch" or URL of t contains "music.youtube.com" then
+                                    execute t javascript "var v = document.querySelector('video'); if (v) v.currentTime = {};"
+                                    return
+                                end if
+                            end repeat
+                        end repeat
+                    end tell"#,
+                    secs
+                );
+                let _ = run_osascript("BraveSeek", &script);
+                return;
+            }
+            if is_macos_process_running("Google Chrome") {
+                let script = format!(
+                    r#"tell application "Google Chrome"
+                        repeat with w in windows
+                            repeat with t in tabs of w
+                                if URL of t contains "youtube.com/watch" or URL of t contains "music.youtube.com" then
+                                    execute t javascript "var v = document.querySelector('video'); if (v) v.currentTime = {};"
+                                    return
+                                end if
+                            end repeat
+                        end repeat
+                    end tell"#,
+                    secs
+                );
+                let _ = run_osascript("ChromeSeek", &script);
+                return;
+            }
+            if is_macos_process_running("Safari") {
+                let script = format!(
+                    r#"tell application "Safari"
+                        repeat with w in windows
+                            repeat with t in tabs of w
+                                if URL of t contains "youtube.com/watch" or URL of t contains "music.youtube.com" then
+                                    do JavaScript "var v = document.querySelector('video'); if (v) v.currentTime = {};" in t
+                                    return
+                                end if
+                            end repeat
+                        end repeat
+                    end tell"#,
+                    secs
+                );
+                let _ = run_osascript("SafariSeek", &script);
+            }
+        });
+    }
+
+    Ok(())
+}
+
