@@ -42,7 +42,7 @@ fn fetch_youtube_duration_secs(video_id: &str) -> Option<f64> {
 
     let url = format!("https://www.youtube.com/watch?v={}", video_id);
     let client = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_millis(2000))
+        .timeout(std::time::Duration::from_millis(3500))
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
         .build()
         .ok()?;
@@ -165,19 +165,44 @@ fn clean_youtube_title(raw: &str) -> String {
     t.to_string()
 }
 
-/// Probes active macOS media players (Spotify, Apple Music, or YouTube tab in Chrome/Brave/Safari)
-/// for real track title, artist, and static artwork URL (no video playback).
+fn is_macos_process_running(name: &str) -> bool {
+    std::process::Command::new("pgrep")
+        .arg("-x")
+        .arg(name)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+fn run_osascript(label: &str, script: &str) -> Option<String> {
+    let out = std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        if !err.trim().is_empty() {
+            eprintln!("[MediaProbe] {} error: {}", label, err.trim());
+        }
+        return None;
+    }
+    let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if raw.is_empty() {
+        None
+    } else {
+        Some(raw)
+    }
+}
+
+/// Probes active macOS media players WITHOUT touching "System Events" (avoids System Events TCC blocks).
+/// Checks Spotify → Apple Music → Brave Browser → Google Chrome → Safari individually.
 #[cfg(target_os = "macos")]
 fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
-    let script = r#"
-        tell application "System Events"
-            set isSpotify to (exists (processes where name is "Spotify"))
-            set isMusic to (exists (processes where name is "Music"))
-            set isChrome to (exists (processes where name is "Google Chrome"))
-            set isBrave to (exists (processes where name is "Brave Browser"))
-            set isSafari to (exists (processes where name is "Safari"))
-        end tell
-        if isSpotify then
+    let raw = if is_macos_process_running("Spotify") {
+        run_osascript(
+            "Spotify",
+            r#"
             tell application "Spotify"
                 if player state is playing then
                     set tName to name of current track
@@ -191,8 +216,19 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                     return "Spotify|||" & tName & "|||" & tArtist & "|||" & tArt & "|||" & (round tPos) & "|||" & (round tDur)
                 end if
             end tell
-        end if
-        if isMusic then
+            return ""
+            "#,
+        )
+    } else {
+        None
+    }
+    .or_else(|| {
+        if !is_macos_process_running("Music") {
+            return None;
+        }
+        run_osascript(
+            "Music",
+            r#"
             tell application "Music"
                 if player state is playing then
                     set tName to name of current track
@@ -202,25 +238,17 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                     return "Apple Music|||" & tName & "|||" & tArtist & "||||||" & (round tPos) & "|||" & (round tDur)
                 end if
             end tell
-        end if
-        if isChrome then
-            tell application "Google Chrome"
-                repeat with w in windows
-                    repeat with t in tabs of w
-                        set u to URL of t
-                        if u contains "youtube.com/watch" or u contains "music.youtube.com" then
-                            set tTitle to title of t
-                            set tTime to ""
-                            try
-                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()"
-                            end try
-                            return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
-                        end if
-                    end repeat
-                end repeat
-            end tell
-        end if
-        if isBrave then
+            return ""
+            "#,
+        )
+    })
+    .or_else(|| {
+        if !is_macos_process_running("Brave Browser") {
+            return None;
+        }
+        run_osascript(
+            "Brave",
+            r#"
             tell application "Brave Browser"
                 repeat with w in windows
                     repeat with t in tabs of w
@@ -236,8 +264,43 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                     end repeat
                 end repeat
             end tell
-        end if
-        if isSafari then
+            return ""
+            "#,
+        )
+    })
+    .or_else(|| {
+        if !is_macos_process_running("Google Chrome") {
+            return None;
+        }
+        run_osascript(
+            "Chrome",
+            r#"
+            tell application "Google Chrome"
+                repeat with w in windows
+                    repeat with t in tabs of w
+                        set u to URL of t
+                        if u contains "youtube.com/watch" or u contains "music.youtube.com" then
+                            set tTitle to title of t
+                            set tTime to ""
+                            try
+                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()"
+                            end try
+                            return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
+                        end if
+                    end repeat
+                end repeat
+            end tell
+            return ""
+            "#,
+        )
+    })
+    .or_else(|| {
+        if !is_macos_process_running("Safari") {
+            return None;
+        }
+        run_osascript(
+            "Safari",
+            r#"
             tell application "Safari"
                 repeat with w in windows
                     repeat with t in tabs of w
@@ -253,29 +316,10 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                     end repeat
                 end repeat
             end tell
-        end if
-        return ""
-    "#;
-    let out = std::process::Command::new("osascript")
-        .arg("-e")
-        .arg(script)
-        .output()
-        .map_err(|e| {
-            eprintln!("[MediaProbe] failed to spawn osascript: {}", e);
-            e
-        })
-        .ok()?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        if !err.trim().is_empty() {
-            eprintln!("[MediaProbe] osascript error: {}", err.trim());
-        }
-        return None;
-    }
-    let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if raw.is_empty() {
-        return None;
-    }
+            return ""
+            "#,
+        )
+    })?;
     let parts: Vec<&str> = raw.split("|||").collect();
     if parts.len() < 4 {
         return None;
@@ -299,7 +343,7 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
         let yt_id = extract_youtube_video_id(url);
         let artwork_url = yt_id
             .as_ref()
-            .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id));
+            .map(|id| format!("https://img.youtube.com/vi/{}/hqdefault.jpg", id));
         let resolved_duration = duration_secs.or_else(|| {
             yt_id.as_deref().and_then(fetch_youtube_duration_secs)
         });
