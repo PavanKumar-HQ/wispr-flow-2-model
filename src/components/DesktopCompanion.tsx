@@ -676,7 +676,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
           <div className="px-2 py-[1px] rounded-full text-[8.5px] font-bold tracking-tight border border-darkTeal/40 bg-cream/95 text-darkTeal shadow-xs animate-fadeIn max-w-[160px] truncate">
             {actionToast}
           </div>
-        ) : (isMusicPlaying || nowPlaying?.title) ? (
+        ) : nowPlaying?.title ? (
           <div
             data-tauri-no-drag
             className="relative overflow-hidden pl-1 pr-1.5 pt-1 pb-1.5 rounded-2xl flex items-center gap-1.5 w-[184px] max-w-[calc(100vw-8px)] animate-fadeIn shadow-lg"

@@ -166,7 +166,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
     }
   };
 
-  if (hideWhenIdle && !isPlaying && !nowPlaying?.title) return null;
+  if (hideWhenIdle && !nowPlaying?.title) return null;
 
   return (
     <div

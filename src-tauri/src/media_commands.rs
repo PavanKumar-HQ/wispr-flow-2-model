@@ -579,30 +579,43 @@ fn detect_active_audio_app_macos() -> Option<String> {
                     || lower.contains("avconference")
                     || lower.contains("mediaremoted")
                     || lower.contains("siri")
+                    || lower.contains("loginwindow")
+                    || lower.contains("windowserver")
+                    || lower.contains("notificationcenter")
+                    || lower.contains("screencapture")
+                    || lower.contains("universalcontrol")
+                    || lower.contains("spotlight")
+                    || lower.contains("airplay")
+                    || lower == "finder"
+                    || lower == "dock"
                     || lower.contains("voxquest")
                 {
                     continue;
                 }
-                let friendly = if lower.contains("whatsapp") {
+                let path_lower = path.to_lowercase();
+                let app_bundle_name = path.split('/').find_map(|seg| seg.strip_suffix(".app"));
+                let friendly = if path_lower.contains("whatsapp") {
                     "WhatsApp"
-                } else if lower.contains("safari") || lower.contains("webkit") {
+                } else if path_lower.contains("safari") || lower.contains("webkit") {
                     "Safari"
-                } else if lower.contains("brave") {
+                } else if path_lower.contains("brave") {
                     "Brave"
-                } else if lower.contains("chrome") {
+                } else if path_lower.contains("chrome") {
                     "Chrome"
-                } else if lower.contains("spotify") {
+                } else if path_lower.contains("spotify") {
                     "Spotify"
-                } else if lower == "music" {
+                } else if lower == "music" || path_lower.contains("music.app") {
                     "Apple Music"
-                } else if lower.contains("discord") {
+                } else if path_lower.contains("discord") {
                     "Discord"
-                } else if lower.contains("zoom") {
+                } else if path_lower.contains("zoom") {
                     "Zoom"
-                } else if lower.contains("vlc") {
+                } else if path_lower.contains("vlc") {
                     "VLC"
-                } else if lower.contains("quicktime") {
+                } else if path_lower.contains("quicktime") {
                     "QuickTime"
+                } else if let Some(bundle) = app_bundle_name {
+                    bundle
                 } else {
                     raw_name
                 };
