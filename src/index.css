@@ -1575,5 +1575,55 @@ main {
   animation: vqAuroraDriftB 2.6s ease-in-out infinite alternate;
 }
 
+@keyframes vqBeatBarA {
+  0%, 100% { transform: scaleY(0.28); }
+  25% { transform: scaleY(0.95); }
+  50% { transform: scaleY(0.48); }
+  75% { transform: scaleY(0.82); }
+}
+
+@keyframes vqBeatBarB {
+  0%, 100% { transform: scaleY(0.42); }
+  30% { transform: scaleY(1); }
+  60% { transform: scaleY(0.26); }
+  85% { transform: scaleY(0.76); }
+}
+
+@keyframes vqBeatBarC {
+  0%, 100% { transform: scaleY(0.22); }
+  20% { transform: scaleY(0.72); }
+  45% { transform: scaleY(0.98); }
+  70% { transform: scaleY(0.38); }
+}
+
+.vq-beat-bar {
+  transform-origin: bottom;
+  will-change: transform;
+}
+
+.vq-beat-bar-1 {
+  animation: vqBeatBarA 680ms ease-in-out infinite;
+}
+
+.vq-beat-bar-2 {
+  animation: vqBeatBarB 540ms ease-in-out infinite;
+  animation-delay: -160ms;
+}
+
+.vq-beat-bar-3 {
+  animation: vqBeatBarC 620ms ease-in-out infinite;
+  animation-delay: -290ms;
+}
+
+.vq-beat-bar-4 {
+  animation: vqBeatBarA 590ms ease-in-out infinite;
+  animation-delay: -410ms;
+}
+
+.vq-beat-bar-5 {
+  animation: vqBeatBarB 720ms ease-in-out infinite;
+  animation-delay: -90ms;
+}
+
 
 

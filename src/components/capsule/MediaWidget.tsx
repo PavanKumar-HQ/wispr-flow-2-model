@@ -87,7 +87,17 @@ export const MediaWidget: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
+  const [displayPos, setDisplayPos] = useState<number>(0);
   const [isSystemAudioPlaying, setIsSystemAudioPlaying] = useState<boolean>(false);
+
+  const formatDuration = (secs: number) => {
+    const s = Math.max(0, Math.floor(secs));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    return `${m}:${String(rem).padStart(2, '0')}`;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -121,6 +131,27 @@ export const MediaWidget: React.FC = () => {
   }, []);
 
   const isPlaying = Boolean(nowPlaying?.is_playing || isSystemAudioPlaying);
+
+  useEffect(() => {
+    if (typeof nowPlaying?.position_secs === 'number') {
+      setDisplayPos(nowPlaying.position_secs);
+    }
+  }, [nowPlaying?.position_secs, nowPlaying?.title]);
+
+  useEffect(() => {
+    if (!isPlaying || !nowPlaying?.duration_secs) return;
+    const t = setInterval(() => {
+      setDisplayPos((prev) =>
+        nowPlaying.duration_secs ? Math.min(nowPlaying.duration_secs, prev + 1) : prev + 1
+      );
+    }, 1000);
+    return () => clearInterval(t);
+  }, [isPlaying, nowPlaying?.duration_secs]);
+
+  const progressPct =
+    nowPlaying?.duration_secs && nowPlaying.duration_secs > 0
+      ? Math.min(100, Math.max(0, (displayPos / nowPlaying.duration_secs) * 100))
+      : 0;
 
   const handleSelectService = (service: MusicService) => {
     setSelectedService(service);
@@ -173,12 +204,12 @@ export const MediaWidget: React.FC = () => {
         </div>
       )}
 
-      {/* Frosted Now Playing Artwork Banner (zero video decoding, real track state + static album art) */}
+      {/* Frosted Now Playing Artwork Banner (teal & green theme, zero video decoding) */}
       <div
-        className="relative rounded-2xl overflow-hidden min-h-[156px] flex flex-col justify-between p-3.5 text-white shadow-md border border-white/20"
+        className="relative rounded-2xl overflow-hidden min-h-[168px] flex flex-col justify-between p-3.5 text-white shadow-md border border-teal-300/25"
         style={{
           background:
-            'radial-gradient(120% 100% at 15% 15%, rgba(221, 164, 77, 0.42) 0%, transparent 55%), radial-gradient(110% 100% at 88% 82%, rgba(44, 163, 153, 0.55) 0%, transparent 58%), linear-gradient(145deg, #0B3A37 0%, #062927 55%, #16242E 100%)',
+            'radial-gradient(120% 100% at 15% 15%, rgba(45, 212, 191, 0.36) 0%, transparent 55%), radial-gradient(110% 100% at 88% 82%, rgba(16, 185, 129, 0.42) 0%, transparent 58%), linear-gradient(145deg, #04252B 0%, #084852 54%, #0B5E54 100%)',
         }}
       >
         {nowPlaying?.artwork_url && (
@@ -192,7 +223,7 @@ export const MediaWidget: React.FC = () => {
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(8, 16, 18, 0.52) 0%, rgba(8, 16, 18, 0.32) 45%, rgba(8, 16, 18, 0.80) 100%)',
+                  'linear-gradient(180deg, rgba(4, 37, 43, 0.56) 0%, rgba(6, 48, 52, 0.38) 45%, rgba(4, 28, 32, 0.84) 100%)',
               }}
             />
           </>
@@ -200,7 +231,7 @@ export const MediaWidget: React.FC = () => {
 
         <div className="relative z-10 flex items-start justify-between gap-2.5">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/35 backdrop-blur-md border border-white/15 text-amber">
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase tracking-wider bg-black/35 backdrop-blur-md border border-teal-300/25 text-teal-200">
               <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-emerald-400 animate-pulse' : 'bg-white/50'}`} />
               <span>{isPlaying ? 'Now Playing' : 'Idle'}</span>
               {nowPlaying?.source && (
@@ -208,76 +239,107 @@ export const MediaWidget: React.FC = () => {
               )}
             </div>
             <div className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate mt-2 drop-shadow-sm">
-              {nowPlaying?.title || (isPlaying ? 'System Audio Playing' : 'No track playing')}
+              {nowPlaying?.title || (isPlaying ? 'Audio Playing' : 'No track playing')}
             </div>
             {nowPlaying?.artist && (
-              <div className="text-[11px] font-medium text-white/80 truncate drop-shadow-xs">
+              <div className="text-[11px] font-medium text-teal-100/85 truncate drop-shadow-xs">
                 {nowPlaying.artist}
               </div>
             )}
           </div>
-          {nowPlaying?.artwork_url ? (
-            <img
-              src={nowPlaying.artwork_url}
-              alt={nowPlaying.title || 'Album art'}
-              className="w-11 h-11 rounded-xl object-cover border border-white/25 shadow-md shrink-0"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-xl bg-white/12 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0">
-              <Music className="w-4 h-4 text-amber" />
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Animated teal & green equalizer bars */}
+            <div className="h-8 px-2 rounded-xl bg-black/30 backdrop-blur-md border border-teal-300/20 flex items-end gap-[3px] pb-1.5">
+              <span className={`w-[3px] h-3.5 rounded-full bg-teal-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1.5 opacity-50'}`} />
+              <span className={`w-[3px] h-5 rounded-full bg-emerald-400 ${isPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-2 opacity-50'}`} />
+              <span className={`w-[3px] h-4 rounded-full bg-cyan-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1.5 opacity-50'}`} />
+              <span className={`w-[3px] h-5 rounded-full bg-teal-400 ${isPlaying ? 'vq-beat-bar vq-beat-bar-4' : 'h-2 opacity-50'}`} />
+              <span className={`w-[3px] h-3 rounded-full bg-emerald-300 ${isPlaying ? 'vq-beat-bar vq-beat-bar-5' : 'h-1.5 opacity-50'}`} />
             </div>
-          )}
+
+            {nowPlaying?.artwork_url ? (
+              <img
+                src={nowPlaying.artwork_url}
+                alt={nowPlaying.title || 'Album art'}
+                className="w-11 h-11 rounded-xl object-cover border border-teal-300/35 shadow-md shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-xl bg-teal-400/15 backdrop-blur-md border border-teal-300/25 flex items-center justify-center shrink-0">
+                <Music className="w-4 h-4 text-teal-200" />
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Floating frosted glass control bar (inspired by reference) */}
+        {/* Floating frosted glass control bar + progress duration readout */}
         <div
-          className="relative z-10 mt-4 px-3 py-2 rounded-xl flex items-center justify-between gap-2 shadow-lg"
+          className="relative z-10 mt-4 px-3 py-2.5 rounded-xl space-y-2 shadow-lg"
           style={{
-            backgroundColor: 'rgba(12, 18, 20, 0.62)',
-            backdropFilter: 'blur(18px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(18px) saturate(160%)',
-            border: '1px solid rgba(255, 255, 255, 0.16)',
+            backgroundColor: 'rgba(6, 26, 30, 0.68)',
+            backdropFilter: 'blur(18px) saturate(165%)',
+            WebkitBackdropFilter: 'blur(18px) saturate(165%)',
+            border: '1px solid rgba(45, 212, 191, 0.22)',
           }}
         >
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleMediaControl('previous')}
-              className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-all cursor-pointer"
-              title="Previous Track"
-            >
-              <SkipBack className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleMediaControl('playpause')}
-              className="w-8 h-8 rounded-lg bg-white text-[#073B37] hover:bg-amber hover:text-charcoal flex items-center justify-center active:scale-90 transition-all shadow-sm cursor-pointer"
-              title={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleMediaControl('next')}
-              className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-all cursor-pointer"
-              title="Next Track"
-            >
-              <SkipForward className="w-4 h-4" />
-            </button>
+          {/* Progress track with elapsed & total duration */}
+          <div className="space-y-1">
+            <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-700 ease-linear"
+                style={{
+                  width: `${nowPlaying?.duration_secs ? progressPct : isPlaying ? 38 : 0}%`,
+                  background: 'linear-gradient(90deg, #2DD4BF 0%, #10B981 100%)',
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[9.5px] font-mono text-teal-100/80 tabular-nums">
+              <span>{nowPlaying?.duration_secs ? formatDuration(displayPos) : isPlaying ? 'LIVE' : '0:00'}</span>
+              <span>{nowPlaying?.duration_secs ? formatDuration(nowPlaying.duration_secs) : '--:--'}</span>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleMediaControl('mute')}
-            className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-              isMuted
-                ? 'bg-terracotta text-white'
-                : 'text-white/80 hover:text-white hover:bg-white/12'
-            }`}
-            title={isMuted ? 'Unmute System Audio' : 'Mute System Audio'}
-          >
-            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleMediaControl('previous')}
+                className="p-1.5 rounded-lg text-teal-100/85 hover:text-white hover:bg-teal-400/15 active:scale-90 transition-all cursor-pointer"
+                title="Previous Track"
+              >
+                <SkipBack className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMediaControl('playpause')}
+                className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-300 to-emerald-400 text-[#04252B] hover:from-white hover:to-teal-100 flex items-center justify-center active:scale-90 transition-all shadow-sm cursor-pointer"
+                title={isPlaying ? 'Pause' : 'Play'}
+              >
+                {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMediaControl('next')}
+                className="p-1.5 rounded-lg text-teal-100/85 hover:text-white hover:bg-teal-400/15 active:scale-90 transition-all cursor-pointer"
+                title="Next Track"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleMediaControl('mute')}
+              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                isMuted
+                  ? 'bg-terracotta text-white'
+                  : 'text-teal-100/85 hover:text-white hover:bg-teal-400/15'
+              }`}
+              title={isMuted ? 'Unmute System Audio' : 'Mute System Audio'}
+            >
+              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       </div>
 

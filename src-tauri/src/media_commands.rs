@@ -14,6 +14,10 @@ pub struct NowPlayingInfo {
     pub artist: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_secs: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_secs: Option<f64>,
 }
 
 pub static NOW_PLAYING_INFO: Mutex<Option<NowPlayingInfo>> = Mutex::new(None);
@@ -80,11 +84,13 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                 if player state is playing then
                     set tName to name of current track
                     set tArtist to artist of current track
+                    set tPos to player position
+                    set tDur to (duration of current track) / 1000
                     set tArt to ""
                     try
                         set tArt to artwork url of current track
                     end try
-                    return "Spotify|||" & tName & "|||" & tArtist & "|||" & tArt
+                    return "Spotify|||" & tName & "|||" & tArtist & "|||" & tArt & "|||" & (round tPos) & "|||" & (round tDur)
                 end if
             end tell
         end if
@@ -93,7 +99,9 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                 if player state is playing then
                     set tName to name of current track
                     set tArtist to artist of current track
-                    return "Apple Music|||" & tName & "|||" & tArtist & "|||"
+                    set tPos to player position
+                    set tDur to duration of current track
+                    return "Apple Music|||" & tName & "|||" & tArtist & "||||||" & (round tPos) & "|||" & (round tDur)
                 end if
             end tell
         end if
@@ -104,7 +112,11 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                         set u to URL of t
                         if u contains "youtube.com/watch" or u contains "music.youtube.com" then
                             set tTitle to title of t
-                            return "YouTube|||" & tTitle & "|||" & u & "|||"
+                            set tTime to ""
+                            try
+                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()"
+                            end try
+                            return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
                         end if
                     end repeat
                 end repeat
@@ -117,7 +129,11 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                         set u to URL of t
                         if u contains "youtube.com/watch" or u contains "music.youtube.com" then
                             set tTitle to title of t
-                            return "YouTube|||" & tTitle & "|||" & u & "|||"
+                            set tTime to ""
+                            try
+                                set tTime to execute t javascript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()"
+                            end try
+                            return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
                         end if
                     end repeat
                 end repeat
@@ -130,7 +146,11 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
                         set u to URL of t
                         if u contains "youtube.com/watch" or u contains "music.youtube.com" then
                             set tTitle to name of t
-                            return "YouTube|||" & tTitle & "|||" & u & "|||"
+                            set tTime to ""
+                            try
+                                set tTime to do JavaScript "(function(){var v=document.querySelector('video');return v?Math.floor(v.currentTime)+'|||'+Math.floor(v.duration||0):'';})()" in t
+                            end try
+                            return "YouTube|||" & tTitle & "|||" & u & "||||||" & tTime
                         end if
                     end repeat
                 end repeat
@@ -151,6 +171,15 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
     if parts.len() < 4 {
         return None;
     }
+    let parse_opt_secs = |idx: usize| -> Option<f64> {
+        parts
+            .get(idx)
+            .and_then(|s| s.trim().parse::<f64>().ok())
+            .filter(|v| *v >= 0.0 && v.is_finite())
+    };
+    let position_secs = parse_opt_secs(4);
+    let duration_secs = parse_opt_secs(5).filter(|v| *v > 0.0);
+
     let source = parts[0].trim();
     if source == "YouTube" {
         let title = clean_youtube_title(parts[1]);
@@ -171,6 +200,8 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
             source: final_source.to_string(),
             artist: None,
             artwork_url,
+            position_secs,
+            duration_secs,
         });
     }
 
@@ -195,6 +226,8 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
         source: source.to_string(),
         artist,
         artwork_url,
+        position_secs,
+        duration_secs,
     })
 }
 
@@ -206,7 +239,7 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
         if let Ok(mut last) = LAST_MEDIA_PROBE_MS.lock() {
-            if now_ms.saturating_sub(*last) < 4000 {
+            if now_ms.saturating_sub(*last) < 2500 {
                 return;
             }
             *last = now_ms;
@@ -225,6 +258,8 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
                             && prev.source == info.source
                             && prev.artwork_url == info.artwork_url
                             && prev.is_playing == info.is_playing
+                            && prev.position_secs == info.position_secs
+                            && prev.duration_secs == info.duration_secs
                     }).unwrap_or(false);
                     if !same {
                         *g = Some(info.clone());
@@ -235,6 +270,9 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
                     if let Some(handle) = app {
                         let _ = handle.emit("now-playing-changed", &Some(info.clone()));
                         if let Some(w) = handle.get_webview_window("floating-indicator") {
+                            let _ = w.emit("now-playing-changed", &Some(info.clone()));
+                        }
+                        if let Some(w) = handle.get_webview_window("desktop-companion") {
                             let _ = w.emit("now-playing-changed", &Some(info));
                         }
                     }
@@ -512,6 +550,8 @@ pub fn media_control_cmd(app: AppHandle, action: String) -> Result<String, Strin
                         source: "YouTube".to_string(),
                         artist: None,
                         artwork_url: None,
+                        position_secs: None,
+                        duration_secs: None,
                     };
                     *g = Some(new_info.clone());
                     updated_info = Some(new_info);
@@ -700,6 +740,8 @@ pub fn media_control_cmd(app: AppHandle, action: String) -> Result<String, Strin
                 source: "YouTube".to_string(),
                 artist: None,
                 artwork_url: None,
+                position_secs: None,
+                duration_secs: None,
             };
             if let Ok(mut g) = NOW_PLAYING_INFO.lock() {
                 *g = Some(info.clone());
@@ -789,6 +831,8 @@ pub fn play_music_internal(query: Option<String>, service: Option<String>) -> Re
                     artist: None,
                     artwork_url: extract_youtube_video_id(&stream_url)
                         .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id)),
+                    position_secs: None,
+                    duration_secs: None,
                 };
                 return Ok(("Opened stream link".to_string(), info));
             }
@@ -832,6 +876,8 @@ pub fn play_music_internal(query: Option<String>, service: Option<String>) -> Re
                 artist: None,
                 artwork_url: extract_youtube_video_id(&url)
                     .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id)),
+                position_secs: None,
+                duration_secs: None,
             };
             return Ok((format!("Playing \"{}\" on {}", q_clean, app_label), info));
         }
@@ -851,6 +897,8 @@ pub fn play_music_internal(query: Option<String>, service: Option<String>) -> Re
         artist: None,
         artwork_url: extract_youtube_video_id(&default_url)
             .map(|id| format!("https://img.youtube.com/vi/{}/mqdefault.jpg", id)),
+        position_secs: None,
+        duration_secs: None,
     };
     Ok(("Playing flow audio".to_string(), info))
 }

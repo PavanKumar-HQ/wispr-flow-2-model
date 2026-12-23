@@ -104,8 +104,34 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   };
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
   const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
+  const [displayPos, setDisplayPos] = useState<number>(0);
   const [isCleaning, setIsCleaning] = useState<boolean>(false);
   const [transcribeSecs, setTranscribeSecs] = useState<number>(0);
+
+  const formatMediaTime = (secs: number) => {
+    const s = Math.max(0, Math.floor(secs));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    return `${m}:${String(rem).padStart(2, '0')}`;
+  };
+
+  useEffect(() => {
+    if (typeof nowPlaying?.position_secs === 'number') {
+      setDisplayPos(nowPlaying.position_secs);
+    }
+  }, [nowPlaying?.position_secs, nowPlaying?.title]);
+
+  useEffect(() => {
+    if (!isMusicPlaying || !nowPlaying?.duration_secs) return;
+    const t = setInterval(() => {
+      setDisplayPos((prev) =>
+        nowPlaying.duration_secs ? Math.min(nowPlaying.duration_secs, prev + 1) : prev + 1
+      );
+    }, 1000);
+    return () => clearInterval(t);
+  }, [isMusicPlaying, nowPlaying?.duration_secs]);
 
   const handleMediaControl = async (action: 'playpause' | 'next' | 'previous') => {
     try {
@@ -652,12 +678,12 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
         ) : (isMusicPlaying || nowPlaying?.title) ? (
           <div
             data-tauri-no-drag
-            className="pl-1 pr-1.5 py-1 rounded-2xl flex items-center gap-1.5 max-w-[178px] animate-fadeIn shadow-lg"
+            className="pl-1 pr-1.5 py-1 rounded-2xl flex items-center gap-1.5 w-[184px] max-w-[calc(100vw-8px)] animate-fadeIn shadow-lg"
             style={{
-              backgroundColor: 'rgba(11, 18, 20, 0.78)',
+              background: 'linear-gradient(135deg, rgba(6, 46, 52, 0.88) 0%, rgba(10, 62, 58, 0.86) 100%)',
               backdropFilter: 'blur(18px) saturate(165%)',
               WebkitBackdropFilter: 'blur(18px) saturate(165%)',
-              border: '1px solid rgba(255, 255, 255, 0.16)',
+              border: '1px solid rgba(45, 212, 191, 0.28)',
             }}
             title={
               nowPlaying?.title
@@ -667,27 +693,39 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                 : 'Now Playing'
             }
           >
-            {/* Mini artwork thumbnail (static image, zero video) or animated EQ */}
+            {/* Mini artwork thumbnail (static image, zero video) or animated teal/green beat bars */}
             {nowPlaying?.artwork_url ? (
-              <img
-                src={nowPlaying.artwork_url}
-                alt=""
-                className="w-6 h-6 rounded-lg object-cover shrink-0 border border-white/15"
-              />
+              <div className="relative w-7 h-7 rounded-lg overflow-hidden shrink-0 border border-teal-300/30">
+                <img
+                  src={nowPlaying.artwork_url}
+                  alt=""
+                  className="w-full h-full object-cover"
+                />
+                {isMusicPlaying && (
+                  <div className="absolute inset-0 bg-black/35 flex items-end justify-center gap-[1.5px] pb-1">
+                    <span className="w-[2px] h-3 rounded-full bg-teal-300 vq-beat-bar vq-beat-bar-1" />
+                    <span className="w-[2px] h-4 rounded-full bg-emerald-400 vq-beat-bar vq-beat-bar-2" />
+                    <span className="w-[2px] h-2.5 rounded-full bg-cyan-300 vq-beat-bar vq-beat-bar-3" />
+                  </div>
+                )}
+              </div>
             ) : (
-              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#2CA399]/40 to-[#DDA44D]/35 border border-white/15 flex items-end justify-center gap-[1.5px] pb-1.5 shrink-0">
-                <span className={`w-[2px] rounded-full bg-[#DDA44D] ${isMusicPlaying ? 'h-2.5 animate-pulse' : 'h-1.5'}`} />
-                <span className={`w-[2px] rounded-full bg-[#34A89E] ${isMusicPlaying ? 'h-3.5 animate-pulse' : 'h-2'}`} style={{ animationDelay: '150ms' }} />
-                <span className={`w-[2px] rounded-full bg-white/90 ${isMusicPlaying ? 'h-2 animate-pulse' : 'h-1'}`} style={{ animationDelay: '300ms' }} />
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500/35 to-emerald-500/25 border border-teal-300/25 flex items-end justify-center gap-[1.5px] pb-1.5 shrink-0">
+                <span className={`w-[2px] h-2.5 rounded-full bg-teal-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1'}`} />
+                <span className={`w-[2px] h-4 rounded-full bg-emerald-400 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-1.5'}`} />
+                <span className={`w-[2px] h-3 rounded-full bg-cyan-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1'}`} />
+                <span className={`w-[2px] h-2 rounded-full bg-emerald-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-4' : 'h-1'}`} />
               </div>
             )}
 
             <div className="flex-1 min-w-0 pr-0.5">
-              <div className="text-[8.5px] font-bold text-white/95 truncate leading-tight">
-                {nowPlaying?.title || 'System Audio'}
+              <div className="text-[8.5px] font-bold text-white truncate leading-tight">
+                {nowPlaying?.title || 'Audio Playing'}
               </div>
-              <div className="text-[7px] font-medium text-white/55 truncate leading-tight">
-                {nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
+              <div className="text-[7px] font-medium text-teal-200/80 truncate leading-tight tabular-nums">
+                {nowPlaying?.duration_secs
+                  ? `${formatMediaTime(displayPos)} / ${formatMediaTime(nowPlaying.duration_secs)}`
+                  : nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
               </div>
             </div>
 
@@ -695,7 +733,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('previous'); }}
-                className="p-0.5 rounded-md hover:bg-white/15 text-white/75 hover:text-white cursor-pointer transition-colors"
+                className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
                 title="Previous track"
               >
                 <SkipBack className="w-2.5 h-2.5" />
@@ -703,7 +741,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('playpause'); }}
-                className="w-5 h-5 rounded-md bg-white text-[#073B37] hover:bg-[#DDA44D] hover:text-[#141C1E] flex items-center justify-center cursor-pointer transition-colors shadow-xs"
+                className="w-5 h-5 rounded-md bg-gradient-to-br from-teal-300 to-emerald-400 text-[#04252B] hover:from-white hover:to-teal-100 flex items-center justify-center cursor-pointer transition-colors shadow-xs"
                 title={isMusicPlaying ? 'Pause' : 'Play'}
               >
                 {isMusicPlaying ? <Pause className="w-2.5 h-2.5 fill-current" /> : <Play className="w-2.5 h-2.5 fill-current ml-[1px]" />}
@@ -711,7 +749,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('next'); }}
-                className="p-0.5 rounded-md hover:bg-white/15 text-white/75 hover:text-white cursor-pointer transition-colors"
+                className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
                 title="Next track"
               >
                 <SkipForward className="w-2.5 h-2.5" />
