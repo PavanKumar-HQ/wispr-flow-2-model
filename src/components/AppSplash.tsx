@@ -5,7 +5,7 @@ const LEFT_BARS = [14, 24, 34, 22];
 const RIGHT_BARS = [22, 34, 24, 14];
 
 /**
- * Dark-teal aurora launch reveal with dual reactive equalizer waveforms flanking
+ * Teal aurora launch reveal with dual reactive equalizer waveforms flanking
  * the smiling VoxQuest robot mark — zero spinner rings, zero plain background.
  */
 export const AppSplash: React.FC = () => {
@@ -27,21 +27,21 @@ export const AppSplash: React.FC = () => {
       aria-hidden="true"
       className="fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden select-none"
       style={{
-        background: 'linear-gradient(145deg, #031F1D 0%, #063E3A 52%, #07514C 100%)',
+        background: 'linear-gradient(145deg, #04252B 0%, #084852 52%, #0B616E 100%)',
         opacity: phase === 'fading' ? 0 : 1,
         transform: phase === 'fading' ? 'translateY(-14px) scale(1.03)' : 'translateY(0) scale(1)',
         transition: 'opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
         pointerEvents: phase === 'fading' ? 'none' : 'auto',
       }}
     >
-      {/* Drifting ambient aurora orbs */}
+      {/* Drifting ambient teal aurora orbs */}
       <div
         className="pointer-events-none absolute -top-28 -left-24 w-[420px] h-[420px] rounded-full blur-[90px] vq-aurora-a"
-        style={{ background: 'radial-gradient(circle, rgba(44, 163, 153, 0.42) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(20, 184, 196, 0.48) 0%, transparent 70%)' }}
       />
       <div
         className="pointer-events-none absolute -bottom-32 -right-20 w-[460px] h-[460px] rounded-full blur-[100px] vq-aurora-b"
-        style={{ background: 'radial-gradient(circle, rgba(221, 164, 77, 0.30) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(14, 148, 166, 0.36) 0%, transparent 70%)' }}
       />
 
       {/* Fine diagonal sheen texture */}
@@ -64,7 +64,7 @@ export const AppSplash: React.FC = () => {
                 className="w-[3.5px] rounded-full vq-eq-bar"
                 style={{
                   height: `${h}px`,
-                  background: 'linear-gradient(180deg, #6EE7B7 0%, #2CA399 100%)',
+                  background: 'linear-gradient(180deg, #67E8F9 0%, #0E93A6 100%)',
                   animationDelay: `${i * 95}ms`,
                 }}
               />
@@ -82,7 +82,7 @@ export const AppSplash: React.FC = () => {
                 className="w-[3.5px] rounded-full vq-eq-bar"
                 style={{
                   height: `${h}px`,
-                  background: 'linear-gradient(180deg, #F7C76C 0%, #DDA44D 100%)',
+                  background: 'linear-gradient(180deg, #67E8F9 0%, #0E93A6 100%)',
                   animationDelay: `${(RIGHT_BARS.length - 1 - i) * 95}ms`,
                 }}
               />
@@ -95,7 +95,7 @@ export const AppSplash: React.FC = () => {
           <span
             className="text-xl font-extrabold tracking-[0.34em] pl-1"
             style={{
-              background: 'linear-gradient(90deg, #FFFFFF 0%, #F7E8C6 55%, #DDA44D 100%)',
+              background: 'linear-gradient(90deg, #FFFFFF 0%, #CFFAFE 55%, #67E8F9 100%)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
             }}
