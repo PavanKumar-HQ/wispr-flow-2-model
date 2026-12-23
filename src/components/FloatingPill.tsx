@@ -7,9 +7,11 @@ import {
   X,
   CornerDownLeft,
   LayoutGrid,
+  Play,
   Pause,
   SkipBack,
   SkipForward,
+  Music,
 } from 'lucide-react';
 import { SessionSnapshot, NowPlayingInfo } from '../types';
 import { AudioWaveform } from './AudioWaveform';
@@ -417,27 +419,37 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
               </button>
             </div>
           </>
-        ) : nowPlaying && nowPlaying.is_playing ? (
-          /* MUTUALLY EXCLUSIVE: When music is PLAYING -> Now Playing Island ONLY */
+        ) : nowPlaying && nowPlaying.title ? (
+          /* Show Now Playing Island while a track is loaded (playing OR paused) */
           <>
-            {/* Left: Hub Trigger */}
-            {/* Middle: Source Pill + Track Name */}
-            <div className="flex-1 min-w-0 max-w-[205px] overflow-hidden flex items-center justify-between gap-1.5 px-1 font-sans">
+            {/* Middle: Source Logo + Track Name */}
+            <div className="flex-1 min-w-0 max-w-[215px] overflow-hidden flex items-center justify-between gap-1.5 px-1 font-sans">
               <div
                 className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden"
                 title={`${nowPlaying.title} • ${nowPlaying.source}`}
               >
-                <span
-                  className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full shrink-0 tracking-wider ${
-                    nowPlaying.source.toLowerCase().includes('youtube')
-                      ? 'bg-red-500/10 text-red-600 border border-red-500/20'
-                      : nowPlaying.source.toLowerCase().includes('spotify')
-                      ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20'
-                      : 'bg-rose-500/10 text-rose-700 border border-rose-500/20'
-                  }`}
-                >
-                  {nowPlaying.source}
-                </span>
+                {nowPlaying.source.toLowerCase().includes('youtube') ? (
+                  <span
+                    className="w-5 h-3.5 rounded-[4px] bg-[#FF0000] flex items-center justify-center shrink-0 shadow-xs"
+                    aria-label={nowPlaying.source}
+                  >
+                    <Play className="w-2 h-2 text-white fill-white ml-[0.5px]" />
+                  </span>
+                ) : nowPlaying.source.toLowerCase().includes('spotify') ? (
+                  <span
+                    className="w-4 h-4 rounded-full bg-[#1DB954] flex items-center justify-center shrink-0 shadow-xs"
+                    aria-label="Spotify"
+                  >
+                    <Music className="w-2.5 h-2.5 text-white" />
+                  </span>
+                ) : (
+                  <span
+                    className="w-4 h-4 rounded-[4px] bg-gradient-to-br from-[#FA243C] to-[#FB5C74] flex items-center justify-center shrink-0 shadow-xs"
+                    aria-label={nowPlaying.source}
+                  >
+                    <Music className="w-2.5 h-2.5 text-white" />
+                  </span>
+                )}
                 <span className="text-[11px] font-semibold text-charcoal/90 truncate tracking-tight min-w-0 flex-1">
                   {nowPlaying.title}
                 </span>
@@ -463,13 +475,18 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
+                    setNowPlaying((prev) => (prev ? { ...prev, is_playing: !prev.is_playing } : prev));
                     handleMediaControl('playpause');
                   }}
                   className="p-1 rounded-full text-darkTeal hover:bg-black/10 active:scale-90 transition-transform cursor-pointer"
-                  title="Pause"
-                  aria-label="Pause"
+                  title={nowPlaying.is_playing ? 'Pause' : 'Play'}
+                  aria-label={nowPlaying.is_playing ? 'Pause' : 'Play'}
                 >
-                  <Pause className="w-2.5 h-2.5 fill-current" />
+                  {nowPlaying.is_playing ? (
+                    <Pause className="w-2.5 h-2.5 fill-current" />
+                  ) : (
+                    <Play className="w-2.5 h-2.5 fill-current ml-[0.5px]" />
+                  )}
                 </button>
                 <button
                   data-tauri-no-drag
