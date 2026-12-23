@@ -10,8 +10,8 @@ export const AppSplash: React.FC = () => {
   const [phase, setPhase] = useState<'enter' | 'fading' | 'done'>('enter');
 
   useEffect(() => {
-    const fadeTimer = setTimeout(() => setPhase('fading'), 820);
-    const doneTimer = setTimeout(() => setPhase('done'), 1180);
+    const fadeTimer = setTimeout(() => setPhase('fading'), 1550);
+    const doneTimer = setTimeout(() => setPhase('done'), 2000);
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(doneTimer);
