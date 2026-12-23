@@ -650,7 +650,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
 
   return (
     <div
-      className="w-screen h-screen flex flex-col items-center justify-end pb-0.5 pt-1.5 select-none bg-transparent overflow-visible"
+      className="w-screen h-screen flex flex-col items-center justify-end pb-1 pt-3 px-1.5 select-none bg-transparent overflow-visible"
       style={{ background: 'transparent' }}
     >
       {/* Compact Live Music Controls Pill (matches FloatingPill) OR Status Pill Above Robot */}

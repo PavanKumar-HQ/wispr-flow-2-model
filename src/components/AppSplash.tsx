@@ -27,29 +27,29 @@ export const AppSplash: React.FC = () => {
       aria-hidden="true"
       className="fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden select-none"
       style={{
-        background: 'linear-gradient(145deg, #067A89 0%, #0897A8 50%, #0BB5C6 100%)',
+        background: 'linear-gradient(145deg, #ECECE4 0%, #DFDFD4 55%, #D5D5C8 100%)',
         opacity: phase === 'fading' ? 0 : 1,
         transform: phase === 'fading' ? 'translateY(-14px) scale(1.03)' : 'translateY(0) scale(1)',
         transition: 'opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
         pointerEvents: phase === 'fading' ? 'none' : 'auto',
       }}
     >
-      {/* Drifting ambient cyan-teal aurora orbs */}
+      {/* Subtle ambient teal & amber aurora orbs */}
       <div
         className="pointer-events-none absolute -top-28 -left-24 w-[420px] h-[420px] rounded-full blur-[90px] vq-aurora-a"
-        style={{ background: 'radial-gradient(circle, rgba(165, 243, 252, 0.45) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(7, 81, 76, 0.14) 0%, transparent 70%)' }}
       />
       <div
         className="pointer-events-none absolute -bottom-32 -right-20 w-[460px] h-[460px] rounded-full blur-[100px] vq-aurora-b"
-        style={{ background: 'radial-gradient(circle, rgba(2, 132, 199, 0.32) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(221, 164, 77, 0.18) 0%, transparent 70%)' }}
       />
 
-      {/* Fine diagonal sheen texture */}
+      {/* Fine sheen dot texture */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.08]"
+        className="pointer-events-none absolute inset-0 opacity-[0.06]"
         style={{
           backgroundImage:
-            'radial-gradient(rgba(255,255,255,0.95) 1px, transparent 1px)',
+            'radial-gradient(rgba(7,81,76,0.55) 1px, transparent 1px)',
           backgroundSize: '28px 28px',
         }}
       />
@@ -64,14 +64,14 @@ export const AppSplash: React.FC = () => {
                 className="w-[3.5px] rounded-full vq-eq-bar"
                 style={{
                   height: `${h}px`,
-                  background: 'linear-gradient(180deg, #FFFFFF 0%, #A5F3FC 100%)',
+                  background: 'linear-gradient(180deg, #0D6E67 0%, #07514C 100%)',
                   animationDelay: `${i * 95}ms`,
                 }}
               />
             ))}
           </div>
 
-          <div className="vq-splash-logo drop-shadow-[0_18px_36px_rgba(4,54,66,0.40)]">
+          <div className="vq-splash-logo drop-shadow-[0_14px_28px_rgba(7,81,76,0.20)]">
             <VoxQuestLogo size={76} />
           </div>
 
@@ -82,7 +82,7 @@ export const AppSplash: React.FC = () => {
                 className="w-[3.5px] rounded-full vq-eq-bar"
                 style={{
                   height: `${h}px`,
-                  background: 'linear-gradient(180deg, #FFFFFF 0%, #A5F3FC 100%)',
+                  background: 'linear-gradient(180deg, #E6B562 0%, #C88A32 100%)',
                   animationDelay: `${(RIGHT_BARS.length - 1 - i) * 95}ms`,
                 }}
               />
@@ -92,9 +92,7 @@ export const AppSplash: React.FC = () => {
 
         {/* Crisp wordmark */}
         <div className="flex flex-col items-center gap-2 vq-splash-wordmark">
-          <span
-            className="text-xl font-extrabold tracking-[0.34em] pl-1 text-white drop-shadow-sm"
-          >
+          <span className="text-xl font-extrabold tracking-[0.34em] pl-1 text-[#07514C]">
             VOXQUEST
           </span>
         </div>

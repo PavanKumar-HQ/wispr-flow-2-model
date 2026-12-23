@@ -497,7 +497,7 @@ pub fn run() {
                     WebviewUrl::App("index.html#companion".into())
                 )
                 .title("VoxBot Companion")
-                .inner_size(192.0, 190.0)
+                .inner_size(196.0, 208.0)
                 .decorations(false)
                 .always_on_top(true)
                 .transparent(true)
