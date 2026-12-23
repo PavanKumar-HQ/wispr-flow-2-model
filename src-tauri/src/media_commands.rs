@@ -448,7 +448,7 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
         if let Ok(mut last) = LAST_MEDIA_PROBE_MS.lock() {
-            if now_ms.saturating_sub(*last) < 2500 {
+            if now_ms.saturating_sub(*last) < 1200 {
                 return;
             }
             *last = now_ms;

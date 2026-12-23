@@ -127,7 +127,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
   }, []);
 
   const isPlaying =
-    typeof nowPlaying?.is_playing === 'boolean' && Date.now() < manualToggleUntilRef.current
+    typeof nowPlaying?.is_playing === 'boolean'
       ? nowPlaying.is_playing
       : isSystemAudioPlaying;
 
