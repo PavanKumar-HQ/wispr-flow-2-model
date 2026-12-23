@@ -299,7 +299,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
         if (!cancelled) {
           if (info) setNowPlaying(info);
           setIsMusicPlaying((prev) => {
-            const next = Boolean(playing) || Boolean(info?.is_playing);
+            const next = Boolean(playing);
             return prev === next ? prev : next;
           });
         }
