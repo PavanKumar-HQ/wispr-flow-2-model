@@ -69,6 +69,28 @@ Audit of the current repository checkout (`main` branch). Features are classifie
 
 ## Prioritized Execution Order
 
+### Phase 1 — Live Action Card & Risk-Tiered Verified Actions (Completed)
+- **Direction locked:** Option A — Accessibility-first, local-first, zero continuous screen streaming, speech engine kept isolated.
+- **What was implemented:**
+  - Extended `src-tauri/src/typed_action_engine.rs` with explicit `RiskTier` (`auto`, `preview`, `confirm`, `restricted`), `PlannedAction::risk_tier(&self)`, and `PlannedAction::requires_confirmation(&self)`.
+    - `auto`: `OpenApplication`, `FindFile`
+    - `preview`: `CreateTask`, `CreateReminder`, `CreateMeeting`, `RescheduleMeeting`, `ClarificationRequired`
+    - `confirm`: `CancelMeeting`
+    - `restricted`: `Unsupported`
+  - Added `src/components/LiveActionCard.tsx` — a compact, zero-idle-cost execution status card displaying real stages (`Understanding → Running → Verified / Failed`), risk-tier badge, and **Confirm / Cancel** controls for `awaiting_confirmation` actions.
+  - Added unit test `test_phase1_risk_tier_classification` verifying risk-tier mapping and confirmation policy.
+- **Also completed in this cycle:**
+  - Unified `Home`, `Utilities`, `FloatingPill`, and `VoxBot` on a single `nowPlaying.is_playing` state using exact YouTube `video.paused` reporting (`a110ce4`, `82086fa`).
+  - Added macOS 14.2+ CoreAudio per-process audio source detection (`WhatsApp`, `Safari`, `Brave`, `Chrome`, `Discord`, `Zoom`, `VLC`, `QuickTime`) without Screen Recording permission (`5bdab35`).
+  - Added auto-pause / auto-resume during dictation with native macOS hardware media-key fallback (`0eac9ed`).
+  - Cleared stale Now Playing cards immediately when a YouTube tab or media player closes (`21bd7e3`).
+  - Throttled background `osascript` media probing to `4.5s` to reduce CPU/heat on MacBook Air (`5314fa6`).
+- **Verification:**
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib typed_action_engine`: **8 passed; 0 failed** (`0.06s`)
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib whisper_service`: **4 passed; 0 failed** (`0.01s`)
+  - `pnpm build`: exit 0
+- **Next step (Phase 2):** Wire `LiveActionCard` directly into live typed-action execution IPC events and begin the macOS Accessibility (`AXUIElement`) skill layer for focused app controls.
+
 ### Stage 1 — Recognition Benchmark & Model Upgrade (macOS)
 - **Gap**: `whisper-base-en-q5_1` (57 MB) mishears fast Indian English and proper nouns (*"Zerodha"*, *"Varsity"*).
 - **Action**: Benchmark `whisper-base-en-q5_1` vs `distil-whisper-small-en` vs `whisper-large-v3-turbo` on identical Indian English & technical audio clips (WER, latency, RAM, battery).

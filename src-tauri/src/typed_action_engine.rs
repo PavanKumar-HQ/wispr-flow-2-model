@@ -24,6 +24,50 @@ pub enum RiskLevel {
     High,
 }
 
+/// Phase 1 explicit risk tiers governing execution autonomy for typed actions.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RiskTier {
+    /// Safe read/launch actions executed automatically (e.g. open app, find file).
+    Auto,
+    /// Non-destructive state changes shown clearly before/after execution.
+    Preview,
+    /// Consequential or destructive actions requiring explicit user confirmation.
+    Confirm,
+    /// Unsupported or unsafe operations blocked by policy.
+    Restricted,
+}
+
+impl RiskTier {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Preview => "preview",
+            Self::Confirm => "confirm",
+            Self::Restricted => "restricted",
+        }
+    }
+}
+
+impl PlannedAction {
+    pub fn risk_tier(&self) -> RiskTier {
+        match self {
+            Self::OpenApplication { .. } | Self::FindFile { .. } => RiskTier::Auto,
+            Self::CreateTask { .. }
+            | Self::CreateReminder { .. }
+            | Self::CreateMeeting { .. }
+            | Self::RescheduleMeeting { .. }
+            | Self::ClarificationRequired { .. } => RiskTier::Preview,
+            Self::CancelMeeting { .. } => RiskTier::Confirm,
+            Self::Unsupported { .. } => RiskTier::Restricted,
+        }
+    }
+
+    pub fn requires_confirmation(&self) -> bool {
+        matches!(self.risk_tier(), RiskTier::Confirm)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ExecutionStatus {
     Planned,
@@ -1226,5 +1270,53 @@ mod tests {
             .collect();
         assert!(remaining_active_rems.is_empty(), "Cancelled meeting reminder must be removed");
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_phase1_risk_tier_classification() {
+        assert_eq!(
+            PlannedAction::OpenApplication {
+                app_name: "Finder".to_string()
+            }
+            .risk_tier(),
+            RiskTier::Auto
+        );
+        assert_eq!(
+            PlannedAction::FindFile {
+                root_dir: "/tmp".to_string(),
+                query: "report".to_string()
+            }
+            .risk_tier(),
+            RiskTier::Auto
+        );
+        assert_eq!(
+            PlannedAction::CreateTask {
+                title: "Write tests".to_string(),
+                priority: "high".to_string(),
+                due_date: None,
+            }
+            .risk_tier(),
+            RiskTier::Preview
+        );
+        assert_eq!(
+            PlannedAction::CancelMeeting {
+                target_id: "m1".to_string(),
+                title: "Standup".to_string(),
+            }
+            .risk_tier(),
+            RiskTier::Confirm
+        );
+        assert!(PlannedAction::CancelMeeting {
+            target_id: "m1".to_string(),
+            title: "Standup".to_string(),
+        }
+        .requires_confirmation());
+        assert_eq!(
+            PlannedAction::Unsupported {
+                reason: "shell exec".to_string()
+            }
+            .risk_tier(),
+            RiskTier::Restricted
+        );
     }
 }
