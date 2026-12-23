@@ -169,37 +169,24 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-darkTeal dark:text-white truncate leading-tight">
                 {greetingText}
               </h1>
-              <p className="text-xs text-charcoal/70 dark:text-cream/80 font-sans leading-relaxed flex flex-wrap items-center gap-1.5">
-                {isRecording ? (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta/12 text-terracotta border border-terracotta/30">
-                      <span className="w-1.5 h-1.5 rounded-full bg-terracotta animate-ping" />
-                      Listening
-                    </span>
-                    <span>Speak your thoughts, notes, or commands naturally...</span>
-                  </>
-                ) : isTranscribing ? (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber/20 text-charcoal border border-amber/40">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" />
-                      Processing
-                    </span>
-                    <span>Turning your voice into clean formatted text...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                      Ready
-                    </span>
-                    <span>Press</span>
-                    <kbd className="px-1.5 py-0.5 rounded bg-stone-100 border border-charcoal/15 font-mono text-[11px] font-bold text-darkTeal shadow-2xs">
-                      {formatShortcut(shortcut)}
-                    </kbd>
-                    <span>anywhere or tap to dictate.</span>
-                  </>
-                )}
-              </p>
+              {isRecording && (
+                <p className="text-xs text-charcoal/70 dark:text-cream/80 font-sans flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta/12 text-terracotta border border-terracotta/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-terracotta animate-ping" />
+                    Listening
+                  </span>
+                  <span>Speak your thoughts, notes, or commands naturally...</span>
+                </p>
+              )}
+              {isTranscribing && (
+                <p className="text-xs text-charcoal/70 dark:text-cream/80 font-sans flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber/20 text-charcoal border border-amber/40">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse" />
+                    Processing
+                  </span>
+                  <span>Turning your voice into clean formatted text...</span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -274,12 +261,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         )}
 
         {/* Activation Mode Selector: Push-to-Talk vs Toggle */}
-        <div className="relative pt-3.5 border-t border-charcoal/10 dark:border-darkTealBorder flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-charcoal/65 dark:text-sage text-[11px]">
-            <span className="font-bold text-darkTeal dark:text-amber">Activation:</span>
-            <span>{interactionMode === 'push_to_talk' ? 'Hold shortcut while speaking, release to paste' : 'Tap shortcut once to speak hands-free, tap again to paste'}</span>
-          </div>
-
+        <div className="relative pt-3 border-t border-charcoal/10 dark:border-darkTealBorder flex items-center justify-end">
           <div className="flex items-center p-1 rounded-xl bg-stone-100 dark:bg-darkTealCanvas border border-charcoal/12 dark:border-darkTealBorder shrink-0">
             <button
               type="button"
