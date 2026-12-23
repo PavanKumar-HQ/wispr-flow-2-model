@@ -727,9 +727,14 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-0.5 shrink-0">
+            <div
+              className="flex items-center gap-0.5 shrink-0"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
+                onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('previous'); }}
                 className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
                 title="Previous track"
@@ -738,6 +743,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               </button>
               <button
                 type="button"
+                onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('playpause'); }}
                 className="w-5 h-5 rounded-md bg-gradient-to-br from-teal-300 to-emerald-400 text-[#04252B] hover:from-white hover:to-teal-100 flex items-center justify-center cursor-pointer transition-colors shadow-xs"
                 title={isMusicPlaying ? 'Pause' : 'Play'}
@@ -746,6 +752,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               </button>
               <button
                 type="button"
+                onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); handleMediaControl('next'); }}
                 className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
                 title="Next track"
