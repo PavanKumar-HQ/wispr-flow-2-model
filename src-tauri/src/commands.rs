@@ -1159,9 +1159,14 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         (formatted_transcript, Vec::new())
     };
     formatted_transcript = crate::formatter::normalize_contraction_casing(&formatted_transcript);
-    // Strip any stray leading punctuation left behind by filler removal or Whisper punctuation
+    // Strip stray leading punctuation, hyphens, dashes, or bullets emitted by Whisper at utterance start
+    // unless the user explicitly dictated "bullet point".
+    let explicit_bullet = deduped_raw.to_lowercase().contains("bullet point");
     formatted_transcript = formatted_transcript
-        .trim_start_matches(|c: char| matches!(c, '.' | ',' | ';' | ':' | ' '))
+        .trim_start_matches(|c: char| {
+            matches!(c, '.' | ',' | ';' | ':' | ' ' | '-' | '–' | '—')
+                || (!explicit_bullet && matches!(c, '•' | '*'))
+        })
         .to_string();
     if settings.auto_capitalization {
         let mut chars = formatted_transcript.chars();
