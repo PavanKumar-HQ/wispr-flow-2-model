@@ -297,8 +297,8 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
           ) : null}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+        <div className="relative flex items-center justify-center">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => handleControl('previous')}
@@ -328,7 +328,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
           <button
             type="button"
             onClick={() => handleControl('mute')}
-            className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+            className={`absolute right-0 p-1.5 rounded-lg transition-all cursor-pointer ${
               isMuted
                 ? 'bg-terracotta text-white'
                 : 'text-white/85 hover:text-white hover:bg-white/15'
