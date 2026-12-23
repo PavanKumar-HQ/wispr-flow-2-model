@@ -481,7 +481,7 @@ pub fn run() {
                             ns_win.setOpaque_(NO);
                             ns_win.setBackgroundColor_(NSColor::clearColor(nil));
                             ns_win.setHasShadow_(NO);
-                            let () = objc::msg_send![ns_win, setMovableByWindowBackground: 1u8];
+                            let () = objc::msg_send![ns_win, setMovableByWindowBackground: 0u8];
                             let () = objc::msg_send![ns_win, setMovable: 1u8];
                             let () = objc::msg_send![ns_win, orderFrontRegardless];
                         }
@@ -530,7 +530,7 @@ pub fn run() {
                             ns_win.setOpaque_(NO);
                             ns_win.setBackgroundColor_(NSColor::clearColor(nil));
                             ns_win.setHasShadow_(NO);
-                            let () = objc::msg_send![ns_win, setMovableByWindowBackground: 1u8];
+                            let () = objc::msg_send![ns_win, setMovableByWindowBackground: 0u8];
                             let () = objc::msg_send![ns_win, setMovable: 1u8];
                             let () = objc::msg_send![ns_win, orderFrontRegardless];
                         }
