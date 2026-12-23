@@ -693,24 +693,15 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                 : 'Now Playing'
             }
           >
-            {/* Mini artwork thumbnail (static image, zero video) or animated teal/green beat bars */}
+            {/* Clean album cover image (static image, zero video) or animated teal/green beat bars */}
             {nowPlaying?.artwork_url ? (
-              <div className="relative w-7 h-7 rounded-lg overflow-hidden shrink-0 border border-teal-300/30">
-                <img
-                  src={nowPlaying.artwork_url}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-                {isMusicPlaying && (
-                  <div className="absolute inset-0 bg-black/35 flex items-end justify-center gap-[1.5px] pb-1">
-                    <span className="w-[2px] h-3 rounded-full bg-teal-300 vq-beat-bar vq-beat-bar-1" />
-                    <span className="w-[2px] h-4 rounded-full bg-emerald-400 vq-beat-bar vq-beat-bar-2" />
-                    <span className="w-[2px] h-2.5 rounded-full bg-cyan-300 vq-beat-bar vq-beat-bar-3" />
-                  </div>
-                )}
-              </div>
+              <img
+                src={nowPlaying.artwork_url}
+                alt={nowPlaying.title || 'Album cover'}
+                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-teal-300/35 shadow-sm"
+              />
             ) : (
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500/35 to-emerald-500/25 border border-teal-300/25 flex items-end justify-center gap-[1.5px] pb-1.5 shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-500/35 to-emerald-500/25 border border-teal-300/25 flex items-end justify-center gap-[1.5px] pb-2 shrink-0">
                 <span className={`w-[2px] h-2.5 rounded-full bg-teal-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1'}`} />
                 <span className={`w-[2px] h-4 rounded-full bg-emerald-400 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-1.5'}`} />
                 <span className={`w-[2px] h-3 rounded-full bg-cyan-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1'}`} />
@@ -722,10 +713,19 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               <div className="text-[8.5px] font-bold text-white truncate leading-tight">
                 {nowPlaying?.title || 'Audio Playing'}
               </div>
-              <div className="text-[7px] font-medium text-teal-200/80 truncate leading-tight tabular-nums">
-                {nowPlaying?.duration_secs
-                  ? `${formatMediaTime(displayPos)} / ${formatMediaTime(nowPlaying.duration_secs)}`
-                  : nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
+              <div className="text-[7px] font-medium text-teal-200/85 truncate leading-tight tabular-nums flex items-center gap-1">
+                {isMusicPlaying && nowPlaying?.artwork_url && (
+                  <span className="inline-flex items-end gap-[1px] h-2 shrink-0">
+                    <span className="w-[1.5px] h-2 rounded-full bg-teal-300 vq-beat-bar vq-beat-bar-1" />
+                    <span className="w-[1.5px] h-2 rounded-full bg-emerald-400 vq-beat-bar vq-beat-bar-2" />
+                    <span className="w-[1.5px] h-1.5 rounded-full bg-cyan-300 vq-beat-bar vq-beat-bar-3" />
+                  </span>
+                )}
+                <span className="truncate">
+                  {nowPlaying?.duration_secs
+                    ? `${formatMediaTime(displayPos)} / ${formatMediaTime(nowPlaying.duration_secs)}`
+                    : nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
+                </span>
               </div>
             </div>
 

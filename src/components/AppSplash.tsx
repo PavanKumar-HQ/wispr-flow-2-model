@@ -27,7 +27,7 @@ export const AppSplash: React.FC = () => {
       aria-hidden="true"
       className="fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden select-none"
       style={{
-        background: 'linear-gradient(145deg, #04252B 0%, #084852 52%, #0B616E 100%)',
+        background: 'linear-gradient(145deg, #094552 0%, #0E6B78 52%, #138794 100%)',
         opacity: phase === 'fading' ? 0 : 1,
         transform: phase === 'fading' ? 'translateY(-14px) scale(1.03)' : 'translateY(0) scale(1)',
         transition: 'opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -37,11 +37,11 @@ export const AppSplash: React.FC = () => {
       {/* Drifting ambient teal aurora orbs */}
       <div
         className="pointer-events-none absolute -top-28 -left-24 w-[420px] h-[420px] rounded-full blur-[90px] vq-aurora-a"
-        style={{ background: 'radial-gradient(circle, rgba(20, 184, 196, 0.48) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(56, 189, 212, 0.45) 0%, transparent 70%)' }}
       />
       <div
         className="pointer-events-none absolute -bottom-32 -right-20 w-[460px] h-[460px] rounded-full blur-[100px] vq-aurora-b"
-        style={{ background: 'radial-gradient(circle, rgba(14, 148, 166, 0.36) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(14, 165, 194, 0.35) 0%, transparent 70%)' }}
       />
 
       {/* Fine diagonal sheen texture */}

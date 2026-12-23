@@ -23,6 +23,67 @@ pub struct NowPlayingInfo {
 pub static NOW_PLAYING_INFO: Mutex<Option<NowPlayingInfo>> = Mutex::new(None);
 static LAST_MEDIA_PROBE_MS: Mutex<u64> = Mutex::new(0);
 static MEDIA_PROBE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+static ARTWORK_CACHE: Mutex<Option<std::collections::HashMap<String, Option<String>>>> = Mutex::new(None);
+
+fn url_encode_simple(input: &str) -> String {
+    input
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.' || b == b'~' {
+                (b as char).to_string()
+            } else if b == b' ' {
+                "+".to_string()
+            } else {
+                format!("%{:02X}", b)
+            }
+        })
+        .collect()
+}
+
+/// Zero-key album cover lookup (cached per track) for Apple Music / web players without a direct cover URL.
+fn fetch_artwork_fallback(title: &str, artist: Option<&str>) -> Option<String> {
+    if cfg!(test) || title.trim().is_empty() {
+        return None;
+    }
+    let key = format!("{}|{}", title.trim().to_lowercase(), artist.unwrap_or("").trim().to_lowercase());
+    if let Ok(guard) = ARTWORK_CACHE.lock() {
+        if let Some(map) = guard.as_ref() {
+            if let Some(cached) = map.get(&key) {
+                return cached.clone();
+            }
+        }
+    }
+
+    let term = match artist {
+        Some(a) if !a.trim().is_empty() => format!("{} {}", title.trim(), a.trim()),
+        _ => title.trim().to_string(),
+    };
+    let url = format!(
+        "https://itunes.apple.com/search?term={}&media=music&entity=song&limit=1",
+        url_encode_simple(&term)
+    );
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_millis(1800))
+        .build()
+        .ok()?;
+    let json: serde_json::Value = client.get(&url).send().ok()?.json().ok()?;
+    let art = json
+        .get("results")
+        .and_then(|r| r.as_array())
+        .and_then(|arr| arr.first())
+        .and_then(|item| item.get("artworkUrl100"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.replace("100x100bb", "300x300bb"));
+
+    if let Ok(mut guard) = ARTWORK_CACHE.lock() {
+        let map = guard.get_or_insert_with(std::collections::HashMap::new);
+        if map.len() > 120 {
+            map.clear();
+        }
+        map.insert(key, art.clone());
+    }
+    art
+}
 
 fn extract_youtube_video_id(url: &str) -> Option<String> {
     if let Some(pos) = url.find("v=") {
@@ -250,7 +311,10 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
         std::thread::spawn(move || {
             let probed = probe_system_now_playing_macos();
             MEDIA_PROBE_IN_FLIGHT.store(false, Ordering::SeqCst);
-            if let Some(info) = probed {
+        if let Some(mut info) = probed {
+            if info.artwork_url.is_none() && info.title != "Audio Playing" && info.title != "System Audio" {
+                info.artwork_url = fetch_artwork_fallback(&info.title, info.artist.as_deref());
+            }
                 let mut changed = false;
                 if let Ok(mut g) = NOW_PLAYING_INFO.lock() {
                     let same = g.as_ref().map(|prev| {
