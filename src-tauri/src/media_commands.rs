@@ -440,6 +440,171 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
     })
 }
 
+/// Uses macOS 14.2+ CoreAudio per-process API (`kAudioHardwarePropertyProcessObjectList`)
+/// to identify the exact app currently outputting audio (WhatsApp, Safari, Brave, VLC, Zoom, etc.)
+/// without Screen Recording permission or virtual audio drivers.
+#[cfg(target_os = "macos")]
+fn detect_active_audio_app_macos() -> Option<String> {
+    #[repr(C)]
+    struct AudioObjectPropertyAddress {
+        m_selector: u32,
+        m_scope: u32,
+        m_element: u32,
+    }
+
+    #[link(name = "CoreAudio", kind = "framework")]
+    extern "C" {
+        fn AudioObjectGetPropertyDataSize(
+            in_object_id: u32,
+            in_address: *const AudioObjectPropertyAddress,
+            in_qualifier_data_size: u32,
+            in_qualifier_data: *const std::ffi::c_void,
+            out_data_size: *mut u32,
+        ) -> i32;
+        fn AudioObjectGetPropertyData(
+            in_object_id: u32,
+            in_address: *const AudioObjectPropertyAddress,
+            in_qualifier_data_size: u32,
+            in_qualifier_data: *const std::ffi::c_void,
+            io_data_size: *mut u32,
+            out_data: *mut std::ffi::c_void,
+        ) -> i32;
+    }
+
+    const K_AUDIO_OBJECT_SYSTEM_OBJECT: u32 = 1;
+    const K_AUDIO_HARDWARE_PROP_PROCESS_LIST: u32 = 0x7072_7323; // 'prs#'
+    const K_AUDIO_PROCESS_PROP_IS_RUNNING_OUTPUT: u32 = 0x7069_726F; // 'piro'
+    const K_AUDIO_PROCESS_PROP_PID: u32 = 0x7070_6964; // 'ppid'
+    const K_AUDIO_OBJECT_PROP_SCOPE_GLOBAL: u32 = 0x676C_6F62; // 'glob'
+    const K_AUDIO_OBJECT_PROP_ELEMENT_MAIN: u32 = 0;
+
+    unsafe {
+        let list_addr = AudioObjectPropertyAddress {
+            m_selector: K_AUDIO_HARDWARE_PROP_PROCESS_LIST,
+            m_scope: K_AUDIO_OBJECT_PROP_SCOPE_GLOBAL,
+            m_element: K_AUDIO_OBJECT_PROP_ELEMENT_MAIN,
+        };
+        let mut size: u32 = 0;
+        if AudioObjectGetPropertyDataSize(
+            K_AUDIO_OBJECT_SYSTEM_OBJECT,
+            &list_addr,
+            0,
+            std::ptr::null(),
+            &mut size,
+        ) != 0
+            || size == 0
+        {
+            return None;
+        }
+
+        let count = (size as usize) / std::mem::size_of::<u32>();
+        let mut obj_ids = vec![0u32; count];
+        let mut io_size = size;
+        if AudioObjectGetPropertyData(
+            K_AUDIO_OBJECT_SYSTEM_OBJECT,
+            &list_addr,
+            0,
+            std::ptr::null(),
+            &mut io_size,
+            obj_ids.as_mut_ptr().cast(),
+        ) != 0
+        {
+            return None;
+        }
+
+        let run_addr = AudioObjectPropertyAddress {
+            m_selector: K_AUDIO_PROCESS_PROP_IS_RUNNING_OUTPUT,
+            m_scope: K_AUDIO_OBJECT_PROP_SCOPE_GLOBAL,
+            m_element: K_AUDIO_OBJECT_PROP_ELEMENT_MAIN,
+        };
+        let pid_addr = AudioObjectPropertyAddress {
+            m_selector: K_AUDIO_PROCESS_PROP_PID,
+            m_scope: K_AUDIO_OBJECT_PROP_SCOPE_GLOBAL,
+            m_element: K_AUDIO_OBJECT_PROP_ELEMENT_MAIN,
+        };
+
+        let my_pid = std::process::id() as i32;
+        for obj_id in obj_ids {
+            let mut is_running: u32 = 0;
+            let mut r_size = std::mem::size_of::<u32>() as u32;
+            if AudioObjectGetPropertyData(
+                obj_id,
+                &run_addr,
+                0,
+                std::ptr::null(),
+                &mut r_size,
+                (&mut is_running as *mut u32).cast(),
+            ) != 0
+                || is_running == 0
+            {
+                continue;
+            }
+
+            let mut pid: i32 = 0;
+            let mut p_size = std::mem::size_of::<i32>() as u32;
+            if AudioObjectGetPropertyData(
+                obj_id,
+                &pid_addr,
+                0,
+                std::ptr::null(),
+                &mut p_size,
+                (&mut pid as *mut i32).cast(),
+            ) != 0
+                || pid <= 0
+                || pid == my_pid
+            {
+                continue;
+            }
+
+            if let Ok(out) = std::process::Command::new("ps")
+                .args(["-p", &pid.to_string(), "-o", "comm="])
+                .output()
+            {
+                let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if path.is_empty() {
+                    continue;
+                }
+                let raw_name = std::path::Path::new(&path)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(&path);
+                let lower = raw_name.to_lowercase();
+                if lower.contains("coreaudiod")
+                    || lower.contains("systemsound")
+                    || lower.contains("voxquest")
+                {
+                    continue;
+                }
+                let friendly = if lower.contains("whatsapp") {
+                    "WhatsApp"
+                } else if lower.contains("safari") || lower.contains("webkit") {
+                    "Safari"
+                } else if lower.contains("brave") {
+                    "Brave"
+                } else if lower.contains("chrome") {
+                    "Chrome"
+                } else if lower.contains("spotify") {
+                    "Spotify"
+                } else if lower == "music" {
+                    "Apple Music"
+                } else if lower.contains("discord") {
+                    "Discord"
+                } else if lower.contains("zoom") {
+                    "Zoom"
+                } else if lower.contains("vlc") {
+                    "VLC"
+                } else if lower.contains("quicktime") {
+                    "QuickTime"
+                } else {
+                    raw_name
+                };
+                return Some(friendly.to_string());
+            }
+        }
+    }
+    None
+}
+
 fn spawn_now_playing_probe(app: Option<AppHandle>) {
     #[cfg(target_os = "macos")]
     {
@@ -457,7 +622,20 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
             return;
         }
         std::thread::spawn(move || {
-            let probed = probe_system_now_playing_macos();
+            let probed = probe_system_now_playing_macos().or_else(|| {
+                if !is_coreaudio_output_running() {
+                    return None;
+                }
+                detect_active_audio_app_macos().map(|app_name| NowPlayingInfo {
+                    is_playing: true,
+                    title: format!("Audio from {}", app_name),
+                    source: app_name,
+                    artist: None,
+                    artwork_url: None,
+                    position_secs: None,
+                    duration_secs: None,
+                })
+            });
             MEDIA_PROBE_IN_FLIGHT.store(false, Ordering::SeqCst);
         if let Some(mut info) = probed {
             if info.artwork_url.is_none() && info.title != "Audio Playing" && info.title != "System Audio" {
