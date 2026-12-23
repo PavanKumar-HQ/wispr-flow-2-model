@@ -118,20 +118,18 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   };
 
   useEffect(() => {
-    if (typeof nowPlaying?.position_secs === 'number') {
-      setDisplayPos(nowPlaying.position_secs);
-    }
+    setDisplayPos(typeof nowPlaying?.position_secs === 'number' ? nowPlaying.position_secs : 0);
   }, [nowPlaying?.position_secs, nowPlaying?.title]);
 
   useEffect(() => {
-    if (!isMusicPlaying || !nowPlaying?.duration_secs) return;
+    if (!isMusicPlaying || typeof nowPlaying?.position_secs !== 'number' || !nowPlaying?.duration_secs) return;
     const t = setInterval(() => {
       setDisplayPos((prev) =>
         nowPlaying.duration_secs ? Math.min(nowPlaying.duration_secs, prev + 1) : prev + 1
       );
     }, 1000);
     return () => clearInterval(t);
-  }, [isMusicPlaying, nowPlaying?.duration_secs]);
+  }, [isMusicPlaying, nowPlaying?.position_secs, nowPlaying?.duration_secs]);
 
   const handleMediaControl = async (action: 'playpause' | 'next' | 'previous') => {
     try {
@@ -722,7 +720,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                   </span>
                 )}
                 <span className="truncate">
-                  {nowPlaying?.duration_secs
+                  {typeof nowPlaying?.position_secs === 'number'
                     ? formatMediaTime(displayPos)
                     : nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
                 </span>
@@ -756,8 +754,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               </button>
             </div>
 
-            {/* Sleek live progress line bar along bottom edge */}
-            {nowPlaying?.duration_secs && nowPlaying.duration_secs > 0 && (
+            {/* Sleek live progress line bar along bottom edge (only when real live position is synced) */}
+            {typeof nowPlaying?.position_secs === 'number' && nowPlaying?.duration_secs && nowPlaying.duration_secs > 0 && (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-white/15">
                 <div
                   className="h-full transition-all duration-700 ease-linear"

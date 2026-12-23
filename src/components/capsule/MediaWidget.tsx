@@ -126,25 +126,25 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
   const isPlaying = Boolean(nowPlaying?.is_playing || isSystemAudioPlaying);
 
   useEffect(() => {
-    if (!isSeeking && typeof nowPlaying?.position_secs === 'number') {
-      setDisplayPos(nowPlaying.position_secs);
+    if (!isSeeking) {
+      setDisplayPos(typeof nowPlaying?.position_secs === 'number' ? nowPlaying.position_secs : 0);
     }
   }, [nowPlaying?.position_secs, nowPlaying?.title, isSeeking]);
 
   useEffect(() => {
-    if (!isPlaying || !nowPlaying?.duration_secs || isSeeking) return;
+    if (!isPlaying || typeof nowPlaying?.position_secs !== 'number' || !nowPlaying?.duration_secs || isSeeking) return;
     const t = setInterval(() => {
       setDisplayPos((prev) =>
         nowPlaying.duration_secs ? Math.min(nowPlaying.duration_secs, prev + 1) : prev + 1
       );
     }, 1000);
     return () => clearInterval(t);
-  }, [isPlaying, nowPlaying?.duration_secs, isSeeking]);
+  }, [isPlaying, nowPlaying?.position_secs, nowPlaying?.duration_secs, isSeeking]);
 
-  const progressPct =
-    nowPlaying?.duration_secs && nowPlaying.duration_secs > 0
-      ? Math.min(100, Math.max(0, (displayPos / nowPlaying.duration_secs) * 100))
-      : 0;
+  const hasLivePosition = typeof nowPlaying?.position_secs === 'number' && Boolean(nowPlaying?.duration_secs && nowPlaying.duration_secs > 0);
+  const progressPct = hasLivePosition && nowPlaying?.duration_secs
+    ? Math.min(100, Math.max(0, (displayPos / nowPlaying.duration_secs) * 100))
+    : 0;
 
   const handleControl = async (action: 'playpause' | 'next' | 'previous' | 'mute') => {
     try {
@@ -238,19 +238,18 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
         }}
       >
         <div className="space-y-1">
-          <div className="relative h-4 flex items-center group">
-            <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
-              <div
-                className={`h-full rounded-full ${isSeeking ? '' : 'transition-all duration-700 ease-linear'}`}
-                style={{
-                  width: `${nowPlaying?.duration_secs ? progressPct : isPlaying ? 38 : 0}%`,
-                  background: 'linear-gradient(90deg, #67E8F9 0%, #0EA5C2 100%)',
-                }}
-              />
-            </div>
-
-            {nowPlaying?.duration_secs && nowPlaying.duration_secs > 0 && (
-              <>
+          {hasLivePosition && nowPlaying?.duration_secs ? (
+            <>
+              <div className="relative h-4 flex items-center group">
+                <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${isSeeking ? '' : 'transition-all duration-700 ease-linear'}`}
+                    style={{
+                      width: `${progressPct}%`,
+                      background: 'linear-gradient(90deg, #67E8F9 0%, #0EA5C2 100%)',
+                    }}
+                  />
+                </div>
                 <span
                   className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-[#0EA5C2] shadow-[0_0_8px_rgba(103,232,249,0.85)] transition-transform group-hover:scale-110"
                   style={{ left: `${progressPct}%` }}
@@ -286,12 +285,16 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
                   }}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
-              </>
-            )}
-          </div>
-          <div className="flex items-center justify-between text-[9.5px] font-mono text-white/85 tabular-nums">
-            <span>{nowPlaying?.duration_secs ? formatDuration(displayPos) : isPlaying ? 'LIVE' : '0:00'}</span>
-          </div>
+              </div>
+              <div className="flex items-center justify-between text-[9.5px] font-mono text-white/85 tabular-nums">
+                <span>{formatDuration(displayPos)}</span>
+              </div>
+            </>
+          ) : isPlaying && (nowPlaying?.source === 'YouTube' || nowPlaying?.source === 'YouTube Music') ? (
+            <div className="text-[9.5px] font-medium text-cyan-100/80 py-0.5">
+              To sync live time &amp; seek in browser: enable <span className="font-mono text-white">View → Developer → Allow JavaScript from Apple Events</span>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex items-center justify-between gap-2">
