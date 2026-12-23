@@ -195,6 +195,52 @@ fn run_osascript(label: &str, script: &str) -> Option<String> {
     }
 }
 
+/// Posts a native macOS hardware media key (16=Play/Pause, 17=Next, 18=Previous).
+/// Works across Brave, Chrome, Safari, Spotify, and Apple Music without requiring JS-from-AppleScript.
+#[cfg(target_os = "macos")]
+fn send_macos_media_key(key_type: i32) {
+    #[repr(C)]
+    #[derive(Copy, Clone)]
+    struct NSPoint {
+        x: f64,
+        y: f64,
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventPost(tap: u32, event: *mut std::ffi::c_void);
+    }
+
+    const K_CG_HID_EVENT_TAP: u32 = 0;
+
+    unsafe {
+        use objc::{class, msg_send, sel, sel_impl};
+        let ns_event_cls = class!(NSEvent);
+        for &down in &[true, false] {
+            let flags: u64 = if down { 0x0a00 } else { 0x0b00 };
+            let data1: i64 = ((key_type as i64) << 16) | ((flags as i64) << 8);
+            let event: *mut objc::runtime::Object = msg_send![
+                ns_event_cls,
+                otherEventWithType: 14u64
+                location: NSPoint { x: 0.0, y: 0.0 }
+                modifierFlags: flags
+                timestamp: 0.0f64
+                windowNumber: 0i64
+                context: std::ptr::null_mut::<std::ffi::c_void>()
+                subtype: 8i16
+                data1: data1
+                data2: -1i64
+            ];
+            if !event.is_null() {
+                let cg_event: *mut std::ffi::c_void = msg_send![event, CGEvent];
+                if !cg_event.is_null() {
+                    CGEventPost(K_CG_HID_EVENT_TAP, cg_event);
+                }
+            }
+        }
+    }
+}
+
 /// Probes active macOS media players WITHOUT touching "System Events" (avoids System Events TCC blocks).
 /// Checks Spotify → Apple Music → Brave Browser → Google Chrome → Safari individually.
 #[cfg(target_os = "macos")]
@@ -728,162 +774,220 @@ pub fn media_control_cmd(app: AppHandle, action: String) -> Result<String, Strin
 
             #[cfg(target_os = "macos")]
             {
-                let script = r#"
-                    tell application "System Events"
-                        set isSpotifyRunning to (exists (processes where name is "Spotify"))
-                        set isMusicRunning to (exists (processes where name is "Music"))
-                        set isChromeRunning to (exists (processes where name is "Google Chrome"))
-                        set isBraveRunning to (exists (processes where name is "Brave Browser"))
-                        set isSafariRunning to (exists (processes where name is "Safari"))
-                    end tell
-                    if isSpotifyRunning then
-                        tell application "Spotify" to playpause
-                    else if isMusicRunning then
-                        tell application "Music" to playpause
-                    else if isChromeRunning then
-                        tell application "Google Chrome"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "var v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); }"
-                                        return
-                                    end if
+                std::thread::spawn(|| {
+                    if is_macos_process_running("Spotify") {
+                        if run_osascript("SpotifyPP", r#"tell application "Spotify" to playpause"#).is_some() {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Music") {
+                        if run_osascript("MusicPP", r#"tell application "Music" to playpause"#).is_some() {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Brave Browser") {
+                        let ok = run_osascript(
+                            "BravePP",
+                            r#"tell application "Brave Browser"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            execute t javascript "var v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); }"
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    else if isBraveRunning then
-                        tell application "Brave Browser"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "var v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); }"
-                                        return
-                                    end if
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Google Chrome") {
+                        let ok = run_osascript(
+                            "ChromePP",
+                            r#"tell application "Google Chrome"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            execute t javascript "var v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); }"
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    else if isSafariRunning then
-                        tell application "Safari"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        do JavaScript "var v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); }" in t
-                                        return
-                                    end if
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Safari") {
+                        let ok = run_osascript(
+                            "SafariPP",
+                            r#"tell application "Safari"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            do JavaScript "var v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); }" in t
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    end if
-                "#;
-                let _ = std::process::Command::new("osascript").arg("-e").arg(script).spawn();
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    // Reliable fallback: send native macOS Play/Pause media key (works even when Brave blocks JS-AppleScript)
+                    send_macos_media_key(16);
+                });
             }
             Ok("Toggled playback".to_string())
         }
         "next" => {
             #[cfg(target_os = "macos")]
             {
-                let script = r#"
-                    tell application "System Events"
-                        set isSpotifyRunning to (exists (processes where name is "Spotify"))
-                        set isMusicRunning to (exists (processes where name is "Music"))
-                        set isChromeRunning to (exists (processes where name is "Google Chrome"))
-                        set isBraveRunning to (exists (processes where name is "Brave Browser"))
-                        set isSafariRunning to (exists (processes where name is "Safari"))
-                    end tell
-                    if isSpotifyRunning then
-                        tell application "Spotify" to next track
-                    else if isMusicRunning then
-                        tell application "Music" to next track
-                    else if isChromeRunning then
-                        tell application "Google Chrome"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "var btn = document.querySelector('.ytp-next-button') || document.querySelector('video'); if (btn) btn.click();"
-                                        return
-                                    end if
+                std::thread::spawn(|| {
+                    if is_macos_process_running("Spotify") {
+                        if run_osascript("SpotifyNext", r#"tell application "Spotify" to next track"#).is_some() {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Music") {
+                        if run_osascript("MusicNext", r#"tell application "Music" to next track"#).is_some() {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Brave Browser") {
+                        let ok = run_osascript(
+                            "BraveNext",
+                            r#"tell application "Brave Browser"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            execute t javascript "var btn = document.querySelector('.ytp-next-button') || document.querySelector('video'); if (btn) btn.click();"
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    else if isBraveRunning then
-                        tell application "Brave Browser"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "var btn = document.querySelector('.ytp-next-button') || document.querySelector('video'); if (btn) btn.click();"
-                                        return
-                                    end if
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Google Chrome") {
+                        let ok = run_osascript(
+                            "ChromeNext",
+                            r#"tell application "Google Chrome"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            execute t javascript "var btn = document.querySelector('.ytp-next-button') || document.querySelector('video'); if (btn) btn.click();"
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    else if isSafariRunning then
-                        tell application "Safari"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        do JavaScript "var btn = document.querySelector('.ytp-next-button') || document.querySelector('video'); if (btn) btn.click();" in t
-                                        return
-                                    end if
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Safari") {
+                        let ok = run_osascript(
+                            "SafariNext",
+                            r#"tell application "Safari"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            do JavaScript "var btn = document.querySelector('.ytp-next-button') || document.querySelector('video'); if (btn) btn.click();" in t
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    end if
-                "#;
-                let _ = std::process::Command::new("osascript").arg("-e").arg(script).spawn();
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    send_macos_media_key(17);
+                });
             }
             Ok("Next track".to_string())
         }
         "previous" => {
             #[cfg(target_os = "macos")]
             {
-                let script = r#"
-                    tell application "System Events"
-                        set isSpotifyRunning to (exists (processes where name is "Spotify"))
-                        set isMusicRunning to (exists (processes where name is "Music"))
-                        set isChromeRunning to (exists (processes where name is "Google Chrome"))
-                        set isBraveRunning to (exists (processes where name is "Brave Browser"))
-                        set isSafariRunning to (exists (processes where name is "Safari"))
-                    end tell
-                    if isSpotifyRunning then
-                        tell application "Spotify" to previous track
-                    else if isMusicRunning then
-                        tell application "Music" to previous track
-                    else if isChromeRunning then
-                        tell application "Google Chrome"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "var v = document.querySelector('video'); if (v) { if (v.currentTime > 3) { v.currentTime = 0; } else { var btn = document.querySelector('.ytp-prev-button'); if (btn) btn.click(); } }"
-                                        return
-                                    end if
+                std::thread::spawn(|| {
+                    if is_macos_process_running("Spotify") {
+                        if run_osascript("SpotifyPrev", r#"tell application "Spotify" to previous track"#).is_some() {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Music") {
+                        if run_osascript("MusicPrev", r#"tell application "Music" to previous track"#).is_some() {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Brave Browser") {
+                        let ok = run_osascript(
+                            "BravePrev",
+                            r#"tell application "Brave Browser"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            execute t javascript "var v = document.querySelector('video'); if (v) { if (v.currentTime > 3) { v.currentTime = 0; } else { var btn = document.querySelector('.ytp-prev-button'); if (btn) btn.click(); } }"
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    else if isBraveRunning then
-                        tell application "Brave Browser"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        execute t javascript "var v = document.querySelector('video'); if (v) { if (v.currentTime > 3) { v.currentTime = 0; } else { var btn = document.querySelector('.ytp-prev-button'); if (btn) btn.click(); } }"
-                                        return
-                                    end if
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Google Chrome") {
+                        let ok = run_osascript(
+                            "ChromePrev",
+                            r#"tell application "Google Chrome"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            execute t javascript "var v = document.querySelector('video'); if (v) { if (v.currentTime > 3) { v.currentTime = 0; } else { var btn = document.querySelector('.ytp-prev-button'); if (btn) btn.click(); } }"
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    else if isSafariRunning then
-                        tell application "Safari"
-                            repeat with w in windows
-                                repeat with t in tabs of w
-                                    if URL of t contains "youtube.com" then
-                                        do JavaScript "var v = document.querySelector('video'); if (v) { if (v.currentTime > 3) { v.currentTime = 0; } else { var btn = document.querySelector('.ytp-prev-button'); if (btn) btn.click(); } }" in t
-                                        return
-                                    end if
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    if is_macos_process_running("Safari") {
+                        let ok = run_osascript(
+                            "SafariPrev",
+                            r#"tell application "Safari"
+                                repeat with w in windows
+                                    repeat with t in tabs of w
+                                        if URL of t contains "youtube.com" then
+                                            do JavaScript "var v = document.querySelector('video'); if (v) { if (v.currentTime > 3) { v.currentTime = 0; } else { var btn = document.querySelector('.ytp-prev-button'); if (btn) btn.click(); } }" in t
+                                            return "OK"
+                                        end if
+                                    end repeat
                                 end repeat
-                            end repeat
-                        end tell
-                    end if
-                "#;
-                let _ = std::process::Command::new("osascript").arg("-e").arg(script).spawn();
+                            end tell"#,
+                        ).is_some();
+                        if ok {
+                            return;
+                        }
+                    }
+                    send_macos_media_key(18);
+                });
             }
             Ok("Previous track".to_string())
         }
