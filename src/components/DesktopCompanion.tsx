@@ -720,7 +720,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                   : nowPlaying?.title || 'Audio Playing'}
               </div>
               <div className="text-[7px] font-medium text-teal-200/85 truncate leading-tight tabular-nums flex items-center gap-1">
-                {isMusicPlaying && nowPlaying?.artwork_url && (
+                {isMusicPlaying &&
+                  nowPlaying?.artwork_url &&
+                  (isMusicOrVideoPlatform(nowPlaying?.source) || !nowPlaying?.title?.startsWith('Audio from ')) && (
                   <span className="inline-flex items-end gap-[1px] h-2 shrink-0">
                     <span className="w-[1.5px] h-2 rounded-full bg-teal-300 vq-beat-bar vq-beat-bar-1" />
                     <span className="w-[1.5px] h-2 rounded-full bg-emerald-400 vq-beat-bar vq-beat-bar-2" />
