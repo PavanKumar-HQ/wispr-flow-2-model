@@ -122,6 +122,9 @@ export const MeetingAssistantTab: React.FC = () => {
   const [sentTaskIds, setSentTaskIds] = useState<Record<string, boolean>>({});
   const [taskError, setTaskError] = useState<string | null>(null);
   const [mobileShowNote, setMobileShowNote] = useState(true);
+  const [liveSpeaker, setLiveSpeaker] = useState<string>('You');
+  const [customSpeakers, setCustomSpeakers] = useState<string[]>([]);
+  const [newSpeakerName, setNewSpeakerName] = useState<string>('');
 
   const liveSpeakerRef = useRef<string>('You');
   const transcriptContainerRef = useRef<HTMLDivElement>(null);
@@ -303,6 +306,7 @@ export const MeetingAssistantTab: React.FC = () => {
 
   const handleReassignUtteranceSpeaker = async (utteranceId: string, newSpeaker: string) => {
     if (!currentSession) return;
+    const oldSpeaker = currentSession.utterances.find((u) => u.id === utteranceId)?.speaker;
     const isUser = newSpeaker === 'You';
     try {
       const updated = await safeInvoke<MeetingSession>('update_meeting_utterance_speaker_cmd', {
@@ -311,6 +315,27 @@ export const MeetingAssistantTab: React.FC = () => {
         speaker: newSpeaker,
         isUser,
       });
+      // Also bulk-rename other auto-labeled segments from the same Speaker N / Attendee in this session
+      if (oldSpeaker && oldSpeaker !== newSpeaker && (oldSpeaker === 'Attendee' || oldSpeaker.startsWith('Speaker '))) {
+        const siblings = currentSession.utterances.filter(
+          (u) => u.id !== utteranceId && u.speaker === oldSpeaker
+        );
+        let latest = updated;
+        for (const sib of siblings) {
+          try {
+            latest = await safeInvoke<MeetingSession>('update_meeting_utterance_speaker_cmd', {
+              sessionId: currentSession.id,
+              utteranceId: sib.id,
+              speaker: newSpeaker,
+              isUser,
+            });
+          } catch {}
+        }
+        if (latest) {
+          setCurrentSession(latest);
+          return;
+        }
+      }
       if (updated) {
         setCurrentSession(updated);
         return;
@@ -323,7 +348,9 @@ export const MeetingAssistantTab: React.FC = () => {
         ? {
             ...prev,
             utterances: prev.utterances.map((u) =>
-              u.id === utteranceId ? { ...u, speaker: newSpeaker, is_user: isUser } : u
+              u.id === utteranceId || (oldSpeaker && (oldSpeaker === 'Attendee' || oldSpeaker.startsWith('Speaker ')) && u.speaker === oldSpeaker)
+                ? { ...u, speaker: newSpeaker, is_user: isUser }
+                : u
             ),
           }
         : null
@@ -769,20 +796,56 @@ export const MeetingAssistantTab: React.FC = () => {
                       >
                         All speakers ({currentSession?.utterances.length || 0})
                       </button>
-                      {uniqueSpeakers.map((spk) => (
+                      {Array.from(new Set(['You', ...uniqueSpeakers, ...customSpeakers])).map((spk) => (
                         <button
                           key={spk}
                           type="button"
-                          onClick={() => setSelectedSpeakerFilter(spk)}
+                          onClick={() => {
+                            if (isRecording) {
+                              setLiveSpeaker(spk);
+                              liveSpeakerRef.current = spk;
+                            } else {
+                              setSelectedSpeakerFilter(spk);
+                            }
+                          }}
                           className={`px-2.5 py-1 rounded-lg border text-[10.5px] font-bold cursor-pointer transition-all ${
-                            selectedSpeakerFilter === spk
+                            (isRecording ? liveSpeaker === spk : selectedSpeakerFilter === spk)
                               ? 'bg-terracotta text-white border-terracotta'
                               : 'bg-white dark:bg-darkTealElevated text-charcoal/75 dark:text-cream border-charcoal/15 hover:border-terracotta/50'
                           }`}
+                          title={isRecording ? `Active speaker: ${spk} (auto-detected by voice when remote)` : `Filter by ${spk}`}
                         >
                           {spk}
                         </button>
                       ))}
+                      {isRecording && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const trimmed = newSpeakerName.trim();
+                            if (!trimmed) return;
+                            setCustomSpeakers((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+                            setLiveSpeaker(trimmed);
+                            liveSpeakerRef.current = trimmed;
+                            setNewSpeakerName('');
+                          }}
+                          className="inline-flex items-center gap-1"
+                        >
+                          <input
+                            type="text"
+                            value={newSpeakerName}
+                            onChange={(e) => setNewSpeakerName(e.target.value)}
+                            placeholder="+ Speaker name"
+                            className="w-28 px-2 py-0.5 rounded-lg border border-charcoal/15 bg-white dark:bg-darkTealElevated text-[10.5px] text-charcoal dark:text-cream placeholder:text-charcoal/40 focus:outline-none focus:border-darkTeal"
+                          />
+                          <button
+                            type="submit"
+                            className="px-2 py-0.5 rounded-lg bg-darkTeal/10 hover:bg-darkTeal/20 text-darkTeal dark:text-cream text-[10.5px] font-bold cursor-pointer"
+                          >
+                            Add
+                          </button>
+                        </form>
+                      )}
                     </div>
                   )}
                 </div>

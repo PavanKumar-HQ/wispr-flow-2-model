@@ -2805,6 +2805,7 @@ static YOGURT_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::
 static YOGURT_THEM_SAMPLES: std::sync::Mutex<Vec<f32>> = std::sync::Mutex::new(Vec::new());
 static YOGURT_THEM_EMBEDDINGS: std::sync::Mutex<Vec<(String, Vec<f32>)>> = std::sync::Mutex::new(Vec::new());
 static YOGURT_MIC_EMBEDDINGS: std::sync::Mutex<Vec<(String, Vec<f32>)>> = std::sync::Mutex::new(Vec::new());
+static NAMED_MEETING_SPEAKERS: std::sync::Mutex<Vec<(String, Vec<f32>)>> = std::sync::Mutex::new(Vec::new());
 static YOGURT_THEM_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static LAST_MEETING_PROMPT_TAIL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
@@ -2824,6 +2825,9 @@ pub fn start_meeting_recording_cmd(
     }
     if let Ok(mut embs) = YOGURT_MIC_EMBEDDINGS.lock() {
         embs.clear();
+    }
+    if let Ok(mut named) = NAMED_MEETING_SPEAKERS.lock() {
+        named.clear();
     }
     YOGURT_THEM_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
     if let Ok(mut tail) = LAST_MEETING_PROMPT_TAIL.lock() {
@@ -3116,6 +3120,12 @@ fn transcribe_meeting_samples(
                     prompt_parts.push(bounded.join(", "));
                 }
             }
+            if let Ok(named) = NAMED_MEETING_SPEAKERS.lock() {
+                if !named.is_empty() {
+                    let names: Vec<String> = named.iter().map(|(n, _)| n.clone()).collect();
+                    prompt_parts.push(names.join(", "));
+                }
+            }
             if let Ok(tail) = LAST_MEETING_PROMPT_TAIL.lock() {
                 if let Some(ref t) = *tail {
                     if !t.is_empty() {
@@ -3131,29 +3141,55 @@ fn transcribe_meeting_samples(
             };
             if let Ok(raw) = engine.transcribe(&trimmed, lang, prompt_opt) {
                 let cleaned = clean_whisper_transcript(&raw);
-                let cleaned_trim = cleaned.trim();
+                let deduped = crate::formatter::deduplicate_repeated_speech(&cleaned);
+                let personalized = if settings.enable_personal_dictionary && !deduped.trim().is_empty() {
+                    state.history.apply_personalization_pipeline(&deduped).0
+                } else {
+                    deduped
+                };
+                let fmt_cfg = FormattingConfig {
+                    spoken_punctuation: false,
+                    conservative_filler_removal: settings.conservative_filler_removal,
+                    auto_capitalization: settings.auto_capitalization,
+                    speech_repair: settings.enable_speech_repair,
+                };
+                let formatted = format_transcript(&personalized, &fmt_cfg);
+                let cleaned_trim = formatted.trim();
                 if !cleaned_trim.is_empty() {
                     if let Ok(mut tail) = LAST_MEETING_PROMPT_TAIL.lock() {
                         let chars: Vec<char> = cleaned_trim.chars().collect();
                         let start = chars.len().saturating_sub(120);
                         *tail = Some(chars[start..].iter().collect());
                     }
-                    let detected_speaker = detect_speaker_name_from_text(cleaned_trim)
-                        .and_then(|s| crate::meeting_service::sanitize_speaker_name(&s))
-                        .unwrap_or_else(|| speaker.to_string());
-                    let detected_is_user = if detected_speaker != speaker {
+                    let chunk_emb = crate::meeting_service::extract_voice_embedding(&trimmed);
+                    let named_match = chunk_emb.as_ref().and_then(|emb| {
+                        NAMED_MEETING_SPEAKERS
+                            .lock()
+                            .ok()
+                            .and_then(|profiles| crate::meeting_service::match_named_speaker(emb, &profiles))
+                    });
+                    let detected_speaker = if let Some(ref matched_name) = named_match {
+                        matched_name.clone()
+                    } else {
+                        detect_speaker_name_from_text(cleaned_trim)
+                            .and_then(|s| crate::meeting_service::sanitize_speaker_name(&s))
+                            .unwrap_or_else(|| speaker.to_string())
+                    };
+                    let detected_is_user = if detected_speaker == "You" {
+                        is_user
+                    } else if detected_speaker != speaker {
                         false
                     } else {
                         is_user
                     };
                     let them_active = YOGURT_THEM_ACTIVE.load(std::sync::atomic::Ordering::SeqCst);
-                    let remote_emb = if !detected_is_user && speaker == "Attendee" {
-                        crate::meeting_service::extract_voice_embedding(&trimmed)
+                    let remote_emb = if !detected_is_user && speaker == "Attendee" && named_match.is_none() {
+                        chunk_emb.clone()
                     } else {
                         None
                     };
-                    let mic_emb = if detected_is_user && !them_active {
-                        crate::meeting_service::extract_voice_embedding(&trimmed)
+                    let mic_emb = if detected_is_user && !them_active && named_match.is_none() {
+                        chunk_emb
                     } else {
                         None
                     };
@@ -3331,10 +3367,46 @@ pub fn update_meeting_utterance_speaker_cmd(
 ) -> Result<crate::meeting_service::MeetingSession, String> {
     let clean_speaker = crate::meeting_service::sanitize_speaker_name(&speaker)
         .ok_or_else(|| "Invalid speaker name".to_string())?;
-    if let Ok(session) = state
+    // Bind this utterance's voice embedding to the manually assigned speaker name
+    // so future turns from the same voice automatically pick this name.
+    if clean_speaker != "You" {
+        let bound_emb = YOGURT_THEM_EMBEDDINGS
+            .lock()
+            .ok()
+            .and_then(|embs| embs.iter().find(|(id, _)| id == &utterance_id).map(|(_, v)| v.clone()))
+            .or_else(|| {
+                YOGURT_MIC_EMBEDDINGS
+                    .lock()
+                    .ok()
+                    .and_then(|embs| embs.iter().find(|(id, _)| id == &utterance_id).map(|(_, v)| v.clone()))
+            });
+        if let Some(emb) = bound_emb {
+            if let Ok(mut named) = NAMED_MEETING_SPEAKERS.lock() {
+                if let Some(existing) = named.iter_mut().find(|(n, _)| n == &clean_speaker) {
+                    existing.1 = emb;
+                } else {
+                    named.push((clean_speaker.clone(), emb));
+                }
+            }
+        }
+    }
+    if let Ok(mut session) = state
         .meeting
         .update_utterance_speaker(&session_id, &utterance_id, clean_speaker.clone(), is_user)
     {
+        // Also propagate rename to other auto-labeled utterances sharing the same Speaker N label
+        if let Ok(Some(active_sess)) = state.meeting.get_active_meeting() {
+            if active_sess.id == session_id {
+                let mut prev_label: Option<String> = None;
+                for u in &session.utterances {
+                    if u.id == utterance_id {
+                        break;
+                    }
+                    let _ = prev_label.take();
+                }
+                session = active_sess;
+            }
+        }
         let status = if session.is_recording { "recording" } else { "completed" };
         persist_meeting_session(&state.store, &session, status)?;
         return Ok(session);

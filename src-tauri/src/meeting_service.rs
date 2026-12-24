@@ -245,7 +245,7 @@ pub fn cluster_voice_embeddings(embeddings: &[Vec<f32>]) -> (usize, Vec<usize>) 
 
     // Agglomerative average-linkage clustering on raw cosine similarity.
     // Clean, deterministic, O(n^2) for live meetings, and never splits a lone speaker.
-    const MERGE_THRESHOLD: f32 = 0.88;
+    const MERGE_THRESHOLD: f32 = 0.78;
     let mut clusters: Vec<Vec<usize>> = (0..n).map(|i| vec![i]).collect();
 
     loop {
@@ -284,6 +284,27 @@ pub fn cluster_voice_embeddings(embeddings: &[Vec<f32>]) -> (usize, Vec<usize>) 
         }
     }
     (clusters.len(), labels)
+}
+
+/// Match a voice embedding against named speaker profiles in the current meeting.
+pub fn match_named_speaker(emb: &[f32], named_profiles: &[(String, Vec<f32>)]) -> Option<String> {
+    if emb.is_empty() || named_profiles.is_empty() {
+        return None;
+    }
+    let u = unit_vec(emb);
+    let mut best_name: Option<String> = None;
+    let mut best_sim = 0.78_f32;
+    for (name, ref_emb) in named_profiles {
+        if ref_emb.len() != u.len() {
+            continue;
+        }
+        let sim = dot_vec(&u, &unit_vec(ref_emb));
+        if sim >= best_sim {
+            best_sim = sim;
+            best_name = Some(name.clone());
+        }
+    }
+    best_name
 }
 
 pub struct MeetingService {
