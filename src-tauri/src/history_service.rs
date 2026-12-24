@@ -1982,4 +1982,56 @@ mod tests {
         let kept = history.get_record(rec_id).unwrap();
         assert!(kept.is_some(), "reset_personalization must preserve dictation history");
     }
+
+    #[test]
+    fn test_layer1_say_it_once_fix_it_once_sathvik_flow() {
+        let history = HistoryDatabase::new_test().unwrap();
+        let rec_id = history
+            .insert_record(
+                "call satvik at 3pm",
+                "Call satvik at 3pm.",
+                1.8,
+                "inserted",
+                Some("Notes"),
+                None,
+                Some("sess-sathvik"),
+            )
+            .unwrap();
+
+        // Extract clean word-level candidate from a multi-word sentence edit
+        let candidates = crate::personalization_service::extract_correction_candidates(
+            "Call satvik at 3pm.",
+            "Call Sathvik at 3pm.",
+        );
+        assert!(
+            candidates.iter().any(|c| c.original_span.eq_ignore_ascii_case("satvik") && c.preferred_span == "Sathvik"),
+            "Expected clean word-level candidate satvik -> Sathvik, got: {:?}",
+            candidates
+        );
+
+        let entry = history
+            .add_personal_vocabulary("satvik", "Sathvik", "name", "active", Some("teach_home"))
+            .unwrap();
+
+        // Original immutable transcript must remain untouched
+        let rec = history.get_record(rec_id).unwrap().unwrap();
+        assert_eq!(rec.original_text, "call satvik at 3pm");
+
+        // Future Whisper initial_prompt biasing includes Sathvik
+        let prompt = history.get_active_biasing_prompt(Some("Notes"), None).unwrap();
+        assert!(prompt.contains("Sathvik"), "Sathvik must reach Whisper initial_prompt");
+
+        // Future post-processing safely fixes satvik -> Sathvik without touching partial substrings
+        let (rewritten, applied) =
+            history.apply_personalization_pipeline_for_context("ask satvik about satviks", Some("general"));
+        assert!(rewritten.contains("Sathvik"), "Expected Sathvik substitution, got: {}", rewritten);
+        assert!(rewritten.contains("satviks"), "Must not corrupt substring satviks: {}", rewritten);
+        assert!(!applied.is_empty());
+
+        // Reversal: disabling entry stops both biasing prompt and rewrite
+        history.toggle_personal_vocabulary(entry.id, false).unwrap();
+        let (after_disable, _) =
+            history.apply_personalization_pipeline_for_context("ask satvik", Some("general"));
+        assert_eq!(after_disable, "ask satvik");
+    }
 }

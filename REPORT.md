@@ -122,6 +122,11 @@ Audit of the current repository checkout (`main` branch). Features are classifie
   4. Test `inspect_accessibility_context_cmd` / `press_accessibility_control_cmd` both with Accessibility granted and denied.
   5. Switch to `small.en` or `distil-small.en` in **Models** to evaluate expressive/fast speech accuracy.
 
+### Layer 1 & Layer 2 — Vocabulary, Names & Correction Learning (Hardened)
+- **Bug found & fixed in `src/components/HomeTab.tsx`:** Clicking **Teach** on a multi-word dictation previously saved the entire sentence into `personal_vocabulary` instead of the changed word/name. Now `handleSaveTeach` calls `propose_correction_rules(originalText, correctedText)` (`extract_correction_candidates`) first and stores the clean word-level pairs (`original_span` → `preferred_span`, e.g., `satvik` → `Sathvik`), keeping Whisper's `initial_prompt` bounded and preserving `original_text` immutably.
+- **End-to-end regression test added (`test_layer1_say_it_once_fix_it_once_sathvik_flow` in `src-tauri/src/history_service.rs`):** Verifies word-level candidate extraction, `personal_vocabulary` persistence, immutable `original_text`, bounded Whisper `initial_prompt` inclusion, boundary-safe rewrite (`satvik` → `Sathvik` without corrupting `satviks`), and full reversal on disable.
+- **Verification:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- history_service personalization_service whisper_service audio_service formatter context_engine typed_action_engine accessibility_skill store_service` (**68 passed; 0 failed**, `0.46s`) + `pnpm build` (exit 0, `567ms`).
+
 ### Stage 1 — Recognition Benchmark & Model Upgrade (macOS)
 - **Gap**: `whisper-base-en-q5_1` (57 MB) mishears fast Indian English and proper nouns (*"Zerodha"*, *"Varsity"*).
 - **Action**: Benchmark `whisper-base-en-q5_1` vs `distil-whisper-small-en` vs `whisper-large-v3-turbo` on identical Indian English & technical audio clips (WER, latency, RAM, battery).

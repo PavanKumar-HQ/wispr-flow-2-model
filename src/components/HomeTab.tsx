@@ -72,14 +72,49 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const handleSaveTeach = async (id: number, origText: string) => {
     const newText = teachTexts[id];
     if (newText !== undefined && newText.trim() && newText.trim() !== origText.trim()) {
+      const cleanedNew = newText.trim();
+      const cleanedOrig = origText.trim();
       try {
-        await safeInvoke('update_recovery_text', { id, newText: newText.trim() });
-        await safeInvoke('add_personal_vocabulary_entry', {
-          original: origText.trim(),
-          preferred: newText.trim(),
-          entry_type: 'tech',
-          status: 'active',
-        });
+        await safeInvoke('update_recovery_text', { id, newText: cleanedNew });
+        // Extract clean word/phrase diffs (e.g. "satvik" -> "Sathvik") instead of polluting
+        // Whisper's initial_prompt with an entire multi-word sentence.
+        const candidates = await safeInvoke<
+          Array<{
+            original_span?: string;
+            preferred_span?: string;
+            entry_type?: string;
+            original?: string;
+            preferred?: string;
+            category?: string;
+          }>
+        >('propose_correction_rules', {
+          originalText: cleanedOrig,
+          correctedText: cleanedNew,
+        }).catch(() => []);
+
+        if (Array.isArray(candidates) && candidates.length > 0) {
+          for (const c of candidates) {
+            const origSpan = (c.original_span || c.original || '').trim();
+            const prefSpan = (c.preferred_span || c.preferred || '').trim();
+            if (origSpan && prefSpan) {
+              await safeInvoke('add_personal_vocabulary_entry', {
+                original: origSpan,
+                preferred: prefSpan,
+                entry_type: c.entry_type || c.category || 'name',
+                status: 'active',
+                source: 'teach_home',
+              });
+            }
+          }
+        } else if (cleanedNew.split(/\s+/).length <= 3) {
+          await safeInvoke('add_personal_vocabulary_entry', {
+            original: cleanedOrig,
+            preferred: cleanedNew,
+            entry_type: 'name',
+            status: 'active',
+            source: 'teach_home',
+          });
+        }
         setTeachLearnedId(id);
         setActiveTeachId(null);
         setTimeout(() => setTeachLearnedId(null), 3000);
