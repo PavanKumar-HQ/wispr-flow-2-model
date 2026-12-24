@@ -83,11 +83,14 @@ pub fn clean_whisper_transcript(raw: &str) -> String {
             | "thank you for listening"
             | "see you next time"
             | "see you in the next video"
+            | "i will see you in the next video"
+            | "i'll see you in the next video"
             | "watching"
     ) || stripped.starts_with("thanks for watching")
       || stripped.starts_with("thank you for watching")
       || stripped.starts_with("thanks for listening")
-      || stripped.starts_with("thank you for listening");
+      || stripped.starts_with("thank you for listening")
+      || (stripped.len() < 48 && (stripped.contains("see you in the next video") || stripped.contains("see you next time")));
 
     if is_dataset_hallucination {
         return String::new();
@@ -2801,6 +2804,9 @@ pub fn ingest_project_context_capsule_cmd(
 static YOGURT_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
 static YOGURT_THEM_SAMPLES: std::sync::Mutex<Vec<f32>> = std::sync::Mutex::new(Vec::new());
 static YOGURT_THEM_EMBEDDINGS: std::sync::Mutex<Vec<(String, Vec<f32>)>> = std::sync::Mutex::new(Vec::new());
+static YOGURT_MIC_EMBEDDINGS: std::sync::Mutex<Vec<(String, Vec<f32>)>> = std::sync::Mutex::new(Vec::new());
+static YOGURT_THEM_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static LAST_MEETING_PROMPT_TAIL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 #[tauri::command]
 pub fn start_meeting_recording_cmd(
@@ -2815,6 +2821,13 @@ pub fn start_meeting_recording_cmd(
     }
     if let Ok(mut embs) = YOGURT_THEM_EMBEDDINGS.lock() {
         embs.clear();
+    }
+    if let Ok(mut embs) = YOGURT_MIC_EMBEDDINGS.lock() {
+        embs.clear();
+    }
+    YOGURT_THEM_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+    if let Ok(mut tail) = LAST_MEETING_PROMPT_TAIL.lock() {
+        *tail = None;
     }
     // Launch Yogurt dual-stream native recorder (me.m4a + them.m4a + live PCM stdout)
     let mut candidate_bins = vec![
@@ -2864,6 +2877,7 @@ pub fn start_meeting_recording_cmd(
                                 if n > 0 && n < 16000 * 60 {
                                     let mut raw_bytes = vec![0u8; n * 4];
                                     if reader.read_exact(&mut raw_bytes).is_ok() && track == "them" {
+                                        YOGURT_THEM_ACTIVE.store(true, std::sync::atomic::Ordering::SeqCst);
                                         if let Ok(mut guard) = YOGURT_THEM_SAMPLES.lock() {
                                             for chunk in raw_bytes.chunks_exact(4) {
                                                 guard.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
@@ -3056,7 +3070,11 @@ fn transcribe_meeting_samples(
         return;
     }
     let trimmed = crate::audio_service::trim_audio_silence(samples, 16000);
-    if trimmed.is_empty() {
+    if trimmed.len() < 7200 {
+        return;
+    }
+    let rms = (trimmed.iter().map(|s| (*s as f64) * (*s as f64)).sum::<f64>() / trimmed.len() as f64).sqrt();
+    if rms < 0.008 {
         return;
     }
     let settings = lock_or_recover(&state.settings).clone();
@@ -3090,10 +3108,36 @@ fn transcribe_meeting_samples(
             } else {
                 Some(settings.language.as_str())
             };
-            if let Ok(raw) = engine.transcribe(&trimmed, lang, None) {
+            let mut prompt_parts: Vec<String> = Vec::new();
+            if settings.enable_personal_dictionary {
+                let vocab = state.history.list_personal_vocabulary(Some("active")).unwrap_or_default();
+                if !vocab.is_empty() {
+                    let bounded: Vec<String> = vocab.into_iter().take(12).map(|e| e.preferred_text).collect();
+                    prompt_parts.push(bounded.join(", "));
+                }
+            }
+            if let Ok(tail) = LAST_MEETING_PROMPT_TAIL.lock() {
+                if let Some(ref t) = *tail {
+                    if !t.is_empty() {
+                        prompt_parts.push(t.clone());
+                    }
+                }
+            }
+            let prompt_str = prompt_parts.join(" ");
+            let prompt_opt = if prompt_str.trim().is_empty() {
+                None
+            } else {
+                Some(prompt_str.as_str())
+            };
+            if let Ok(raw) = engine.transcribe(&trimmed, lang, prompt_opt) {
                 let cleaned = clean_whisper_transcript(&raw);
                 let cleaned_trim = cleaned.trim();
                 if !cleaned_trim.is_empty() {
+                    if let Ok(mut tail) = LAST_MEETING_PROMPT_TAIL.lock() {
+                        let chars: Vec<char> = cleaned_trim.chars().collect();
+                        let start = chars.len().saturating_sub(120);
+                        *tail = Some(chars[start..].iter().collect());
+                    }
                     let detected_speaker = detect_speaker_name_from_text(cleaned_trim)
                         .and_then(|s| crate::meeting_service::sanitize_speaker_name(&s))
                         .unwrap_or_else(|| speaker.to_string());
@@ -3102,7 +3146,13 @@ fn transcribe_meeting_samples(
                     } else {
                         is_user
                     };
+                    let them_active = YOGURT_THEM_ACTIVE.load(std::sync::atomic::Ordering::SeqCst);
                     let remote_emb = if !detected_is_user && speaker == "Attendee" {
+                        crate::meeting_service::extract_voice_embedding(&trimmed)
+                    } else {
+                        None
+                    };
+                    let mic_emb = if detected_is_user && !them_active {
                         crate::meeting_service::extract_voice_embedding(&trimmed)
                     } else {
                         None
@@ -3121,6 +3171,11 @@ fn transcribe_meeting_samples(
                                         embs.push((last_utt.id.clone(), emb.clone()));
                                     }
                                 }
+                                if let (Some(ref emb), Some(last_utt)) = (&mic_emb, session.utterances.last()) {
+                                    if let Ok(mut embs) = YOGURT_MIC_EMBEDDINGS.lock() {
+                                        embs.push((last_utt.id.clone(), emb.clone()));
+                                    }
+                                }
                             }
                         }
                     }
@@ -3128,6 +3183,11 @@ fn transcribe_meeting_samples(
                         let snapshot = YOGURT_THEM_EMBEDDINGS.lock().ok().map(|g| g.clone()).unwrap_or_default();
                         if snapshot.len() >= 3 {
                             let _ = state.meeting.apply_remote_speaker_clusters(&snapshot);
+                        }
+                    } else if mic_emb.is_some() && !them_active {
+                        let snapshot = YOGURT_MIC_EMBEDDINGS.lock().ok().map(|g| g.clone()).unwrap_or_default();
+                        if snapshot.len() >= 3 {
+                            let _ = state.meeting.apply_mic_speaker_clusters(&snapshot);
                         }
                     }
                 }
@@ -3215,6 +3275,14 @@ pub fn stop_meeting_recording_cmd(
         .unwrap_or_default();
     if final_embs.len() >= 3 {
         let _ = state.meeting.apply_remote_speaker_clusters(&final_embs);
+    }
+    let final_mic_embs = YOGURT_MIC_EMBEDDINGS
+        .lock()
+        .ok()
+        .map(|mut g| std::mem::take(&mut *g))
+        .unwrap_or_default();
+    if final_mic_embs.len() >= 3 && !YOGURT_THEM_ACTIVE.load(std::sync::atomic::Ordering::SeqCst) {
+        let _ = state.meeting.apply_mic_speaker_clusters(&final_mic_embs);
     }
     let session = state.meeting.stop_meeting()?;
     let _ = persist_meeting_session(&state.store, &session, "completed");

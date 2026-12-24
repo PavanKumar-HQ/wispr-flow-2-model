@@ -440,6 +440,55 @@ impl MeetingService {
         Ok(None)
     }
 
+    /// Fallback speaker separation when system loopback (`them`) audio is unavailable
+    /// (e.g. Screen Recording permission missing or user on speakers).
+    /// Keeps the initial mic speaker cluster as `"You"` and relabels distinct
+    /// secondary voice clusters as `"Speaker 2"`, `"Speaker 3"`, etc.
+    pub fn apply_mic_speaker_clusters(
+        &self,
+        embeddings_by_utt_id: &[(String, Vec<f32>)],
+    ) -> Result<Option<MeetingSession>, String> {
+        if embeddings_by_utt_id.len() < 3 {
+            return self.get_active_meeting();
+        }
+        let vecs: Vec<Vec<f32>> = embeddings_by_utt_id.iter().map(|(_, v)| v.clone()).collect();
+        let (count, labels) = cluster_voice_embeddings(&vecs);
+        if count <= 1 {
+            return self.get_active_meeting();
+        }
+        let primary_label = labels[0];
+        let mut other_map: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        let mut next_speaker_num = 2usize;
+        for &lbl in &labels {
+            if lbl != primary_label && !other_map.contains_key(&lbl) {
+                other_map.insert(lbl, next_speaker_num);
+                next_speaker_num += 1;
+            }
+        }
+        let mut active = self.active_session.lock().map_err(|e| e.to_string())?;
+        if let Some(session) = active.as_mut() {
+            for ((utt_id, _), label) in embeddings_by_utt_id.iter().zip(labels.iter()) {
+                if let Some(utt) = session.utterances.iter_mut().find(|u| &u.id == utt_id) {
+                    let auto_labeled = utt.speaker == "You" || utt.speaker.starts_with("Speaker ");
+                    if auto_labeled {
+                        if *label == primary_label {
+                            utt.speaker = "You".to_string();
+                            utt.is_user = true;
+                        } else if let Some(&num) = other_map.get(label) {
+                            utt.speaker = format!("Speaker {}", num);
+                            utt.is_user = false;
+                        }
+                    }
+                }
+            }
+            if !session.utterances.is_empty() {
+                session.summary = Some(Self::synthesize_summary(session));
+            }
+            return Ok(Some(session.clone()));
+        }
+        Ok(None)
+    }
+
     pub fn stop_meeting(&self) -> Result<MeetingSession, String> {
         let mut active = self.active_session.lock().map_err(|e| e.to_string())?;
         match active.take() {

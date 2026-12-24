@@ -215,7 +215,7 @@ export const MeetingAssistantTab: React.FC = () => {
         } finally {
           chunkInFlight = false;
         }
-      }, 4500);
+      }, 6500);
     }
     return () => {
       if (interval) clearInterval(interval);
