@@ -3084,17 +3084,31 @@ fn transcribe_meeting_samples(
     let settings = lock_or_recover(&state.settings).clone();
     let models_dir = model_manager::get_voxquest_models_dir();
     let manifest = model_manifest::get_official_manifest();
+    let needs_multilingual = !matches!(settings.language.as_str(), "en" | "en-IN" | "en-US");
 
-    let model_info = manifest
-        .iter()
-        .find(|m| m.id == settings.default_model_id && models_dir.join(&m.filename).exists())
-        .or_else(|| {
-            ["whisper-base-en-q5_1", "whisper-base-q5_1", "whisper-tiny-q5_1"]
-                .iter()
-                .filter_map(|id| manifest.iter().find(|m| &m.id == id))
-                .find(|m| models_dir.join(&m.filename).exists())
-        })
-        .cloned();
+    let model_info = if settings.enable_auto_model_routing || settings.default_model_id == "auto" {
+        let candidate_ids: &[&str] = if needs_multilingual {
+            &["whisper-base-q5_1", "whisper-tiny-q5_1", "whisper-small-en-q5_1", "whisper-base-en-q5_1"]
+        } else {
+            &["whisper-small-en-q5_1", "distil-whisper-small-en", "whisper-base-en-q5_1", "whisper-tiny-q5_1"]
+        };
+        candidate_ids
+            .iter()
+            .filter_map(|id| manifest.iter().find(|m| &m.id == id))
+            .find(|m| models_dir.join(&m.filename).exists())
+            .cloned()
+    } else {
+        manifest
+            .iter()
+            .find(|m| m.id == settings.default_model_id && models_dir.join(&m.filename).exists())
+            .or_else(|| {
+                ["whisper-small-en-q5_1", "whisper-base-en-q5_1", "whisper-base-q5_1", "whisper-tiny-q5_1"]
+                    .iter()
+                    .filter_map(|id| manifest.iter().find(|m| &m.id == id))
+                    .find(|m| models_dir.join(&m.filename).exists())
+            })
+            .cloned()
+    };
 
     if let Some(info) = model_info {
         let model_path = models_dir.join(&info.filename);
@@ -3257,7 +3271,8 @@ pub fn transcribe_live_meeting_chunk_cmd(
     let user_flag = is_user.unwrap_or_else(|| spk == "You");
     transcribe_meeting_samples(&state, &samples, spk, user_flag);
     if !them_samples.is_empty() {
-        transcribe_meeting_samples(&state, &them_samples, "Attendee", false);
+        let cleaned_them = crate::audio_service::isolate_voice_and_suppress_noise(&them_samples, 16000);
+        transcribe_meeting_samples(&state, &cleaned_them, "Attendee", false);
     }
     state.meeting.get_active_meeting()
 }
@@ -3302,7 +3317,8 @@ pub fn stop_meeting_recording_cmd(
     let user_flag = is_user.unwrap_or_else(|| spk == "You");
     transcribe_meeting_samples(&state, &samples, spk, user_flag);
     if !them_samples.is_empty() {
-        transcribe_meeting_samples(&state, &them_samples, "Attendee", false);
+        let cleaned_them = crate::audio_service::isolate_voice_and_suppress_noise(&them_samples, 16000);
+        transcribe_meeting_samples(&state, &cleaned_them, "Attendee", false);
     }
     let final_embs = YOGURT_THEM_EMBEDDINGS
         .lock()
