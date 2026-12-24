@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { safeInvoke, safeListen } from '../../lib/ipc';
 import { NowPlayingInfo } from '../../types';
+import { AppSourceBadge, isMusicOrVideoPlatform } from '../AppSourceBadge';
 
 type MusicService = 'spotify' | 'apple_music' | 'youtube_music' | 'youtube';
 
@@ -224,6 +225,8 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
               alt={nowPlaying.title || 'Album cover'}
               className="w-11 h-11 rounded-xl object-cover border border-white/35 shadow-lg shrink-0"
             />
+          ) : nowPlaying?.source && !isMusicOrVideoPlatform(nowPlaying.source) ? (
+            <AppSourceBadge source={nowPlaying.source} size="lg" isPlaying={isPlaying} />
           ) : (
             <div className="w-9 h-9 rounded-xl bg-black/35 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
               <Music className="w-4 h-4 text-cyan-100" />

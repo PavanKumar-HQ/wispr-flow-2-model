@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bell, Mic, MapPin, Footprints, AppWindow, X, Moon, Music, Smile, RotateCcw, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { VoxBotFullBody, VoxBotPose, VoxBotVisorStatus } from './VoxBotFullBody';
+import { AppSourceBadge, isMusicOrVideoPlatform } from './AppSourceBadge';
 import { SessionSnapshot, NowPlayingInfo } from '../types';
 import { safeInvoke, safeListen } from '../lib/ipc';
 import { getCurrentWindow, LogicalPosition, currentMonitor } from '@tauri-apps/api/window';
@@ -694,13 +695,15 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                 : 'Now Playing'
             }
           >
-            {/* Clean album cover image (static image, zero video) or animated teal/green beat bars */}
+            {/* Clean album cover image (static image, zero video), app badge for non-music apps, or animated teal/green beat bars */}
             {nowPlaying?.artwork_url ? (
               <img
                 src={nowPlaying.artwork_url}
                 alt={nowPlaying.title || 'Album cover'}
                 className="w-8 h-8 rounded-lg object-cover shrink-0 border border-teal-300/35 shadow-sm"
               />
+            ) : nowPlaying?.source && !isMusicOrVideoPlatform(nowPlaying.source) ? (
+              <AppSourceBadge source={nowPlaying.source} size="md" isPlaying={isMusicPlaying} />
             ) : (
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-500/35 to-emerald-500/25 border border-teal-300/25 flex items-end justify-center gap-[1.5px] pb-2 shrink-0">
                 <span className={`w-[2px] h-2.5 rounded-full bg-teal-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1'}`} />
@@ -712,7 +715,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
 
             <div className="flex-1 min-w-0 pr-0.5">
               <div className="text-[8.5px] font-bold text-white truncate leading-tight">
-                {nowPlaying?.title || 'Audio Playing'}
+                {nowPlaying?.title?.startsWith('Audio from ') && nowPlaying?.source
+                  ? nowPlaying.source
+                  : nowPlaying?.title || 'Audio Playing'}
               </div>
               <div className="text-[7px] font-medium text-teal-200/85 truncate leading-tight tabular-nums flex items-center gap-1">
                 {isMusicPlaying && nowPlaying?.artwork_url && (
@@ -725,7 +730,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
                 <span className="truncate">
                   {typeof nowPlaying?.position_secs === 'number'
                     ? formatMediaTime(displayPos)
-                    : nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
+                    : nowPlaying?.title?.startsWith('Audio from ')
+                      ? (isMusicPlaying ? 'Playing audio' : 'Paused')
+                      : nowPlaying?.artist || nowPlaying?.source || (isMusicPlaying ? 'Playing' : 'Paused')}
                 </span>
               </div>
             </div>

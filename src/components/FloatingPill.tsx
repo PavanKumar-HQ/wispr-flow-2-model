@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { SessionSnapshot, NowPlayingInfo } from '../types';
 import { AudioWaveform } from './AudioWaveform';
+import { AppSourceBadge, isMusicOrVideoPlatform } from './AppSourceBadge';
 import { CapsuleTray } from './capsule/CapsuleTray';
 import { safeInvoke, safeListen, isNativeTauri } from '../lib/ipc';
 import { getCurrentWindow, currentMonitor } from '@tauri-apps/api/window';
@@ -442,16 +443,20 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                   >
                     <Music className="w-2.5 h-2.5 text-white" />
                   </span>
-                ) : (
+                ) : isMusicOrVideoPlatform(nowPlaying.source) ? (
                   <span
                     className="w-4 h-4 rounded-[4px] bg-gradient-to-br from-[#FA243C] to-[#FB5C74] flex items-center justify-center shrink-0 shadow-xs"
                     aria-label={nowPlaying.source}
                   >
                     <Music className="w-2.5 h-2.5 text-white" />
                   </span>
+                ) : (
+                  <AppSourceBadge source={nowPlaying.source} size="sm" isPlaying={nowPlaying.is_playing} />
                 )}
                 <span className="text-[11px] font-semibold text-charcoal/90 truncate tracking-tight min-w-0 flex-1">
-                  {nowPlaying.title}
+                  {nowPlaying.title.startsWith('Audio from ') && nowPlaying.source
+                    ? nowPlaying.source
+                    : nowPlaying.title}
                 </span>
               </div>
 

@@ -647,7 +647,11 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
             });
             MEDIA_PROBE_IN_FLIGHT.store(false, Ordering::SeqCst);
         if let Some(mut info) = probed {
-            if info.artwork_url.is_none() && info.title != "Audio Playing" && info.title != "System Audio" {
+            if info.artwork_url.is_none()
+                && info.title != "Audio Playing"
+                && info.title != "System Audio"
+                && !info.title.starts_with("Audio from ")
+            {
                 info.artwork_url = fetch_artwork_fallback(&info.title, info.artist.as_deref());
             }
                 let mut changed = false;
