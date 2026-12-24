@@ -25,6 +25,154 @@ static LAST_MEDIA_PROBE_MS: Mutex<u64> = Mutex::new(0);
 static MEDIA_PROBE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 static ARTWORK_CACHE: Mutex<Option<std::collections::HashMap<String, Option<String>>>> = Mutex::new(None);
 static YT_DURATION_CACHE: Mutex<Option<std::collections::HashMap<String, Option<f64>>>> = Mutex::new(None);
+static APP_ICON_CACHE: Mutex<Option<std::collections::HashMap<String, Option<String>>>> = Mutex::new(None);
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
+    }
+    out
+}
+
+#[cfg(target_os = "macos")]
+fn find_app_bundle_macos(app_name: &str) -> Option<std::path::PathBuf> {
+    let candidates: Vec<&str> = match app_name {
+        "Brave" => vec!["Brave Browser.app", "Brave.app"],
+        "Chrome" => vec!["Google Chrome.app", "Chrome.app"],
+        "Teams" => vec!["Microsoft Teams.app", "Microsoft Teams (work or school).app"],
+        "Zoom" => vec!["zoom.us.app", "Zoom.app"],
+        "QuickTime" => vec!["QuickTime Player.app"],
+        "Apple Music" => vec!["Music.app"],
+        _ => vec![],
+    };
+    let mut names: Vec<String> = candidates.into_iter().map(String::from).collect();
+    names.push(format!("{}.app", app_name));
+
+    let mut dirs = vec![
+        std::path::PathBuf::from("/Applications"),
+        std::path::PathBuf::from("/System/Applications"),
+        std::path::PathBuf::from("/System/Applications/Utilities"),
+    ];
+    if let Ok(home) = std::env::var("HOME") {
+        dirs.push(std::path::PathBuf::from(home).join("Applications"));
+    }
+
+    for dir in dirs {
+        for name in &names {
+            let p = dir.join(name);
+            if p.exists() {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn get_app_icon_data_url_macos(app_name: &str) -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
+    if let Ok(guard) = APP_ICON_CACHE.lock() {
+        if let Some(map) = guard.as_ref() {
+            if let Some(cached) = map.get(app_name) {
+                return cached.clone();
+            }
+        }
+    }
+
+    let result = (|| {
+        let bundle = find_app_bundle_macos(app_name)?;
+        let resources = bundle.join("Contents/Resources");
+        let info_plist = bundle.join("Contents/Info.plist");
+
+        let mut icns_path: Option<std::path::PathBuf> = None;
+        if let Ok(out) = std::process::Command::new("defaults")
+            .args([
+                "read",
+                info_plist.to_string_lossy().as_ref(),
+                "CFBundleIconFile",
+            ])
+            .output()
+        {
+            if out.status.success() {
+                let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !raw.is_empty() {
+                    let file_name = if raw.ends_with(".icns") {
+                        raw
+                    } else {
+                        format!("{}.icns", raw)
+                    };
+                    let candidate = resources.join(file_name);
+                    if candidate.exists() {
+                        icns_path = Some(candidate);
+                    }
+                }
+            }
+        }
+
+        if icns_path.is_none() {
+            if let Ok(entries) = std::fs::read_dir(&resources) {
+                for entry in entries.flatten() {
+                    let p = entry.path();
+                    if p.extension().and_then(|e| e.to_str()) == Some("icns") {
+                        icns_path = Some(p);
+                        break;
+                    }
+                }
+            }
+        }
+
+        let icns = icns_path?;
+        let sanitized: String = app_name
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        let tmp_png = std::env::temp_dir().join(format!("voxquest_icon_{}.png", sanitized));
+        let status = std::process::Command::new("sips")
+            .args([
+                "-s",
+                "format",
+                "png",
+                "-z",
+                "128",
+                "128",
+                icns.to_string_lossy().as_ref(),
+                "--out",
+                tmp_png.to_string_lossy().as_ref(),
+            ])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .ok()?;
+
+        if !status.success() {
+            let _ = std::fs::remove_file(&tmp_png);
+            return None;
+        }
+        let bytes = std::fs::read(&tmp_png).ok()?;
+        let _ = std::fs::remove_file(&tmp_png);
+        if bytes.is_empty() {
+            return None;
+        }
+        Some(format!("data:image/png;base64,{}", encode_base64(&bytes)))
+    })();
+
+    if let Ok(mut guard) = APP_ICON_CACHE.lock() {
+        let map = guard.get_or_insert_with(std::collections::HashMap::new);
+        map.insert(app_name.to_string(), result.clone());
+    }
+    result
+}
 
 /// Fetches the exact total duration (in seconds) for a YouTube video ID from its watch page metadata.
 /// Cached per video ID so it runs at most once per song — works even when Brave/Chrome blocks AppleScript JS.
@@ -635,14 +783,17 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
                 if !is_coreaudio_output_running() {
                     return None;
                 }
-                detect_active_audio_app_macos().map(|app_name| NowPlayingInfo {
-                    is_playing: true,
-                    title: format!("Audio from {}", app_name),
-                    source: app_name,
-                    artist: None,
-                    artwork_url: None,
-                    position_secs: None,
-                    duration_secs: None,
+                detect_active_audio_app_macos().map(|app_name| {
+                    let artwork_url = get_app_icon_data_url_macos(&app_name);
+                    NowPlayingInfo {
+                        is_playing: true,
+                        title: format!("Audio from {}", app_name),
+                        source: app_name,
+                        artist: None,
+                        artwork_url,
+                        position_secs: None,
+                        duration_secs: None,
+                    }
                 })
             });
             MEDIA_PROBE_IN_FLIGHT.store(false, Ordering::SeqCst);

@@ -429,7 +429,13 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden"
                 title={`${nowPlaying.title} • ${nowPlaying.source}`}
               >
-                {nowPlaying.source.toLowerCase().includes('youtube') ? (
+                {nowPlaying.artwork_url && !isMusicOrVideoPlatform(nowPlaying.source) ? (
+                  <img
+                    src={nowPlaying.artwork_url}
+                    alt={nowPlaying.source}
+                    className="w-4 h-4 rounded-[4px] object-cover shrink-0 shadow-xs"
+                  />
+                ) : nowPlaying.source.toLowerCase().includes('youtube') ? (
                   <span
                     className="w-5 h-3.5 rounded-[4px] bg-[#FF0000] flex items-center justify-center shrink-0 shadow-xs"
                     aria-label={nowPlaying.source}

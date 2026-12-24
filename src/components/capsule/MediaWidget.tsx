@@ -166,17 +166,19 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
 
   if (hideWhenIdle && !nowPlaying?.title) return null;
 
+  const isTrackArtwork = Boolean(nowPlaying?.artwork_url && isMusicOrVideoPlatform(nowPlaying?.source));
+
   return (
     <div
       data-tauri-no-drag
       className="relative rounded-2xl overflow-hidden min-h-[144px] flex flex-col justify-between p-3 text-white shadow-md border border-cyan-300/30 select-none"
       style={{
-        background: nowPlaying?.artwork_url
+        background: isTrackArtwork
           ? '#072229'
           : 'linear-gradient(145deg, #094552 0%, #0E6B78 54%, #138794 100%)',
       }}
     >
-      {nowPlaying?.artwork_url && (
+      {isTrackArtwork && nowPlaying?.artwork_url && (
         <>
           <img
             src={nowPlaying.artwork_url}
