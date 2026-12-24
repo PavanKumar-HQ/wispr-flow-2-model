@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, ExternalLink, RotateCcw, BookOpen, Radio, RefreshCw, DownloadCloud, Bot, Layers, PanelBottom } from 'lucide-react';
-import { AppSettings } from '../types';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, ExternalLink, RotateCcw, BookOpen, Radio, RefreshCw, DownloadCloud, Bot, Layers, PanelBottom, Activity } from 'lucide-react';
+import { AppSettings, SystemCapabilities } from '../types';
 import { safeInvoke } from '../lib/ipc';
 import { checkForAppUpdates, relaunchToApplyUpdate, UpdateStatus } from '../lib/updater';
 
@@ -22,6 +22,27 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [confirmResetProfile, setConfirmResetProfile] = useState(false);
   const [resetProfileMsg, setResetProfileMsg] = useState<string | null>(null);
+  const [sysCaps, setSysCaps] = useState<SystemCapabilities | null>(null);
+  const [axDiag, setAxDiag] = useState<{ permission_granted: boolean; frontmost_app?: string | null; window_title?: string | null; error?: string | null } | null>(null);
+  const [isRunningDiag, setIsRunningDiag] = useState(false);
+
+  const runDiagnostics = async () => {
+    setIsRunningDiag(true);
+    try {
+      const [caps, ax] = await Promise.all([
+        safeInvoke<SystemCapabilities>('get_system_capabilities').catch(() => null),
+        safeInvoke<{ permission_granted: boolean; frontmost_app?: string | null; window_title?: string | null; error?: string | null }>('inspect_accessibility_context_cmd').catch(() => null),
+      ]);
+      if (caps) setSysCaps(caps);
+      if (ax) setAxDiag(ax);
+    } finally {
+      setIsRunningDiag(false);
+    }
+  };
+
+  useEffect(() => {
+    runDiagnostics();
+  }, []);
   const [overlayMode, setOverlayMode] = useState<'both' | 'pill' | 'robot'>(() => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('voxquest_desktop_overlay_mode') : null;
     return saved === 'pill' || saved === 'robot' || saved === 'both' ? saved : 'both';
@@ -756,6 +777,55 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </div>
           {resetProfileMsg && (
             <p className="text-[11px] font-semibold text-darkTeal dark:text-mint">{resetProfileMsg}</p>
+          )}
+        </div>
+
+        {/* Reliability & Mic Diagnostics Mini-Panel */}
+        <div className="p-5 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-darkTeal dark:text-mint flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5" /> Reliability &amp; Diagnostics
+            </h3>
+            <button
+              type="button"
+              onClick={runDiagnostics}
+              disabled={isRunningDiag}
+              className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-darkTeal text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <RefreshCw className={`w-3 h-3 ${isRunningDiag ? 'animate-spin' : ''}`} />
+              <span>Run Check</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Active Model</div>
+              <div className="font-mono font-bold text-darkTeal truncate mt-0.5" title={settings.default_model_id}>
+                {settings.default_model_id}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Microphone</div>
+              <div className={`font-bold mt-0.5 ${sysCaps?.microphone_permission ? 'text-emerald-700' : 'text-amber-700'}`}>
+                {sysCaps ? (sysCaps.microphone_permission ? `Ready (${devices.length} dev)` : 'Needs Permission') : `${devices.length} dev`}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Accessibility</div>
+              <div className={`font-bold mt-0.5 ${sysCaps?.accessibility_permission ? 'text-emerald-700' : 'text-terracotta'}`}>
+                {sysCaps ? (sysCaps.accessibility_permission ? 'Granted' : 'Not Granted') : 'Unknown'}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Focused App (AX)</div>
+              <div className="font-bold text-charcoal truncate mt-0.5" title={axDiag?.window_title || ''}>
+                {axDiag?.permission_granted ? (axDiag.frontmost_app || 'None') : 'Locked'}
+              </div>
+            </div>
+          </div>
+
+          {axDiag && !axDiag.permission_granted && axDiag.error && (
+            <p className="text-[11px] font-medium text-terracotta">{axDiag.error}</p>
           )}
         </div>
 

@@ -2110,6 +2110,17 @@ fn format_spoken_lists_inner(input: &str) -> String {
             detected_markers.push((i, 2, ListMarkerType::Bullet));
             i += 2;
             continue;
+        } else if curr_clean == "next"
+            && next_clean == "point"
+            && (i == 0
+                || words[i - 1].ends_with('.')
+                || words[i - 1].ends_with(',')
+                || words[i - 1].ends_with(';')
+                || !detected_markers.is_empty())
+        {
+            detected_markers.push((i, 2, ListMarkerType::Bullet));
+            i += 2;
+            continue;
         } else if curr_clean == "•" || words[i] == "•" {
             detected_markers.push((i, 1, ListMarkerType::Bullet));
             i += 1;
@@ -3834,6 +3845,11 @@ mod tests {
 
         // 3. Word numbers: "point one this must be done point two this must be done"
         let res3 = format_transcript("point one this must be done point two this must be done", &cfg);
+        assert!(res3.contains("1. ") && res3.contains("2. "), "Expected numbered list for point one/two, got: {}", res3);
+
+        // 4. "next point" after an initial bullet/list item
+        let res4 = format_spoken_lists("bullet point check mic next point test audio");
+        assert!(res4.contains("• Check mic") && res4.contains("• Test audio"), "Expected bullets for next point, got: {}", res4);
         assert_eq!(res3, "1. This must be done\n2. This must be done");
 
         // 4. Multiple bullet points:

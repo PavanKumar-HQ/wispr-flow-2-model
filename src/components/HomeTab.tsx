@@ -31,7 +31,9 @@ interface HomeTabProps {
   shortcut: string;
   userName?: string;
   interactionMode?: string;
+  writingMode?: string;
   onUpdateInteractionMode?: (mode: 'push_to_talk' | 'toggle') => void;
+  onUpdateWritingMode?: (mode: string) => void;
   onCopy: (text: string) => void;
   onDeleteHistory: (id: number) => void;
   onClearHistory: () => void;
@@ -56,7 +58,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   shortcut,
   userName,
   interactionMode = 'push_to_talk',
+  writingMode = 'improve_clarity',
   onUpdateInteractionMode,
+  onUpdateWritingMode,
   onCopy,
   onDeleteHistory,
   onClearHistory: _onClearHistory,
@@ -285,6 +289,36 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Quick 1-click Writing Mode switcher (Verbatim / Clean / Email / Notes) */}
+        {onUpdateWritingMode && (
+          <div className="relative flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-charcoal/8 dark:border-darkTealBorder">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal/55 dark:text-sage/75">
+              Writing Mode
+            </span>
+            <div className="flex flex-wrap items-center gap-1">
+              {[
+                { id: 'natural', label: 'Verbatim' },
+                { id: 'improve_clarity', label: 'Clean' },
+                { id: 'email_style', label: 'Email' },
+                { id: 'notes_bullet', label: 'Notes' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onUpdateWritingMode(m.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer ${
+                    writingMode === m.id
+                      ? 'bg-darkTeal text-white shadow-2xs'
+                      : 'bg-stone-100 dark:bg-darkTealCanvas text-charcoal/70 dark:text-sage hover:text-darkTeal'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Proactive Adaptive Model Shifting Suggestion */}
         {session.technical_suggestion && (

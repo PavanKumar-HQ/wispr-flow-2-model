@@ -37,6 +37,7 @@ export interface AppSettings {
   wake_word_name?: string;
   assistant_greeting?: string;
   user_name?: string;
+  enhancement_default_mode?: string;
 }
 
 export interface AppUsageStat {

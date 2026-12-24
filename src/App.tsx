@@ -1238,7 +1238,9 @@ export default function App() {
               shortcut={settings.shortcut}
               userName={settings.user_name}
               interactionMode={settings.interaction_mode}
+              writingMode={settings.enhancement_default_mode}
               onUpdateInteractionMode={(mode) => handleUpdateSettings({ ...settings, interaction_mode: mode })}
+              onUpdateWritingMode={(mode) => handleUpdateSettings({ ...settings, enhancement_default_mode: mode })}
               onCopy={handleCopy}
               onDeleteHistory={handleDeleteHistory}
               onClearHistory={handleClearHistory}

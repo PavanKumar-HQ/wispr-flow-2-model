@@ -127,6 +127,13 @@ Audit of the current repository checkout (`main` branch). Features are classifie
 - **End-to-end regression test added (`test_layer1_say_it_once_fix_it_once_sathvik_flow` in `src-tauri/src/history_service.rs`):** Verifies word-level candidate extraction, `personal_vocabulary` persistence, immutable `original_text`, bounded Whisper `initial_prompt` inclusion, boundary-safe rewrite (`satvik` → `Sathvik` without corrupting `satviks`), and full reversal on disable.
 - **Verification:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- history_service personalization_service whisper_service audio_service formatter context_engine typed_action_engine accessibility_skill store_service` (**68 passed; 0 failed**, `0.46s`) + `pnpm build` (exit 0, `567ms`).
 
+### Smart Dictation & Reliability Additions (Items 2, 3, 5, 6)
+- **2. Smart Spoken Lists & Formatting (`src-tauri/src/formatter.rs`):** Added Pattern D (`"next point"`) to `format_spoken_lists` so spoken `"next point ..."` transitions cleanly into bullet points alongside `"point one/two"`, `"bullet point"`, and `"first/second"`, with auto-capitalization preserved.
+- **3. Writing Modes on Dictation (`src/components/HomeTab.tsx`, `src/App.tsx`, `src/types.ts`):** Added a 1-click **Writing Mode** pill switcher (`Verbatim`, `Clean`, `Email`, `Notes`) inside the Home hero card wired to `settings.enhancement_default_mode`.
+- **5. Voice Snippets & Macros (`src-tauri/src/action_engine.rs`):** Extended `try_expand_dynamic_snippet` with `"project update"` / `"status update"` structured template expansion alongside existing `"standup"`, `"zoom"`, `"calendly"`, and `"signature"` macros.
+- **6. Reliability & Diagnostics Mini-Panel (`src/components/SettingsTab.tsx`):** Added an on-demand **Reliability & Diagnostics** card in Settings showing `Active Model`, `Microphone` readiness and device count, `Accessibility` permission status, and `Focused App (AX)` via `inspect_accessibility_context_cmd`, with a `Run Check` button (runs on mount and on click; zero background polling).
+- **Verification:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- formatter action_engine history_service personalization_service whisper_service audio_service context_engine typed_action_engine accessibility_skill store_service` (**79 passed; 0 failed; 101 filtered out**, `3.51s`) + `pnpm build` (`tsc && vite build`, exit 0).
+
 ### Stage 1 — Recognition Benchmark & Model Upgrade (macOS)
 - **Gap**: `whisper-base-en-q5_1` (57 MB) mishears fast Indian English and proper nouns (*"Zerodha"*, *"Varsity"*).
 - **Action**: Benchmark `whisper-base-en-q5_1` vs `distil-whisper-small-en` vs `whisper-large-v3-turbo` on identical Indian English & technical audio clips (WER, latency, RAM, battery).

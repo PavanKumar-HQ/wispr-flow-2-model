@@ -1159,6 +1159,16 @@ fn try_expand_dynamic_snippet(lower_clean: &str) -> Option<VoiceActionResult> {
                 utility_payload: None,
             })
         }
+        "project update" | "status update" => {
+            let content = "**Project Update**\n• Status: On track\n• Completed: \n• Next: \n• Blockers: None".to_string();
+            Some(VoiceActionResult {
+                action_type: "snippet_expansion".to_string(),
+                feedback_message: "Expanded Project Update template".to_string(),
+                expanded_text: Some(content),
+                suppress_paste: false,
+                utility_payload: None,
+            })
+        }
         "calendly" | "calendar link" => {
             let content = "Feel free to book a convenient slot on my calendar here: https://calendly.com/your-name/30min".to_string();
             Some(VoiceActionResult {
@@ -1318,6 +1328,10 @@ mod tests {
         let res = detect_voice_action("insert standup").unwrap();
         assert_eq!(res.action_type, "snippet_expansion");
         assert!(res.expanded_text.unwrap().contains("Daily Standup"));
+
+        let res_proj = detect_voice_action("insert project update").unwrap();
+        assert_eq!(res_proj.action_type, "snippet_expansion");
+        assert!(res_proj.expanded_text.unwrap().contains("Project Update"));
 
         let res_zoom = detect_voice_action("insert zoom").unwrap();
         assert_eq!(res_zoom.action_type, "snippet_expansion");
