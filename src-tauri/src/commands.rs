@@ -1192,6 +1192,30 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
         active_platform_ctx,
         active_win_ctx.as_deref(),
     );
+    let enh_mode_str = settings.enhancement_default_mode.to_lowercase();
+    if !matches!(enh_mode_str.as_str(), "natural" | "verbatim" | "keep_tone") && !formatted_transcript.trim().is_empty() {
+        let enh_mode = match enh_mode_str.as_str() {
+            "email_style" | "professional" => crate::enhancement_service::EnhancementMode::Professional,
+            "concise" => crate::enhancement_service::EnhancementMode::Concise,
+            _ => crate::enhancement_service::EnhancementMode::LightCorrection,
+        };
+        let dict_pairs: Vec<(String, String)> = if settings.enable_personal_dictionary {
+            state
+                .history
+                .list_personal_vocabulary(Some("active"))
+                .unwrap_or_default()
+                .into_iter()
+                .map(|e| (e.original_text, e.preferred_text))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        formatted_transcript = crate::enhancement_service::enhance_deterministic(
+            &formatted_transcript,
+            enh_mode,
+            &dict_pairs,
+        );
+    }
     let t_format_done = Instant::now();
 
     // Transition to ValidatingTarget state
@@ -3168,7 +3192,23 @@ fn transcribe_meeting_samples(
                     speech_repair: settings.enable_speech_repair,
                 };
                 let formatted = format_transcript(&personalized, &fmt_cfg);
-                let cleaned_trim = formatted.trim();
+                let dict_pairs: Vec<(String, String)> = if settings.enable_personal_dictionary {
+                    state
+                        .history
+                        .list_personal_vocabulary(Some("active"))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|e| (e.original_text, e.preferred_text))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                let enhanced = crate::enhancement_service::enhance_deterministic(
+                    &formatted,
+                    crate::enhancement_service::EnhancementMode::LightCorrection,
+                    &dict_pairs,
+                );
+                let cleaned_trim = enhanced.trim();
                 if !cleaned_trim.is_empty() {
                     if let Ok(mut tail) = LAST_MEETING_PROMPT_TAIL.lock() {
                         let chars: Vec<char> = cleaned_trim.chars().collect();

@@ -340,6 +340,37 @@ pub fn enhance_text(
     })
 }
 
+/// Fast (<1ms), zero-network deterministic enhancement safe for automatic
+/// post-ASR cleanup in both dictation and live meeting transcription.
+/// Preserves URLs, code identifiers, numbers, negations, and personal vocabulary.
+pub fn enhance_deterministic(
+    text: &str,
+    mode: EnhancementMode,
+    dict_pairs: &[(String, String)],
+) -> String {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || mode == EnhancementMode::Natural {
+        return text.to_string();
+    }
+    let (shielded, token_map) = shield_special_tokens(trimmed, dict_pairs);
+    let transformed = match mode {
+        EnhancementMode::Prompt => crate::prompt_service::enhance_ai_prompt(&shielded),
+        EnhancementMode::TechnicalPrecision => enhance_technical_precision(&shielded),
+        EnhancementMode::Professional => enhance_professional(&shielded),
+        EnhancementMode::Concise => enhance_concise(&shielded),
+        EnhancementMode::LightCorrection => enhance_light_correction(&shielded),
+        EnhancementMode::Natural => return text.to_string(),
+    };
+    let unshielded = unshield_tokens(&transformed, &token_map);
+    let cleaned = clean_final_mechanics(&unshielded);
+    let (guarded, _) = validate_and_enforce_technical_integrity(trimmed, &cleaned);
+    let audit = audit_intent_integrity(trimmed, &guarded);
+    if !audit.missing_constraints.is_empty() {
+        return text.to_string();
+    }
+    guarded
+}
+
 pub fn audit_intent_integrity(original: &str, candidate: &str) -> IntentAudit {
     let mut audit = IntentAudit::default();
     let orig_lower = original.to_lowercase();
