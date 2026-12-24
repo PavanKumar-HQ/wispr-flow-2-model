@@ -288,18 +288,18 @@ pub fn run() {
                     // 3. Tapping also supported in toggle mode.
                     if event.state == ShortcutState::Pressed {
                         SESSION_STARTED_BY_HOTKEY.store(true, std::sync::atomic::Ordering::SeqCst);
-                        let was_held = IS_SHORTCUT_HELD.swap(true, std::sync::atomic::Ordering::SeqCst);
-                        if was_held {
-                            // macOS keyboard auto-repeat: key is already held down and recording is running.
-                            // Strictly ignore repeated key-down events so recording is never interrupted!
-                            return;
-                        }
-
                         let now = std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)
                             .unwrap_or_default()
                             .as_millis() as u64;
                         let last = LAST_SHORTCUT_EVENT.load(std::sync::atomic::Ordering::Relaxed);
+                        let was_held = IS_SHORTCUT_HELD.swap(true, std::sync::atomic::Ordering::SeqCst);
+                        if was_held && now.saturating_sub(last) < 600 {
+                            // Genuine macOS keyboard auto-repeat while key is held down: ignore.
+                            // Refresh timestamp so long holds stay ignored until key is actually released.
+                            LAST_SHORTCUT_EVENT.store(now, std::sync::atomic::Ordering::Relaxed);
+                            return;
+                        }
                         if now.saturating_sub(last) < 150 {
                             return;
                         }

@@ -592,7 +592,27 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
 /// to identify the exact app currently outputting audio (WhatsApp, Safari, Brave, VLC, Zoom, etc.)
 /// without Screen Recording permission or virtual audio drivers.
 #[cfg(target_os = "macos")]
+#[cfg(target_os = "macos")]
+fn has_active_coreaudio_assertion_macos() -> bool {
+    let Ok(out) = std::process::Command::new("pmset")
+        .args(["-g", "assertions"])
+        .output()
+    else {
+        return true;
+    };
+    let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
+    // coreaudiod holds a PreventUserIdleSystemSleep assertion ("com.apple.audio...")
+    // ONLY while audible audio is genuinely playing; idle/torn-down call streams do not.
+    text.lines().any(|line| {
+        (line.contains("coreaudiod") || line.contains("com.apple.audio"))
+            && (line.contains("preventuseridle") || line.contains("noidlesleep"))
+    })
+}
+
 fn detect_active_audio_app_macos() -> Option<String> {
+    if !has_active_coreaudio_assertion_macos() {
+        return None;
+    }
     #[repr(C)]
     struct AudioObjectPropertyAddress {
         m_selector: u32,
