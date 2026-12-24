@@ -737,39 +737,47 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               </div>
             </div>
 
-            <div
-              className="flex items-center gap-0.5 shrink-0"
-              onMouseDown={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
+            {(isMusicOrVideoPlatform(nowPlaying?.source) || !nowPlaying?.title?.startsWith('Audio from ')) ? (
+              <div
+                className="flex items-center gap-0.5 shrink-0"
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); handleMediaControl('previous'); }}
-                className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
-                title="Previous track"
+                onPointerDown={(e) => e.stopPropagation()}
               >
-                <SkipBack className="w-2.5 h-2.5" />
-              </button>
-              <button
-                type="button"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); handleMediaControl('playpause'); }}
-                className="w-5 h-5 rounded-md bg-gradient-to-br from-teal-300 to-emerald-400 text-[#04252B] hover:from-white hover:to-teal-100 flex items-center justify-center cursor-pointer transition-colors shadow-xs"
-                title={isMusicPlaying ? 'Pause' : 'Play'}
-              >
-                {isMusicPlaying ? <Pause className="w-2.5 h-2.5 fill-current" /> : <Play className="w-2.5 h-2.5 fill-current ml-[1px]" />}
-              </button>
-              <button
-                type="button"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); handleMediaControl('next'); }}
-                className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
-                title="Next track"
-              >
-                <SkipForward className="w-2.5 h-2.5" />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); handleMediaControl('previous'); }}
+                  className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
+                  title="Previous track"
+                >
+                  <SkipBack className="w-2.5 h-2.5" />
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); handleMediaControl('playpause'); }}
+                  className="w-5 h-5 rounded-md bg-gradient-to-br from-teal-300 to-emerald-400 text-[#04252B] hover:from-white hover:to-teal-100 flex items-center justify-center cursor-pointer transition-colors shadow-xs"
+                  title={isMusicPlaying ? 'Pause' : 'Play'}
+                >
+                  {isMusicPlaying ? <Pause className="w-2.5 h-2.5 fill-current" /> : <Play className="w-2.5 h-2.5 fill-current ml-[1px]" />}
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); handleMediaControl('next'); }}
+                  className="p-0.5 rounded-md hover:bg-teal-400/20 text-teal-100/85 hover:text-white cursor-pointer transition-colors"
+                  title="Next track"
+                >
+                  <SkipForward className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-end gap-[2px] h-3.5 px-1.5 shrink-0" title="Live app audio">
+                <span className={`w-[2px] h-2 rounded-full bg-teal-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-1' : 'h-1'}`} />
+                <span className={`w-[2px] h-3.5 rounded-full bg-emerald-400 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-2' : 'h-1.5'}`} />
+                <span className={`w-[2px] h-2.5 rounded-full bg-cyan-300 ${isMusicPlaying ? 'vq-beat-bar vq-beat-bar-3' : 'h-1'}`} />
+              </div>
+            )}
 
             {/* Sleek live progress line bar along bottom edge (only when real live position is synced) */}
             {typeof nowPlaying?.position_secs === 'number' && nowPlaying?.duration_secs && nowPlaying.duration_secs > 0 && (

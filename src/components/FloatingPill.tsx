@@ -466,53 +466,59 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 </span>
               </div>
 
-              {/* Floating Media Controls */}
-              <div className="flex items-center gap-0.5 shrink-0 bg-black/5 rounded-full px-1 py-0.5 border border-charcoal/10">
-                <button
-                  data-tauri-no-drag
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMediaControl('previous');
-                  }}
-                  className="p-1 rounded-full text-darkTeal hover:bg-black/10 active:scale-90 transition-transform cursor-pointer"
-                  title="Previous Track"
-                  aria-label="Previous track"
-                >
-                  <SkipBack className="w-2.5 h-2.5 fill-current" />
-                </button>
-                <button
-                  data-tauri-no-drag
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setNowPlaying((prev) => (prev ? { ...prev, is_playing: !prev.is_playing } : prev));
-                    handleMediaControl('playpause');
-                  }}
-                  className="p-1 rounded-full text-darkTeal hover:bg-black/10 active:scale-90 transition-transform cursor-pointer"
-                  title={nowPlaying.is_playing ? 'Pause' : 'Play'}
-                  aria-label={nowPlaying.is_playing ? 'Pause' : 'Play'}
-                >
-                  {nowPlaying.is_playing ? (
-                    <Pause className="w-2.5 h-2.5 fill-current" />
-                  ) : (
-                    <Play className="w-2.5 h-2.5 fill-current ml-[0.5px]" />
-                  )}
-                </button>
-                <button
-                  data-tauri-no-drag
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMediaControl('next');
-                  }}
-                  className="p-1 rounded-full text-darkTeal hover:bg-black/10 active:scale-90 transition-transform cursor-pointer"
-                  title="Next Track"
-                  aria-label="Next track"
-                >
-                  <SkipForward className="w-2.5 h-2.5 fill-current" />
-                </button>
-              </div>
+              {/* Floating Media Controls (only for music/video players, not chat/call app audio) */}
+              {(isMusicOrVideoPlatform(nowPlaying.source) || !nowPlaying.title.startsWith('Audio from ')) ? (
+                <div className="flex items-center gap-0.5 shrink-0 bg-black/5 rounded-full px-1 py-0.5 border border-charcoal/10">
+                  <button
+                    data-tauri-no-drag
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMediaControl('previous');
+                    }}
+                    className="p-1 rounded-full text-darkTeal hover:bg-black/10 active:scale-90 transition-transform cursor-pointer"
+                    title="Previous Track"
+                    aria-label="Previous track"
+                  >
+                    <SkipBack className="w-2.5 h-2.5 fill-current" />
+                  </button>
+                  <button
+                    data-tauri-no-drag
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setNowPlaying((prev) => (prev ? { ...prev, is_playing: !prev.is_playing } : prev));
+                      handleMediaControl('playpause');
+                    }}
+                    className="p-1 rounded-full text-darkTeal hover:bg-black/10 active:scale-90 transition-transform cursor-pointer"
+                    title={nowPlaying.is_playing ? 'Pause' : 'Play'}
+                    aria-label={nowPlaying.is_playing ? 'Pause' : 'Play'}
+                  >
+                    {nowPlaying.is_playing ? (
+                      <Pause className="w-2.5 h-2.5 fill-current" />
+                    ) : (
+                      <Play className="w-2.5 h-2.5 fill-current ml-[0.5px]" />
+                    )}
+                  </button>
+                  <button
+                    data-tauri-no-drag
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMediaControl('next');
+                    }}
+                    className="p-1 rounded-full text-darkTeal hover:bg-black/10 active:scale-90 transition-transform cursor-pointer"
+                    title="Next Track"
+                    aria-label="Next track"
+                  >
+                    <SkipForward className="w-2.5 h-2.5 fill-current" />
+                  </button>
+                </div>
+              ) : (
+                <span className="text-[9px] font-medium text-charcoal/55 shrink-0 pr-1">
+                  Audio
+                </span>
+              )}
             </div>
 
             {/* Right: Hub Toggle & Mic Button */}

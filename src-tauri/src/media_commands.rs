@@ -779,23 +779,29 @@ fn spawn_now_playing_probe(app: Option<AppHandle>) {
             return;
         }
         std::thread::spawn(move || {
-            let probed = probe_system_now_playing_macos().or_else(|| {
-                if !is_coreaudio_output_running() {
-                    return None;
+            let system_media = probe_system_now_playing_macos();
+            let probed = match system_media {
+                Some(info) if info.is_playing => Some(info),
+                paused_or_none => {
+                    let active_app = if is_coreaudio_output_running() {
+                        detect_active_audio_app_macos().map(|app_name| {
+                            let artwork_url = get_app_icon_data_url_macos(&app_name);
+                            NowPlayingInfo {
+                                is_playing: true,
+                                title: format!("Audio from {}", app_name),
+                                source: app_name,
+                                artist: None,
+                                artwork_url,
+                                position_secs: None,
+                                duration_secs: None,
+                            }
+                        })
+                    } else {
+                        None
+                    };
+                    active_app.or(paused_or_none)
                 }
-                detect_active_audio_app_macos().map(|app_name| {
-                    let artwork_url = get_app_icon_data_url_macos(&app_name);
-                    NowPlayingInfo {
-                        is_playing: true,
-                        title: format!("Audio from {}", app_name),
-                        source: app_name,
-                        artist: None,
-                        artwork_url,
-                        position_secs: None,
-                        duration_secs: None,
-                    }
-                })
-            });
+            };
             MEDIA_PROBE_IN_FLIGHT.store(false, Ordering::SeqCst);
         if let Some(mut info) = probed {
             if info.artwork_url.is_none()
