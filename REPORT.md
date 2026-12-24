@@ -89,7 +89,38 @@ Audit of the current repository checkout (`main` branch). Features are classifie
   - `cargo test --manifest-path src-tauri/Cargo.toml --lib typed_action_engine`: **8 passed; 0 failed** (`0.06s`)
   - `cargo test --manifest-path src-tauri/Cargo.toml --lib whisper_service`: **4 passed; 0 failed** (`0.01s`)
   - `pnpm build`: exit 0
-- **Next step (Phase 2):** Wire `LiveActionCard` directly into live typed-action execution IPC events and begin the macOS Accessibility (`AXUIElement`) skill layer for focused app controls.
+- **Next step (Phase 2):** Completed below.
+
+### Phase 2 — Live Action Integration, Verified Execution & macOS `AXUIElement` Adapter (Completed)
+- **Baseline audit findings (actual checkout vs previous report):**
+  - `src/components/LiveActionCard.tsx` existed after Phase 1 but was **unwired** (not imported anywhere).
+  - `src-tauri/src/store_service.rs` already persisted `action_executions` with `idempotency_key`, `risk_level`, `status`, `result_message`, and `error_message` (no schema migration required).
+  - No macOS `AXUIElement` skill adapter existed yet; `safety_service.rs` only handled `AXIsProcessTrusted()` and text insertion.
+- **What was implemented:**
+  - **Real IPC/Event Integration (`src-tauri/src/commands.rs`, `src/components/LiveActionCard.tsx`, `src/App.tsx`):**
+    - `execute_typed_action_cmd`, `confirm_pending_action_cmd`, and `press_accessibility_control_cmd` now emit real, monotonically sequenced `live-action-update` events (`executionId`, `seq`, `actionType`, `stage`, `riskTier`, `message`, `verified`) to main, `floating-indicator`, and `desktop-companion` windows — always **outside** the `conversation_ctx` mutex lock.
+    - Added `applyLiveActionEvent()` pure reducer guard + `useLiveActionEvents()` hook in `src/components/LiveActionCard.tsx` to reject stale/out-of-order events, prevent unrelated finished actions from clobbering an active confirmation card, distinguish **Verified** vs **Done (Unverified)**, and clean up listeners on unmount.
+    - Mounted `<LiveActionCard />` in `src/App.tsx` wired to `confirm_pending_action_cmd` (renders nothing when idle — zero idle GPU/CPU cost).
+  - **Scoped macOS Accessibility Adapter (`src-tauri/src/accessibility_skill.rs`, registered in `src-tauri/src/lib.rs`):**
+    - Checks real `AXIsProcessTrusted()` permission before every operation.
+    - `inspect_accessibility_context_cmd`: reads frontmost app title, focused window title, focused role, and bounded selected text (`<= 500` chars) where permitted.
+    - `press_accessibility_control_cmd`: locates controls in the focused window matching allowlisted roles (`AXButton`, `AXTab`, `AXRadioButton`, `AXMenuButton`), enforces an **unambiguous single match** (returns `AmbiguousTarget` when multiple match), calls `AXPress`, and truthfully reports `SucceededUnverified` (since post-action UI change is not independently verified).
+    - Zero screenshots, zero cloud calls, zero AppleScript/shell fallback.
+    - Unit tests cover unique match, ambiguous target rejection, unsupported role rejection, empty/missing labels, and permission-denied remediation message.
+  - **Media Detection Hardening (`src-tauri/src/media_commands.rs`, `src/components/capsule/MediaWidget.tsx`):**
+    - Replaced the leaky CoreAudio process blocklist with a **strict allowlist** of real media/video/call apps (`WhatsApp`, `Spotify`, `Apple Music`, `Podcasts`, `VLC`, `IINA`, `QuickTime`, `Telegram`, `Discord`, `Zoom`, `Teams`, `Safari`, `Brave`, `Chrome`, `Arc`, `Firefox`) so IDEs (`Antigravity IDE`, `VS Code`, `Cursor`) and macOS daemons (`corespeechd`, etc.) can never trigger a false `Now Playing` card.
+    - Bound `NowPlayingBanner` `isPlaying` strictly to `Boolean(nowPlaying?.is_playing)` so the `NOW PLAYING` badge never lights up when nothing is playing.
+- **Speech Recognition & Performance Gate (Honest Status):**
+  - Automated regression suite passed (`whisper_service`, `audio_service`, `formatter`, `history_service`, `context_engine`, `store_service`, `typed_action_engine`, `accessibility_skill`: **59 passed; 0 failed**, `0.44s`).
+  - Short single-word silence padding (`>= 1.25s`, `+200ms` each side) and `150ms` minimum duration floor are active (`3e30e2c`).
+  - Active default model in `~/Library/Application Support/VoxQuest/settings.json` is still `whisper-base-en-q5_1` (57 MB), while `ggml-small.en-q5_1.bin` (181 MB) and `ggml-distil-small.en.bin` (321 MB) are already downloaded locally.
+  - **Open Release Gate:** Real-world Indian English / fast-speech / proper-noun WER & CER benchmarking remains **blocked** because the authorized local audio evaluation corpus (`local_eval_corpus/`) is not yet populated. No fabricated WER/CER figures are claimed.
+- **Manual macOS Checks Remaining:**
+  1. Confirm `Antigravity IDE` and system sounds never show a `Now Playing` card.
+  2. Start dictation during music playback and verify auto-pause/resume and responsiveness.
+  3. Trigger a `CancelMeeting` confirmation and verify `LiveActionCard` shows `Needs Confirmation` with `Cancel` / `Confirm`.
+  4. Test `inspect_accessibility_context_cmd` / `press_accessibility_control_cmd` both with Accessibility granted and denied.
+  5. Switch to `small.en` or `distil-small.en` in **Models** to evaluate expressive/fast speech accuracy.
 
 ### Stage 1 — Recognition Benchmark & Model Upgrade (macOS)
 - **Gap**: `whisper-base-en-q5_1` (57 MB) mishears fast Indian English and proper nouns (*"Zerodha"*, *"Varsity"*).

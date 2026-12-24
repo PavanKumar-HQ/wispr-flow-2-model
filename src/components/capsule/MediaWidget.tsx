@@ -126,10 +126,7 @@ export const NowPlayingBanner: React.FC<{ hideWhenIdle?: boolean }> = ({ hideWhe
     };
   }, []);
 
-  const isPlaying =
-    typeof nowPlaying?.is_playing === 'boolean'
-      ? nowPlaying.is_playing
-      : isSystemAudioPlaying;
+  const isPlaying = Boolean(nowPlaying?.is_playing);
 
   useEffect(() => {
     if (!isSeeking) {

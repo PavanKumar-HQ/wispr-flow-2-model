@@ -3621,36 +3621,162 @@ pub fn delete_persisted_meeting_cmd(state: State<'_, AppState>, id: String) -> R
     state.store.delete_meeting(&id)
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveActionEventPayload {
+    pub execution_id: String,
+    pub seq: u64,
+    pub action_type: String,
+    pub stage: String,
+    pub risk_tier: String,
+    pub message: String,
+    pub verified: bool,
+}
+
+static LIVE_ACTION_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn emit_live_action_event(app: &AppHandle, mut payload: LiveActionEventPayload) {
+    payload.seq = LIVE_ACTION_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let _ = app.emit("live-action-update", &payload);
+    if let Some(w) = app.get_webview_window("floating-indicator") {
+        let _ = w.emit("live-action-update", &payload);
+    }
+    if let Some(w) = app.get_webview_window("desktop-companion") {
+        let _ = w.emit("live-action-update", &payload);
+    }
+}
+
 #[tauri::command]
 pub fn execute_typed_action_cmd(
+    app: AppHandle,
     state: State<'_, AppState>,
     utterance: String,
     idempotency_key: Option<String>,
 ) -> Result<crate::typed_action_engine::ActionExecutionResult, String> {
-    let mut ctx = lock_or_recover(&state.conversation_ctx);
-    let planned = crate::typed_action_engine::plan_action_from_text(&utterance, &mut ctx, &state.store)?;
-    // Always enforce confirmation policy for high-risk actions via confirm_pending_action_cmd
-    crate::typed_action_engine::execute_planned_action(
-        planned,
-        idempotency_key.as_deref(),
-        false,
-        &mut ctx,
-        &state.store,
-    )
+    let temp_exec_id = format!("plan-{}", LIVE_ACTION_SEQ.load(std::sync::atomic::Ordering::SeqCst));
+    emit_live_action_event(
+        &app,
+        LiveActionEventPayload {
+            execution_id: temp_exec_id,
+            seq: 0,
+            action_type: "plan".to_string(),
+            stage: "understanding".to_string(),
+            risk_tier: "preview".to_string(),
+            message: format!("Planning: {}", utterance.trim()),
+            verified: false,
+        },
+    );
+
+    let (risk_tier, result) = {
+        let mut ctx = lock_or_recover(&state.conversation_ctx);
+        let planned = crate::typed_action_engine::plan_action_from_text(&utterance, &mut ctx, &state.store)?;
+        let tier = planned.risk_tier().as_str().to_string();
+        // Always enforce confirmation policy for high-risk actions via confirm_pending_action_cmd
+        let res = crate::typed_action_engine::execute_planned_action(
+            planned,
+            idempotency_key.as_deref(),
+            false,
+            &mut ctx,
+            &state.store,
+        )?;
+        (tier, res)
+    };
+
+    emit_live_action_event(
+        &app,
+        LiveActionEventPayload {
+            execution_id: result.execution_id.clone(),
+            seq: 0,
+            action_type: result.action_type.clone(),
+            stage: result.status.as_str().to_string(),
+            risk_tier,
+            message: result.message.clone(),
+            verified: result.verified,
+        },
+    );
+    Ok(result)
 }
 
 #[tauri::command]
 pub fn confirm_pending_action_cmd(
+    app: AppHandle,
     state: State<'_, AppState>,
     proposal_id: String,
     approve: bool,
 ) -> Result<crate::typed_action_engine::ActionExecutionResult, String> {
-    let mut ctx = lock_or_recover(&state.conversation_ctx);
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as i64;
-    crate::typed_action_engine::confirm_pending_proposal(&mut ctx, &state.store, &proposal_id, approve, now)
+    let result = {
+        let mut ctx = lock_or_recover(&state.conversation_ctx);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+        crate::typed_action_engine::confirm_pending_proposal(&mut ctx, &state.store, &proposal_id, approve, now)?
+    };
+
+    let risk_tier = if result.action_type == "cancel_meeting" {
+        "confirm"
+    } else {
+        "preview"
+    };
+    emit_live_action_event(
+        &app,
+        LiveActionEventPayload {
+            execution_id: result.execution_id.clone(),
+            seq: 0,
+            action_type: result.action_type.clone(),
+            stage: result.status.as_str().to_string(),
+            risk_tier: risk_tier.to_string(),
+            message: result.message.clone(),
+            verified: result.verified,
+        },
+    );
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn inspect_accessibility_context_cmd() -> crate::accessibility_skill::AxInspectionResult {
+    crate::accessibility_skill::inspect_frontmost_context()
+}
+
+#[tauri::command]
+pub fn press_accessibility_control_cmd(
+    app: AppHandle,
+    target_label: String,
+) -> crate::accessibility_skill::AxActionResult {
+    let exec_id = format!("ax-{}", LIVE_ACTION_SEQ.load(std::sync::atomic::Ordering::SeqCst));
+    emit_live_action_event(
+        &app,
+        LiveActionEventPayload {
+            execution_id: exec_id.clone(),
+            seq: 0,
+            action_type: "ax_press".to_string(),
+            stage: "running".to_string(),
+            risk_tier: "preview".to_string(),
+            message: format!("Locating accessible control \"{}\"", target_label.trim()),
+            verified: false,
+        },
+    );
+
+    let res = crate::accessibility_skill::press_unique_button(&target_label);
+    let stage = match res.status {
+        crate::accessibility_skill::AxActionStatus::SucceededVerified
+        | crate::accessibility_skill::AxActionStatus::SucceededUnverified => "succeeded",
+        crate::accessibility_skill::AxActionStatus::AmbiguousTarget => "awaiting_confirmation",
+        _ => "failed",
+    };
+    emit_live_action_event(
+        &app,
+        LiveActionEventPayload {
+            execution_id: exec_id,
+            seq: 0,
+            action_type: "ax_press".to_string(),
+            stage: stage.to_string(),
+            risk_tier: "preview".to_string(),
+            message: res.message.clone(),
+            verified: res.verified,
+        },
+    );
+    res
 }
 
 #[cfg(test)]

@@ -44,6 +44,7 @@ pub mod audio_service;
 pub mod whisper_service;
 pub mod formatter;
 pub mod safety_service;
+pub mod accessibility_skill;
 pub mod history_service;
 pub mod personalization_service;
 pub mod prompt_service;
@@ -713,7 +714,9 @@ pub fn run() {
             commands::list_persisted_meetings_cmd,
             commands::delete_persisted_meeting_cmd,
             commands::execute_typed_action_cmd,
-            commands::confirm_pending_action_cmd
+            commands::confirm_pending_action_cmd,
+            commands::inspect_accessibility_context_cmd,
+            commands::press_accessibility_control_cmd
         ])
         .run(tauri::generate_context!())
         .expect("error while running VoxQuest application");

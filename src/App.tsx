@@ -17,6 +17,7 @@ import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } 
 import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic, ChevronRight } from 'lucide-react';
 import { UserGuideModal } from './components/UserGuideModal';
 import { AppSplash } from './components/AppSplash';
+import { LiveActionCard, useLiveActionEvents } from './components/LiveActionCard';
 
 import SaralApp from './saral/App';
 import { applyTheme } from './lib/theme';
@@ -92,6 +93,7 @@ export default function App() {
     }
   }, [isOverlayWindow]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
+  const [liveAction, setLiveAction] = useLiveActionEvents();
   const [devices, setDevices] = useState<string[]>([]);
   const [session, setSession] = useState<SessionSnapshot>({
     session_id: '',
@@ -1685,6 +1687,22 @@ export default function App() {
       )}
 
       <UserGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      {/* Phase 2 Live Action Card — renders only when a real typed/AX action is active */}
+      {liveAction && !isOverlayWindow && !isPillOnlyWindow && !isCompanionWindow && (
+        <div className="fixed bottom-4 right-4 z-[160]">
+          <LiveActionCard
+            action={liveAction}
+            onConfirm={(id) => {
+              safeInvoke('confirm_pending_action_cmd', { proposalId: id, approve: true }).catch(() => {});
+            }}
+            onCancel={(id) => {
+              safeInvoke('confirm_pending_action_cmd', { proposalId: id, approve: false }).catch(() => {});
+            }}
+            onDismiss={() => setLiveAction(null)}
+          />
+        </div>
+      )}
 
       {/* Floating preview pill only rendered in web browser preview mode (in native Tauri desktop mode, the dedicated floating-indicator window renders the pill) */}
       {!isNativeTauri() && (

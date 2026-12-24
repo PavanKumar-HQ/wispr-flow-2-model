@@ -1,24 +1,100 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertCircle, ShieldAlert, Loader2, X, Check } from 'lucide-react';
+import { safeListen } from '../lib/ipc';
 
 export type ActionRiskTier = 'auto' | 'preview' | 'confirm' | 'restricted';
 
 export type ActionExecutionStage =
+  | 'understanding'
   | 'planned'
   | 'awaiting_confirmation'
   | 'running'
+  | 'verifying'
   | 'succeeded'
   | 'failed'
   | 'cancelled'
+  | 'expired'
   | 'verification_failed';
 
 export interface LiveActionState {
   executionId: string;
+  seq?: number;
   actionType: string;
   stage: ActionExecutionStage;
   riskTier: ActionRiskTier;
   message: string;
   verified?: boolean;
+}
+
+/**
+ * Pure reducer guard: prevents stale/out-of-order events or events from another
+ * execution from overwriting the active action card state.
+ */
+export function applyLiveActionEvent(
+  current: LiveActionState | null,
+  incoming: LiveActionState
+): LiveActionState {
+  if (!current) return incoming;
+  if (current.executionId === incoming.executionId) {
+    if (
+      typeof current.seq === 'number' &&
+      typeof incoming.seq === 'number' &&
+      incoming.seq <= current.seq
+    ) {
+      return current;
+    }
+    return incoming;
+  }
+  // Allow a genuinely newer execution to replace a terminal or idle card;
+  // don't let an unrelated finished event clobber an active awaiting_confirmation card.
+  const incomingIsTerminal =
+    incoming.stage === 'succeeded' ||
+    incoming.stage === 'failed' ||
+    incoming.stage === 'cancelled' ||
+    incoming.stage === 'expired' ||
+    incoming.stage === 'verification_failed';
+  if (current.stage === 'awaiting_confirmation' && incomingIsTerminal) {
+    return current;
+  }
+  return incoming;
+}
+
+export function useLiveActionEvents(): [
+  LiveActionState | null,
+  React.Dispatch<React.SetStateAction<LiveActionState | null>>
+] {
+  const [action, setAction] = useState<LiveActionState | null>(null);
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    safeListen<LiveActionState>('live-action-update', (e) => {
+      if (cancelled || !e.payload || !e.payload.executionId) return;
+      setAction((prev) => applyLiveActionEvent(prev, e.payload));
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+      if (
+        e.payload.stage === 'succeeded' ||
+        e.payload.stage === 'cancelled' ||
+        e.payload.stage === 'expired'
+      ) {
+        dismissTimerRef.current = setTimeout(() => {
+          if (!cancelled) setAction((curr) => (curr?.executionId === e.payload.executionId ? null : curr));
+        }, 4500);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    return () => {
+      cancelled = true;
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+      if (unlisten) unlisten();
+    };
+  }, []);
+
+  return [action, setAction];
 }
 
 interface LiveActionCardProps {
@@ -29,12 +105,15 @@ interface LiveActionCardProps {
 }
 
 const STAGE_LABEL: Record<ActionExecutionStage, string> = {
-  planned: 'Understanding',
+  understanding: 'Understanding',
+  planned: 'Planned',
   awaiting_confirmation: 'Needs Confirmation',
   running: 'Running',
+  verifying: 'Verifying',
   succeeded: 'Verified',
   failed: 'Failed',
   cancelled: 'Cancelled',
+  expired: 'Expired',
   verification_failed: 'Verification Failed',
 };
 
@@ -58,10 +137,19 @@ export const LiveActionCard: React.FC<LiveActionCardProps> = ({
 }) => {
   if (!action) return null;
 
-  const isWorking = action.stage === 'planned' || action.stage === 'running';
-  const isOk = action.stage === 'succeeded';
+  const isWorking =
+    action.stage === 'understanding' ||
+    action.stage === 'planned' ||
+    action.stage === 'running' ||
+    action.stage === 'verifying';
+  const isOk = action.stage === 'succeeded' && action.verified !== false;
+  const isUnverified = action.stage === 'succeeded' && action.verified === false;
   const isConfirm = action.stage === 'awaiting_confirmation';
-  const isErr = action.stage === 'failed' || action.stage === 'verification_failed';
+  const isErr =
+    action.stage === 'failed' ||
+    action.stage === 'verification_failed' ||
+    action.stage === 'expired';
+  const displayLabel = isUnverified ? 'Done (Unverified)' : STAGE_LABEL[action.stage];
 
   return (
     <div
@@ -83,7 +171,7 @@ export const LiveActionCard: React.FC<LiveActionCardProps> = ({
             <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${isErr ? 'text-rose-300' : 'text-white/60'}`} />
           )}
           <span className="text-[10.5px] font-extrabold tracking-tight truncate">
-            {STAGE_LABEL[action.stage]}
+            {displayLabel}
           </span>
           <span
             className={`text-[8.5px] font-mono uppercase px-1.5 py-[1px] rounded-full border shrink-0 ${TIER_STYLE[action.riskTier]}`}

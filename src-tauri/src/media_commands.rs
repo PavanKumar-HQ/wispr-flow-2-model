@@ -569,55 +569,43 @@ fn detect_active_audio_app_macos() -> Option<String> {
                     .and_then(|s| s.to_str())
                     .unwrap_or(&path);
                 let lower = raw_name.to_lowercase();
-                if lower.contains("coreaudiod")
-                    || lower.contains("corespeechd")
-                    || lower.contains("systemsound")
-                    || lower.contains("audiomxd")
-                    || lower.contains("audioaccessory")
-                    || lower.contains("callservices")
-                    || lower.contains("controlcenter")
-                    || lower.contains("avconference")
-                    || lower.contains("mediaremoted")
-                    || lower.contains("siri")
-                    || lower.contains("loginwindow")
-                    || lower.contains("windowserver")
-                    || lower.contains("notificationcenter")
-                    || lower.contains("screencapture")
-                    || lower.contains("universalcontrol")
-                    || lower.contains("spotlight")
-                    || lower.contains("airplay")
-                    || lower == "finder"
-                    || lower == "dock"
-                    || lower.contains("voxquest")
-                {
-                    continue;
-                }
                 let path_lower = path.to_lowercase();
-                let app_bundle_name = path.split('/').find_map(|seg| seg.strip_suffix(".app"));
+                // Strict allowlist of real media/video/call apps — prevents IDEs (Antigravity, VS Code, Cursor),
+                // Electron helpers, and macOS UI daemons from ever showing a false "Now Playing" badge.
                 let friendly = if path_lower.contains("whatsapp") {
                     "WhatsApp"
-                } else if path_lower.contains("safari") || lower.contains("webkit") {
-                    "Safari"
-                } else if path_lower.contains("brave") {
-                    "Brave"
-                } else if path_lower.contains("chrome") {
-                    "Chrome"
                 } else if path_lower.contains("spotify") {
                     "Spotify"
                 } else if lower == "music" || path_lower.contains("music.app") {
                     "Apple Music"
-                } else if path_lower.contains("discord") {
-                    "Discord"
-                } else if path_lower.contains("zoom") {
-                    "Zoom"
+                } else if path_lower.contains("podcasts.app") {
+                    "Podcasts"
                 } else if path_lower.contains("vlc") {
                     "VLC"
+                } else if path_lower.contains("iina") {
+                    "IINA"
                 } else if path_lower.contains("quicktime") {
                     "QuickTime"
-                } else if let Some(bundle) = app_bundle_name {
-                    bundle
+                } else if path_lower.contains("telegram") {
+                    "Telegram"
+                } else if path_lower.contains("discord") {
+                    "Discord"
+                } else if path_lower.contains("zoom.us") {
+                    "Zoom"
+                } else if path_lower.contains("microsoft teams") {
+                    "Teams"
+                } else if path_lower.contains("safari.app") || (path_lower.contains("webkit") && !path_lower.contains("voxquest") && !path_lower.contains("antigravity")) {
+                    "Safari"
+                } else if path_lower.contains("brave browser.app") {
+                    "Brave"
+                } else if path_lower.contains("google chrome.app") {
+                    "Chrome"
+                } else if path_lower.contains("arc.app") {
+                    "Arc"
+                } else if path_lower.contains("firefox.app") {
+                    "Firefox"
                 } else {
-                    raw_name
+                    continue;
                 };
                 return Some(friendly.to_string());
             }
