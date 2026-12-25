@@ -1279,6 +1279,7 @@ export default function App() {
               onToggleDictation={handleToggleDictation}
               onNavigateTab={(tab) => setActiveTab(tab)}
               onSummonPill={() => safeInvoke('center_pill_window')}
+              christmasEffect={christmasEffect}
             />
           )}
 

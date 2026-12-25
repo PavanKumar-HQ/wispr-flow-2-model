@@ -12,32 +12,99 @@ interface SnowflakeSpec {
   delaySec: number;
   opacity: number;
   driftPx: number;
-  isStar: boolean;
-  tone: 'teal' | 'sky' | 'gold';
+  tone: 'teal' | 'sky';
 }
 
-const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 30 }, (_, i) => {
+const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 24 }, (_, i) => {
   const seed = (i * 37 + 13) % 100;
-  const tones: Array<'teal' | 'sky' | 'gold'> = ['sky', 'teal', 'sky', 'gold'];
   return {
     id: i,
-    leftPct: (i * 3.4 + (seed % 5)) % 98,
-    sizePx: i % 3 === 0 ? 12 + (seed % 6) : 5 + (seed % 5),
-    durationSec: 8 + (seed % 9),
-    delaySec: -((i * 1.37) % 12),
-    opacity: i % 3 === 0 ? 0.85 : 0.55 + ((seed % 30) / 100),
-    driftPx: (i % 2 === 0 ? 1 : -1) * (16 + (seed % 26)),
-    isStar: i % 3 === 0,
-    tone: tones[i % tones.length],
+    leftPct: (i * 4.1 + (seed % 5)) % 98,
+    sizePx: 3 + (seed % 4),
+    durationSec: 9 + (seed % 9),
+    delaySec: -((i * 1.43) % 12),
+    opacity: 0.45 + ((seed % 35) / 100),
+    driftPx: (i % 2 === 0 ? 1 : -1) * (12 + (seed % 20)),
+    tone: i % 2 === 0 ? 'sky' : 'teal',
   };
 });
-
-const FAIRY_COLORS = ['#D97706', '#DC2626', '#059669', '#0284C7', '#E11D48', '#0D9488'];
 
 export const isHolidaySeason = (): boolean => {
   const now = new Date();
   return now.getMonth() === 11 && now.getDate() >= 20 && now.getDate() <= 27;
 };
+
+/**
+ * Antigravity-inspired festive trim for cards:
+ * - Tilted plush Santa hat perched on the top-left corner
+ * - Crisp snow-drift ledge along the top edge
+ * - Delicate frost-crystal filigree on the top-right corner
+ */
+export const ChristmasCardTrim: React.FC = () => (
+  <div aria-hidden="true" className="pointer-events-none select-none">
+    {/* Snow-drift ledge along the top edge */}
+    <svg
+      viewBox="0 0 800 16"
+      preserveAspectRatio="none"
+      className="absolute -top-[6px] left-5 right-3 w-[calc(100%-2rem)] h-[11px] z-20 drop-shadow-[0_1px_1.5px_rgba(7,81,76,0.18)]"
+    >
+      <path
+        d="M0,13 Q24,4 58,9 T124,8 T196,10 T268,7 T344,10 T422,7 T502,9 T580,7 T658,10 T732,7 Q768,5 800,13 L800,16 L0,16 Z"
+        fill="#EEF6FA"
+        stroke="#B8D4E3"
+        strokeWidth="1"
+      />
+      <path
+        d="M8,13 Q32,7 64,10 T132,9 T210,11 T290,9 T372,11 T454,9 T534,10 T616,9 T698,11 T788,12"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="1.5"
+        opacity="0.9"
+      />
+    </svg>
+
+    {/* Top-right frost crystal filigree */}
+    <svg
+      viewBox="0 0 120 48"
+      className="absolute top-0 right-0 w-28 h-11 z-10 opacity-55 overflow-hidden rounded-tr-2xl"
+      fill="none"
+      stroke="#5FA8C4"
+      strokeWidth="0.9"
+      strokeLinecap="round"
+    >
+      <path d="M120,2 L92,16 M106,9 L102,2 M106,9 L114,13 M92,16 L88,8 M92,16 L84,19" />
+      <path d="M116,20 L80,26 M98,23 L94,16 M98,23 L95,30 M80,26 L75,21 M80,26 L74,31" opacity="0.75" />
+      <path d="M74,4 L62,14 M68,9 L64,4 M68,9 L72,13" opacity="0.6" />
+    </svg>
+
+    {/* Tilted Santa hat perched on the top-left corner */}
+    <svg
+      viewBox="0 0 64 56"
+      className="absolute -top-5 -left-3.5 w-11 h-10 z-30 -rotate-[16deg] drop-shadow-[0_3px_5px_rgba(33,33,33,0.22)]"
+    >
+      <defs>
+        <linearGradient id="vqSantaRed" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#DC2626" />
+          <stop offset="55%" stopColor="#B91C1C" />
+          <stop offset="100%" stopColor="#7F1D1D" />
+        </linearGradient>
+        <linearGradient id="vqSantaFur" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#E9E5D8" />
+        </linearGradient>
+      </defs>
+      {/* Red velvet cap */}
+      <path
+        d="M14,34 C16,16 30,6 47,12 C53,14 55,21 51,26 C46,24 41,24 38,29 L46,35 Z"
+        fill="url(#vqSantaRed)"
+      />
+      {/* Fluffy cream brim */}
+      <rect x="10" y="31" width="38" height="11" rx="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
+      {/* Pom-pom */}
+      <circle cx="52" cy="25" r="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
+    </svg>
+  </div>
+);
 
 export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => {
   const [paused, setPaused] = useState<boolean>(() =>
@@ -57,71 +124,30 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-40 overflow-hidden select-none vq-christmas-layer"
     >
-      {/* Delicate top fairy lights */}
-      <div className="absolute inset-x-0 top-0 h-6 flex items-start justify-around px-6">
-        {Array.from({ length: 20 }, (_, i) => {
-          const color = FAIRY_COLORS[i % FAIRY_COLORS.length];
-          return (
-            <div key={i} className="flex flex-col items-center">
-              <span className="w-[1.5px] h-2 bg-charcoal/25 dark:bg-white/25" />
-              <span
-                className="w-2.5 h-2.5 rounded-full vq-twinkle border border-white/70"
-                style={{
-                  backgroundColor: color,
-                  boxShadow: `0 0 10px ${color}`,
-                  animationDelay: `${(i * 0.24).toFixed(2)}s`,
-                }}
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Crisp glacier-teal & sky-blue snowfall visible on both light cream and dark surfaces */}
-      {SNOWFLAKES.map((flake) => {
-        const starColor =
-          flake.tone === 'gold'
-            ? 'text-amber-500'
-            : flake.tone === 'teal'
-            ? 'text-teal-600 dark:text-teal-200'
-            : 'text-sky-500 dark:text-sky-200';
-        const dotColor =
-          flake.tone === 'gold'
-            ? 'bg-amber-400/80 ring-1 ring-white/80'
-            : flake.tone === 'teal'
-            ? 'bg-teal-500/70 ring-1 ring-white/85'
-            : 'bg-sky-400/80 ring-1 ring-white/85';
-
-        return (
+      {SNOWFLAKES.map((flake) => (
+        <span
+          key={flake.id}
+          className="absolute top-[-12px] vq-snowflake"
+          style={
+            {
+              left: `${flake.leftPct}%`,
+              opacity: flake.opacity,
+              animationDuration: `${flake.durationSec}s`,
+              animationDelay: `${flake.delaySec}s`,
+              '--vq-drift': `${flake.driftPx}px`,
+            } as React.CSSProperties
+          }
+        >
           <span
-            key={flake.id}
-            className="absolute top-[-20px] vq-snowflake"
-            style={
-              {
-                left: `${flake.leftPct}%`,
-                opacity: flake.opacity,
-                animationDuration: `${flake.durationSec}s`,
-                animationDelay: `${flake.delaySec}s`,
-                '--vq-drift': `${flake.driftPx}px`,
-              } as React.CSSProperties
-            }
-          >
-            {flake.isStar ? (
-              <span
-                className={`block ${starColor} drop-shadow-[0_1px_2px_rgba(7,81,76,0.28)]`}
-                style={{ fontSize: `${flake.sizePx}px`, lineHeight: 1 }}
-              >
-                ❄
-              </span>
-            ) : (
-              <span
-                className={`block rounded-full ${dotColor} shadow-[0_1px_4px_rgba(7,81,76,0.22)]`}
-                style={{ width: `${flake.sizePx}px`, height: `${flake.sizePx}px` }}
-              />
-            )}
-          </span>
-        );
-      })}
+            className={`block rounded-full ${
+              flake.tone === 'sky'
+                ? 'bg-sky-400/75 ring-1 ring-white/85'
+                : 'bg-teal-500/65 ring-1 ring-white/85'
+            } shadow-[0_1px_3px_rgba(7,81,76,0.2)]`}
+            style={{ width: `${flake.sizePx}px`, height: `${flake.sizePx}px` }}
+          />
+        </span>
+      ))}
     </div>
   );
 };
