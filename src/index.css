@@ -1775,6 +1775,32 @@ html.dark main [class*="border-charcoal/"] {
   border-color: rgba(255, 255, 255, 0.1) !important;
 }
 
+html.dark .ghost-action-btn {
+  background-color: #22262b !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e5e7eb !important;
+}
+
+html.dark .ghost-action-btn span {
+  color: #e5e7eb !important;
+}
+
+html.dark .ghost-action-btn:hover {
+  background-color: #2b313a !important;
+  border-color: rgba(94, 234, 212, 0.45) !important;
+  color: #5eead4 !important;
+}
+
+html.dark .ghost-action-btn:hover span {
+  color: #5eead4 !important;
+}
+
+html.dark .ghost-action-btn-danger:hover {
+  background-color: rgba(218, 108, 76, 0.18) !important;
+  border-color: #da6c4c !important;
+  color: #ff8a65 !important;
+}
+
 
 
 
