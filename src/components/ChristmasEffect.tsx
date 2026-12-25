@@ -1,37 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export type HolidaySeason = 'christmas' | 'new_year' | 'none';
 
 interface ChristmasEffectProps {
   enabled: boolean;
 }
-
-interface FlakeSpec {
-  id: number;
-  leftPct: number;
-  sizePx: number;
-  durationSec: number;
-  delaySec: number;
-  opacity: number;
-  driftPx: number;
-  tone: 'a' | 'b' | 'c';
-}
-
-const PARTICLES: FlakeSpec[] = Array.from({ length: 42 }, (_, i) => {
-  const seed = (i * 41 + 17) % 100;
-  const depth = i % 3;
-  const tones: Array<'a' | 'b' | 'c'> = ['a', 'b', 'c'];
-  return {
-    id: i,
-    leftPct: (i * 2.38 + (seed % 4)) % 99,
-    sizePx: depth === 0 ? 1.5 : depth === 1 ? 2.2 : 3,
-    durationSec: depth === 0 ? 15 + (seed % 7) : depth === 1 ? 11 + (seed % 5) : 8 + (seed % 4),
-    delaySec: -((i * 1.19) % 16),
-    opacity: depth === 0 ? 0.35 : depth === 1 ? 0.6 : 0.85,
-    driftPx: (i % 2 === 0 ? 1 : -1) * (12 + (seed % 22)),
-    tone: tones[i % tones.length],
-  };
-});
 
 /**
  * Automatic calendar window:
@@ -74,12 +47,10 @@ export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ var
     if (variant !== 'hero') return null;
     return (
       <div aria-hidden="true" className="pointer-events-none select-none">
-        {/* Subtle gold & teal top shimmer */}
         <div
           className="absolute inset-x-4 top-0 h-[2px] rounded-full opacity-80"
           style={{ background: 'linear-gradient(90deg, transparent, #DDA44D 25%, #34A89E 55%, #DDA44D 80%, transparent)' }}
         />
-        {/* Tilted gold & teal New Year party hat on top-left corner */}
         <svg
           viewBox="0 0 64 56"
           className="absolute -top-5 -left-3.5 w-10 h-10 z-30 -rotate-[16deg] drop-shadow-[0_3px_5px_rgba(33,33,33,0.22)]"
@@ -94,7 +65,6 @@ export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ var
           <path d="M23,26 L40,26 M19,34 L43,34" stroke="#DDA44D" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
           <circle cx="34" cy="8" r="4" fill="#FBBF24" />
         </svg>
-        {/* Top-right golden star sparkles */}
         <svg viewBox="0 0 80 36" className="absolute top-1 right-2 w-16 h-8 z-20 opacity-80" fill="#DDA44D">
           <path d="M64,6 L65.5,10.5 L70,12 L65.5,13.5 L64,18 L62.5,13.5 L58,12 L62.5,10.5 Z" />
           <path d="M46,16 L47,19 L50,20 L47,21 L46,24 L45,21 L42,20 L45,19 Z" fill="#34A89E" />
@@ -106,7 +76,6 @@ export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ var
 
   return (
     <div aria-hidden="true" className="pointer-events-none select-none">
-      {/* Snow-drift ledge along the top edge */}
       <svg
         viewBox="0 0 800 16"
         preserveAspectRatio="none"
@@ -127,7 +96,6 @@ export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ var
         />
       </svg>
 
-      {/* Top-right frost crystal filigree */}
       <svg
         viewBox="0 0 120 48"
         className="absolute top-0 right-0 w-24 h-9 z-10 opacity-45 overflow-hidden rounded-tr-2xl"
@@ -141,7 +109,6 @@ export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ var
         <path d="M74,4 L62,14 M68,9 L64,4 M68,9 L72,13" opacity="0.6" />
       </svg>
 
-      {/* Tilted Santa hat perched on the top-left corner (hero card only) */}
       {variant === 'hero' && (
         <svg
           viewBox="0 0 64 56"
@@ -201,7 +168,12 @@ export const PillHolidayAccent: React.FC<{ season: HolidaySeason }> = ({ season 
   );
 };
 
+/**
+ * Battery-friendly 20fps single-canvas snowfall / New Year confetti overlay.
+ * Replaces 42 separate GPU compositor layers so WebKit & WindowServer stay cool.
+ */
 export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [paused, setPaused] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
@@ -213,49 +185,94 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
+  useEffect(() => {
+    if (!enabled || paused || season === 'none') return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const onResize = () => {
+      if (!canvas) return;
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', onResize);
+
+    const count = 32;
+    const flakes = Array.from({ length: count }, (_, i) => {
+      const depth = i % 3;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: depth === 0 ? 1.1 : depth === 1 ? 1.7 : 2.3,
+        vy: depth === 0 ? 18 : depth === 1 ? 28 : 40,
+        vxSeed: Math.random() * Math.PI * 2,
+        amp: depth === 0 ? 8 : 14,
+        alpha: depth === 0 ? 0.35 : depth === 1 ? 0.6 : 0.85,
+        tone: i % 3,
+      };
+    });
+
+    let rafId = 0;
+    let lastDraw = 0;
+    const FRAME_MS = 50; // 20 fps cap — smooth visually, minimal GPU/WindowServer load
+
+    const tick = (now: number) => {
+      rafId = requestAnimationFrame(tick);
+      if (now - lastDraw < FRAME_MS) return;
+      const dt = Math.min(0.1, (now - (lastDraw || now)) / 1000);
+      lastDraw = now;
+
+      const isDark = document.documentElement.classList.contains('dark');
+      ctx.clearRect(0, 0, width, height);
+
+      for (const f of flakes) {
+        f.y += f.vy * dt;
+        f.x += Math.sin(now * 0.0008 + f.vxSeed) * f.amp * dt;
+        if (f.y > height + 8) {
+          f.y = -8;
+          f.x = Math.random() * width;
+        }
+        if (f.x > width + 8) f.x = -8;
+        if (f.x < -8) f.x = width + 8;
+
+        ctx.globalAlpha = f.alpha;
+        if (season === 'new_year') {
+          ctx.fillStyle = f.tone === 0 ? '#FBBF24' : f.tone === 1 ? '#34A89E' : isDark ? '#FFFFFF' : '#0284C7';
+          ctx.fillRect(f.x, f.y, f.r * 1.9, f.r * 1.9);
+        } else {
+          ctx.fillStyle = isDark
+            ? f.tone === 0 ? '#FFFFFF' : '#E2E8F0'
+            : f.tone === 0 ? '#0284C7' : '#0F766E';
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [enabled, paused, season]);
+
   if (!enabled || paused || season === 'none') return null;
 
   return (
-    <div
+    <canvas
+      ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-40 overflow-hidden select-none vq-christmas-layer"
-    >
-      {PARTICLES.map((flake) => {
-        const colorClass =
-          season === 'new_year'
-            ? flake.tone === 'a'
-              ? 'bg-amber-400 dark:bg-amber-300'
-              : flake.tone === 'b'
-              ? 'bg-teal-500 dark:bg-teal-300'
-              : 'bg-sky-500 dark:bg-white'
-            : flake.tone === 'a'
-            ? 'bg-sky-600/55 dark:bg-white'
-            : 'bg-teal-700/45 dark:bg-slate-200';
-
-        return (
-          <span
-            key={flake.id}
-            className="absolute top-[-12px] vq-snowflake"
-            style={
-              {
-                left: `${flake.leftPct}%`,
-                opacity: flake.opacity,
-                animationDuration: `${flake.durationSec}s`,
-                animationDelay: `${flake.delaySec}s`,
-                '--vq-drift': `${flake.driftPx}px`,
-              } as React.CSSProperties
-            }
-          >
-            <span
-              className={`block ${season === 'new_year' ? 'rounded-[1px] rotate-45' : 'rounded-full'} ${colorClass}`}
-              style={{
-                width: `${season === 'new_year' ? flake.sizePx + 1 : flake.sizePx}px`,
-                height: `${season === 'new_year' ? flake.sizePx + 1 : flake.sizePx}px`,
-              }}
-            />
-          </span>
-        );
-      })}
-    </div>
+      className="pointer-events-none fixed inset-0 z-40 select-none vq-christmas-layer"
+    />
   );
 };
