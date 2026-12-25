@@ -1625,5 +1625,47 @@ main {
   animation-delay: -90ms;
 }
 
+@keyframes vqSnowfall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--vq-drift, 16px), 52vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(0, 106vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes vqTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.vq-snowflake {
+  will-change: transform;
+  animation-name: vqSnowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.vq-twinkle {
+  will-change: opacity, transform;
+  animation: vqTwinkle 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vq-christmas-layer {
+    display: none;
+  }
+}
+
+
 
 

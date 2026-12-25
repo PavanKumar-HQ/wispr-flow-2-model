@@ -14,10 +14,11 @@ import { TrainModelTab } from './components/TrainModelTab';
 import { UtilitiesTab } from './components/UtilitiesTab';
 import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
-import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic, ChevronRight } from 'lucide-react';
+import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic, ChevronRight, Snowflake } from 'lucide-react';
 import { UserGuideModal } from './components/UserGuideModal';
 import { AppSplash } from './components/AppSplash';
 import { LiveActionCard, useLiveActionEvents } from './components/LiveActionCard';
+import { ChristmasEffect, isHolidaySeason } from './components/ChristmasEffect';
 
 import SaralApp from './saral/App';
 import { applyTheme } from './lib/theme';
@@ -93,6 +94,22 @@ export default function App() {
     }
   }, [isOverlayWindow]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
+  const [christmasEffect, setChristmasEffect] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('voxquest_christmas_effect');
+      if (saved !== null) return saved === 'true';
+    } catch {}
+    return isHolidaySeason();
+  });
+  const toggleChristmasEffect = () => {
+    setChristmasEffect((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('voxquest_christmas_effect', String(next));
+      } catch {}
+      return next;
+    });
+  };
   const [liveAction, setLiveAction] = useLiveActionEvents();
   const [devices, setDevices] = useState<string[]>([]);
   const [session, setSession] = useState<SessionSnapshot>({
@@ -1208,8 +1225,23 @@ export default function App() {
                     {activeItem?.label ?? 'Home'}
                   </span>
                 </div>
-                <div className="text-[11px] font-medium text-charcoal/55 dark:text-sage font-mono">
-                  {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                <div className="flex items-center gap-2.5 text-[11px] font-medium text-charcoal/55 dark:text-sage font-mono">
+                  <button
+                    type="button"
+                    onClick={toggleChristmasEffect}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-sans font-semibold transition-all cursor-pointer ${
+                      christmasEffect
+                        ? 'bg-darkTeal/10 border-darkTeal/25 text-darkTeal dark:text-cream'
+                        : 'bg-white/60 border-charcoal/10 text-charcoal/50 hover:text-darkTeal'
+                    }`}
+                    title={christmasEffect ? 'Turn off Christmas snow & lights' : 'Turn on Christmas snow & lights'}
+                  >
+                    <Snowflake className={`w-3 h-3 ${christmasEffect ? 'text-sky-600 animate-pulse' : ''}`} />
+                    <span>{christmasEffect ? 'Snow On' : 'Snow'}</span>
+                  </button>
+                  <span>
+                    {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                  </span>
                 </div>
               </div>
             );
@@ -1716,6 +1748,8 @@ export default function App() {
           onCopyLast={(text) => handleCopy(text || session.last_transcript || '')}
         />
       )}
+
+      <ChristmasEffect enabled={christmasEffect && !isOverlayWindow} />
     </div>
   );
 }
