@@ -1666,6 +1666,85 @@ main {
   }
 }
 
+/* =========================================================================
+   Dark Theme Overrides (clean #121417 obsidian canvas + frosted dark cards)
+   ========================================================================= */
+html.dark body:not(.pill-window) {
+  background-color: #121417 !important;
+  color: #f3f4f6 !important;
+  background-image:
+    radial-gradient(640px 420px at 14% 8%, rgba(20, 184, 166, 0.11), transparent 65%),
+    radial-gradient(560px 380px at 88% 12%, rgba(221, 164, 77, 0.08), transparent 62%),
+    radial-gradient(680px 460px at 65% 96%, rgba(52, 168, 158, 0.09), transparent 65%);
+}
+
+html.dark aside {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 26, 30, 0.88) 0%,
+    rgba(17, 20, 24, 0.94) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.05),
+    6px 0 24px -18px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark aside nav button:not(.bg-darkTeal) {
+  color: #d1d9d6 !important;
+}
+
+html.dark aside nav button:not(.bg-darkTeal) span {
+  color: #d1d9d6 !important;
+}
+
+html.dark aside nav button:not(.bg-darkTeal) svg {
+  color: #8fa39d !important;
+}
+
+html.dark aside nav button:hover:not(.bg-darkTeal) {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #ffffff !important;
+}
+
+html.dark aside .text-darkTeal {
+  color: #5eead4 !important;
+}
+
+html.dark main .bg-white.rounded-2xl,
+html.dark main .arcade-panel {
+  background: linear-gradient(
+    160deg,
+    rgba(26, 29, 33, 0.96) 0%,
+    rgba(21, 24, 28, 0.92) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 4px 16px -6px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark main .bg-white.rounded-2xl:hover {
+  border-color: rgba(52, 168, 158, 0.35) !important;
+}
+
+html.dark main .text-darkTeal,
+html.dark main [class*="text-darkTeal"] {
+  color: #5eead4 !important;
+}
+
+html.dark main .text-charcoal,
+html.dark main [class*="text-\[#1A1D1B\]"] {
+  color: #f3f4f6 !important;
+}
+
+html.dark main [class*="text-\[#666B66\]"],
+html.dark main [class*="text-\[#7A7F7A\]"],
+html.dark main [class*="text-\[#5C5F5C\]"] {
+  color: #9ca3af !important;
+}
+
+
 
 
 

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, ExternalLink, RotateCcw, BookOpen, Radio, RefreshCw, DownloadCloud, Bot, Layers, PanelBottom, Activity } from 'lucide-react';
+import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, ExternalLink, RotateCcw, BookOpen, Radio, RefreshCw, DownloadCloud, Bot, Layers, PanelBottom, Activity, Moon, Sun, Snowflake } from 'lucide-react';
 import { AppSettings, SystemCapabilities } from '../types';
 import { safeInvoke } from '../lib/ipc';
 import { checkForAppUpdates, relaunchToApplyUpdate, UpdateStatus } from '../lib/updater';
+import { isHolidaySeason } from './ChristmasEffect';
 
 interface SettingsTabProps {
   settings: AppSettings;
@@ -25,6 +26,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [sysCaps, setSysCaps] = useState<SystemCapabilities | null>(null);
   const [axDiag, setAxDiag] = useState<{ permission_granted: boolean; frontmost_app?: string | null; window_title?: string | null; error?: string | null } | null>(null);
   const [isRunningDiag, setIsRunningDiag] = useState(false);
+  const [christmasEnabled, setChristmasEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('voxquest_christmas_effect');
+      if (saved !== null) return saved === 'true';
+    } catch {}
+    return isHolidaySeason();
+  });
+
+  const handleToggleChristmas = (next: boolean) => {
+    setChristmasEnabled(next);
+    try {
+      localStorage.setItem('voxquest_christmas_effect', String(next));
+    } catch {}
+    window.dispatchEvent(new Event('voxquest-christmas-changed'));
+  };
 
   const runDiagnostics = async () => {
     setIsRunningDiag(true);
@@ -194,6 +210,60 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <span>Check & Enable Accessibility Permission</span>
             <ExternalLink className="w-3 h-3" />
           </button>
+        </div>
+
+        {/* Appearance & Festive Effects */}
+        <div className="p-5 rounded-2xl border border-charcoal/15 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface shadow-xs space-y-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-darkTeal dark:text-mint flex items-center gap-1.5">
+            {settings.theme === 'dark' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+            Appearance & Festive Effects
+          </h3>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            {[
+              { id: 'light', label: 'Light', desc: 'Warm Linen & Teal' },
+              { id: 'dark', label: 'Dark', desc: 'Obsidian & Mint' },
+              { id: 'system', label: 'System', desc: 'Match macOS' },
+            ].map((opt) => {
+              const active = (settings.theme || 'light') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleChange('theme', opt.id)}
+                  className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                    active
+                      ? 'border-darkTeal dark:border-mint bg-[#EAF2F1] dark:bg-darkTealElevated'
+                      : 'border-[#D1D1C5] dark:border-darkTealBorder bg-[#FAF9F5] dark:bg-darkTealCanvas hover:border-darkTeal/50'
+                  }`}
+                >
+                  <div className="text-xs font-bold text-charcoal dark:text-cream">{opt.label}</div>
+                  <div className="text-[10px] text-charcoal/60 dark:text-sage mt-0.5">{opt.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-charcoal/10 dark:border-darkTealBorder">
+            <div className="flex items-center gap-2">
+              <Snowflake className="w-4 h-4 text-sky-500 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-charcoal dark:text-cream">Christmas Snow & Santa Hat</div>
+                <div className="text-[10.5px] text-charcoal/60 dark:text-sage">Festive snowfall and Santa hat trim on Home</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleToggleChristmas(!christmasEnabled)}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                christmasEnabled
+                  ? 'bg-darkTeal text-white shadow-xs'
+                  : 'bg-charcoal/10 dark:bg-darkTealElevated text-charcoal/70 dark:text-sage'
+              }`}
+            >
+              {christmasEnabled ? 'On' : 'Off'}
+            </button>
+          </div>
         </div>
 
         {/* Destination Policy */}
