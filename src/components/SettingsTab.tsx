@@ -3,7 +3,7 @@ import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, Ex
 import { AppSettings, SystemCapabilities } from '../types';
 import { safeInvoke } from '../lib/ipc';
 import { checkForAppUpdates, relaunchToApplyUpdate, UpdateStatus } from '../lib/updater';
-import { isHolidaySeason } from './ChristmasEffect';
+import { isSeasonalEffectsEnabled } from './ChristmasEffect';
 
 interface SettingsTabProps {
   settings: AppSettings;
@@ -26,13 +26,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [sysCaps, setSysCaps] = useState<SystemCapabilities | null>(null);
   const [axDiag, setAxDiag] = useState<{ permission_granted: boolean; frontmost_app?: string | null; window_title?: string | null; error?: string | null } | null>(null);
   const [isRunningDiag, setIsRunningDiag] = useState(false);
-  const [christmasEnabled, setChristmasEnabled] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('voxquest_christmas_effect');
-      if (saved !== null) return saved === 'true';
-    } catch {}
-    return isHolidaySeason();
-  });
+  const [christmasEnabled, setChristmasEnabled] = useState<boolean>(() => isSeasonalEffectsEnabled());
 
   const handleToggleChristmas = (next: boolean) => {
     setChristmasEnabled(next);
@@ -248,8 +242,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <div className="flex items-center gap-2">
               <Snowflake className="w-4 h-4 text-sky-500 shrink-0" />
               <div>
-                <div className="text-xs font-bold text-charcoal dark:text-cream">Christmas Snow & Santa Hat</div>
-                <div className="text-[10.5px] text-charcoal/60 dark:text-sage">Festive snowfall and Santa hat trim on Home</div>
+                <div className="text-xs font-bold text-charcoal dark:text-cream">Seasonal Holiday Effects (Auto)</div>
+                <div className="text-[10.5px] text-charcoal/60 dark:text-sage">Christmas snow &amp; Santa hats (Dec 20–26), then New Year confetti &amp; party hats (Dec 31–Jan 3)</div>
               </div>
             </div>
             <button

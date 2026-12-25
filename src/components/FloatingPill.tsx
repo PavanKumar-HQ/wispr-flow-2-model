@@ -16,6 +16,7 @@ import {
 import { SessionSnapshot, NowPlayingInfo } from '../types';
 import { AudioWaveform } from './AudioWaveform';
 import { AppSourceBadge, isMusicOrVideoPlatform } from './AppSourceBadge';
+import { PillHolidayAccent, getEffectiveHolidaySeason } from './ChristmasEffect';
 import { CapsuleTray } from './capsule/CapsuleTray';
 import { safeInvoke, safeListen, isNativeTauri } from '../lib/ipc';
 import { getCurrentWindow, currentMonitor } from '@tauri-apps/api/window';
@@ -246,7 +247,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
       <div
         data-tauri-drag-region
         onMouseDown={handleMouseDown}
-        className={`voxquest-pill-capsule flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-full border-2 transition-all duration-200 ease-out cursor-grab active:cursor-grabbing ${
+        className={`relative voxquest-pill-capsule flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-full border-2 transition-all duration-200 ease-out cursor-grab active:cursor-grabbing ${
             isRecording
               ? 'w-fit bg-cream dark:bg-darkTealSurface border-terracotta dark:border-[#FF7A59] shadow-lg dark:shadow-[0_0_16px_rgba(255,122,89,0.4)]'
               : isTranscribing
@@ -256,6 +257,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
               : 'w-fit bg-cream dark:bg-darkTealSurface border-charcoal/40 hover:border-darkTeal dark:border-[#3A4350] dark:hover:border-[#34A89E] shadow-md'
           } h-[44px]`}
         >
+          <PillHolidayAccent season={getEffectiveHolidaySeason()} />
           {isRecording ? (
             <>
               {/* Left: Clean Recording status */}

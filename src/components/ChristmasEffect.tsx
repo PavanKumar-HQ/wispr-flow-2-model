@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 
+export type HolidaySeason = 'christmas' | 'new_year' | 'none';
+
 interface ChristmasEffectProps {
   enabled: boolean;
 }
 
-interface SnowflakeSpec {
+interface FlakeSpec {
   id: number;
   leftPct: number;
   sizePx: number;
@@ -12,12 +14,13 @@ interface SnowflakeSpec {
   delaySec: number;
   opacity: number;
   driftPx: number;
-  tone: 'teal' | 'sky';
+  tone: 'a' | 'b' | 'c';
 }
 
-const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 42 }, (_, i) => {
+const PARTICLES: FlakeSpec[] = Array.from({ length: 42 }, (_, i) => {
   const seed = (i * 41 + 17) % 100;
-  const depth = i % 3; // 0 = far tiny speck, 1 = mid flake, 2 = near crisp flake
+  const depth = i % 3;
+  const tones: Array<'a' | 'b' | 'c'> = ['a', 'b', 'c'];
   return {
     id: i,
     leftPct: (i * 2.38 + (seed % 4)) % 99,
@@ -26,93 +29,183 @@ const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 42 }, (_, i) => {
     delaySec: -((i * 1.19) % 16),
     opacity: depth === 0 ? 0.35 : depth === 1 ? 0.6 : 0.85,
     driftPx: (i % 2 === 0 ? 1 : -1) * (12 + (seed % 22)),
-    tone: i % 2 === 0 ? 'sky' : 'teal',
+    tone: tones[i % tones.length],
   };
 });
 
-export const isHolidaySeason = (): boolean => {
-  const now = new Date();
-  return now.getMonth() === 11 && now.getDate() >= 20 && now.getDate() <= 27;
+/**
+ * Automatic calendar window:
+ * - Dec 20–26: Christmas (snowfall, Santa hats, snow-drift caps)
+ * - Dec 27–30: None (post-Christmas cooldown — clean normal UI)
+ * - Dec 31–Jan 3: New Year (golden/teal confetti & party hats)
+ * - Jan 4–Dec 19: None
+ */
+export const getActiveHolidaySeason = (date: Date = new Date()): HolidaySeason => {
+  const m = date.getMonth(); // 0 = Jan, 11 = Dec
+  const d = date.getDate();
+  if (m === 11 && d >= 20 && d <= 26) return 'christmas';
+  if ((m === 11 && d === 31) || (m === 0 && d >= 1 && d <= 3)) return 'new_year';
+  return 'none';
+};
+
+export const isHolidaySeason = (): boolean => getActiveHolidaySeason() !== 'none';
+
+export const isSeasonalEffectsEnabled = (): boolean => {
+  try {
+    const saved = localStorage.getItem('voxquest_christmas_effect');
+    if (saved !== null) return saved === 'true';
+  } catch {}
+  return true;
+};
+
+export const getEffectiveHolidaySeason = (): HolidaySeason => {
+  if (!isSeasonalEffectsEnabled()) return 'none';
+  return getActiveHolidaySeason();
 };
 
 /**
- * Antigravity-inspired festive trim for cards:
- * - Tilted plush Santa hat perched on the top-left corner
- * - Crisp snow-drift ledge along the top edge
- * - Delicate frost-crystal filigree on the top-right corner
+ * Festive trim for the Home Hero card (adapts automatically to Christmas or New Year).
  */
-export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ variant = 'hero' }) => (
-  <div aria-hidden="true" className="pointer-events-none select-none">
-    {/* Snow-drift ledge along the top edge */}
-    <svg
-      viewBox="0 0 800 16"
-      preserveAspectRatio="none"
-      className={`absolute -top-[6px] ${variant === 'hero' ? 'left-5 right-3 w-[calc(100%-2rem)] h-[11px]' : 'left-3 right-3 w-[calc(100%-1.5rem)] h-[9px]'} z-20 drop-shadow-[0_1px_1.5px_rgba(7,81,76,0.18)]`}
-    >
-      <path
-        d="M0,13 Q24,4 58,9 T124,8 T196,10 T268,7 T344,10 T422,7 T502,9 T580,7 T658,10 T732,7 Q768,5 800,13 L800,16 L0,16 Z"
-        fill="#EEF6FA"
-        stroke="#B8D4E3"
-        strokeWidth="1"
-      />
-      <path
-        d="M8,13 Q32,7 64,10 T132,9 T210,11 T290,9 T372,11 T454,9 T534,10 T616,9 T698,11 T788,12"
-        fill="none"
-        stroke="#FFFFFF"
-        strokeWidth="1.5"
-        opacity="0.9"
-      />
-    </svg>
+export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ variant = 'hero' }) => {
+  const season = getActiveHolidaySeason();
+  if (season === 'none') return null;
 
-    {/* Top-right frost crystal filigree */}
-    <svg
-      viewBox="0 0 120 48"
-      className="absolute top-0 right-0 w-24 h-9 z-10 opacity-45 overflow-hidden rounded-tr-2xl"
-      fill="none"
-      stroke="#5FA8C4"
-      strokeWidth="0.9"
-      strokeLinecap="round"
-    >
-      <path d="M120,2 L92,16 M106,9 L102,2 M106,9 L114,13 M92,16 L88,8 M92,16 L84,19" />
-      <path d="M116,20 L80,26 M98,23 L94,16 M98,23 L95,30 M80,26 L75,21 M80,26 L74,31" opacity="0.75" />
-      <path d="M74,4 L62,14 M68,9 L64,4 M68,9 L72,13" opacity="0.6" />
-    </svg>
-
-    {/* Tilted Santa hat perched on the top-left corner (hero card only) */}
-    {variant === 'hero' && (
-      <svg
-        viewBox="0 0 64 56"
-        className="absolute -top-5 -left-3.5 w-11 h-10 z-30 -rotate-[16deg] drop-shadow-[0_3px_5px_rgba(33,33,33,0.22)]"
-      >
-        <defs>
-          <linearGradient id="vqSantaRed" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#DC2626" />
-            <stop offset="55%" stopColor="#B91C1C" />
-            <stop offset="100%" stopColor="#7F1D1D" />
-          </linearGradient>
-          <linearGradient id="vqSantaFur" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#E9E5D8" />
-          </linearGradient>
-        </defs>
-        {/* Red velvet cap */}
-        <path
-          d="M14,34 C16,16 30,6 47,12 C53,14 55,21 51,26 C46,24 41,24 38,29 L46,35 Z"
-          fill="url(#vqSantaRed)"
+  if (season === 'new_year') {
+    if (variant !== 'hero') return null;
+    return (
+      <div aria-hidden="true" className="pointer-events-none select-none">
+        {/* Subtle gold & teal top shimmer */}
+        <div
+          className="absolute inset-x-4 top-0 h-[2px] rounded-full opacity-80"
+          style={{ background: 'linear-gradient(90deg, transparent, #DDA44D 25%, #34A89E 55%, #DDA44D 80%, transparent)' }}
         />
-        {/* Fluffy cream brim */}
-        <rect x="10" y="31" width="38" height="11" rx="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
-        {/* Pom-pom */}
-        <circle cx="52" cy="25" r="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
+        {/* Tilted gold & teal New Year party hat on top-left corner */}
+        <svg
+          viewBox="0 0 64 56"
+          className="absolute -top-5 -left-3.5 w-10 h-10 z-30 -rotate-[16deg] drop-shadow-[0_3px_5px_rgba(33,33,33,0.22)]"
+        >
+          <defs>
+            <linearGradient id="vqNyHat" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0D6E67" />
+              <stop offset="100%" stopColor="#063F3B" />
+            </linearGradient>
+          </defs>
+          <polygon points="34,8 14,42 46,42" fill="url(#vqNyHat)" stroke="#DDA44D" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M23,26 L40,26 M19,34 L43,34" stroke="#DDA44D" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
+          <circle cx="34" cy="8" r="4" fill="#FBBF24" />
+        </svg>
+        {/* Top-right golden star sparkles */}
+        <svg viewBox="0 0 80 36" className="absolute top-1 right-2 w-16 h-8 z-20 opacity-80" fill="#DDA44D">
+          <path d="M64,6 L65.5,10.5 L70,12 L65.5,13.5 L64,18 L62.5,13.5 L58,12 L62.5,10.5 Z" />
+          <path d="M46,16 L47,19 L50,20 L47,21 L46,24 L45,21 L42,20 L45,19 Z" fill="#34A89E" />
+          <circle cx="55" cy="8" r="1.4" />
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none select-none">
+      {/* Snow-drift ledge along the top edge */}
+      <svg
+        viewBox="0 0 800 16"
+        preserveAspectRatio="none"
+        className={`absolute -top-[6px] ${variant === 'hero' ? 'left-5 right-3 w-[calc(100%-2rem)] h-[11px]' : 'left-3 right-3 w-[calc(100%-1.5rem)] h-[9px]'} z-20 drop-shadow-[0_1px_1.5px_rgba(7,81,76,0.18)]`}
+      >
+        <path
+          d="M0,13 Q24,4 58,9 T124,8 T196,10 T268,7 T344,10 T422,7 T502,9 T580,7 T658,10 T732,7 Q768,5 800,13 L800,16 L0,16 Z"
+          fill="#EEF6FA"
+          stroke="#B8D4E3"
+          strokeWidth="1"
+        />
+        <path
+          d="M8,13 Q32,7 64,10 T132,9 T210,11 T290,9 T372,11 T454,9 T534,10 T616,9 T698,11 T788,12"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.5"
+          opacity="0.9"
+        />
       </svg>
-    )}
-  </div>
-);
+
+      {/* Top-right frost crystal filigree */}
+      <svg
+        viewBox="0 0 120 48"
+        className="absolute top-0 right-0 w-24 h-9 z-10 opacity-45 overflow-hidden rounded-tr-2xl"
+        fill="none"
+        stroke="#5FA8C4"
+        strokeWidth="0.9"
+        strokeLinecap="round"
+      >
+        <path d="M120,2 L92,16 M106,9 L102,2 M106,9 L114,13 M92,16 L88,8 M92,16 L84,19" />
+        <path d="M116,20 L80,26 M98,23 L94,16 M98,23 L95,30 M80,26 L75,21 M80,26 L74,31" opacity="0.75" />
+        <path d="M74,4 L62,14 M68,9 L64,4 M68,9 L72,13" opacity="0.6" />
+      </svg>
+
+      {/* Tilted Santa hat perched on the top-left corner (hero card only) */}
+      {variant === 'hero' && (
+        <svg
+          viewBox="0 0 64 56"
+          className="absolute -top-5 -left-3.5 w-11 h-10 z-30 -rotate-[16deg] drop-shadow-[0_3px_5px_rgba(33,33,33,0.22)]"
+        >
+          <defs>
+            <linearGradient id="vqSantaRed" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#DC2626" />
+              <stop offset="55%" stopColor="#B91C1C" />
+              <stop offset="100%" stopColor="#7F1D1D" />
+            </linearGradient>
+            <linearGradient id="vqSantaFur" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="100%" stopColor="#E9E5D8" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M14,34 C16,16 30,6 47,12 C53,14 55,21 51,26 C46,24 41,24 38,29 L46,35 Z"
+            fill="url(#vqSantaRed)"
+          />
+          <rect x="10" y="31" width="38" height="11" rx="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
+          <circle cx="52" cy="25" r="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
+        </svg>
+      )}
+    </div>
+  );
+};
+
+/**
+ * Compact festive hat badge for FloatingPill (Christmas Santa hat or New Year party hat).
+ */
+export const PillHolidayAccent: React.FC<{ season: HolidaySeason }> = ({ season }) => {
+  if (season === 'none') return null;
+  if (season === 'new_year') {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-3 -left-2 w-5 h-5 -rotate-[18deg] z-30 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
+      >
+        <polygon points="17,4 6,25 24,25" fill="#0D6E67" stroke="#DDA44D" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M11,16 L21,16" stroke="#DDA44D" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="17" cy="4" r="2.6" fill="#FBBF24" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 64 56"
+      aria-hidden="true"
+      className="pointer-events-none absolute -top-3 -left-2.5 w-6 h-5 -rotate-[18deg] z-30 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
+    >
+      <path d="M14,34 C16,16 30,6 47,12 C53,14 55,21 51,26 C46,24 41,24 38,29 L46,35 Z" fill="#C92222" />
+      <rect x="10" y="31" width="38" height="11" rx="5.5" fill="#FFFFFF" stroke="#D6D0C0" strokeWidth="1" />
+      <circle cx="52" cy="25" r="5.5" fill="#FFFFFF" stroke="#D6D0C0" strokeWidth="1" />
+    </svg>
+  );
+};
 
 export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => {
   const [paused, setPaused] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
+  const season = getActiveHolidaySeason();
 
   useEffect(() => {
     const onVis = () => setPaused(document.hidden);
@@ -120,37 +213,49 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
-  if (!enabled || paused) return null;
+  if (!enabled || paused || season === 'none') return null;
 
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-40 overflow-hidden select-none vq-christmas-layer"
     >
-      {SNOWFLAKES.map((flake) => (
-        <span
-          key={flake.id}
-          className="absolute top-[-12px] vq-snowflake"
-          style={
-            {
-              left: `${flake.leftPct}%`,
-              opacity: flake.opacity,
-              animationDuration: `${flake.durationSec}s`,
-              animationDelay: `${flake.delaySec}s`,
-              '--vq-drift': `${flake.driftPx}px`,
-            } as React.CSSProperties
-          }
-        >
+      {PARTICLES.map((flake) => {
+        const colorClass =
+          season === 'new_year'
+            ? flake.tone === 'a'
+              ? 'bg-amber-400 dark:bg-amber-300'
+              : flake.tone === 'b'
+              ? 'bg-teal-500 dark:bg-teal-300'
+              : 'bg-sky-500 dark:bg-white'
+            : flake.tone === 'a'
+            ? 'bg-sky-600/55 dark:bg-white'
+            : 'bg-teal-700/45 dark:bg-slate-200';
+
+        return (
           <span
-            className={`block rounded-full ${
-              flake.tone === 'sky'
-                ? 'bg-sky-600/55 dark:bg-white'
-                : 'bg-teal-700/45 dark:bg-slate-200'
-            }`}
-            style={{ width: `${flake.sizePx}px`, height: `${flake.sizePx}px` }}
-          />
-        </span>
-      ))}
+            key={flake.id}
+            className="absolute top-[-12px] vq-snowflake"
+            style={
+              {
+                left: `${flake.leftPct}%`,
+                opacity: flake.opacity,
+                animationDuration: `${flake.durationSec}s`,
+                animationDelay: `${flake.delaySec}s`,
+                '--vq-drift': `${flake.driftPx}px`,
+              } as React.CSSProperties
+            }
+          >
+            <span
+              className={`block ${season === 'new_year' ? 'rounded-[1px] rotate-45' : 'rounded-full'} ${colorClass}`}
+              style={{
+                width: `${season === 'new_year' ? flake.sizePx + 1 : flake.sizePx}px`,
+                height: `${season === 'new_year' ? flake.sizePx + 1 : flake.sizePx}px`,
+              }}
+            />
+          </span>
+        );
+      })}
     </div>
   );
 };

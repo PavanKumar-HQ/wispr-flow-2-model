@@ -1,4 +1,5 @@
  import React from 'react';
+import { getEffectiveHolidaySeason } from './ChristmasEffect';
 
 export type VoxBotPose =
   | 'idle'
@@ -601,6 +602,35 @@ export const VoxBotFullBody: React.FC<VoxBotFullBodyProps> = ({
             <rect x="57" y="47" width="86" height="48" rx="12" fill="url(#vb3dScreen)" />
             <path d="M 60 51 Q 100 45 140 51 L 136 58 Q 100 54 64 58 Z" fill="#FFFFFF" opacity="0.09" />
             <path d="M 63 53 Q 100 48 137 53" stroke="#52D1C5" strokeWidth="1.8" strokeLinecap="round" fill="none" opacity="0.35" />
+
+            {/* Seasonal Headwear Overlay (Dec 20-26: Santa Hat; Dec 31-Jan 3: New Year Party Hat) */}
+            {(() => {
+              const season = getEffectiveHolidaySeason();
+              if (season === 'christmas') {
+                return (
+                  <g transform="translate(36, -6) rotate(-12 36 28)">
+                    <path
+                      d="M 16 40 C 18 16, 36 4, 58 10 C 66 13, 68 22, 63 27 C 56 24, 50 25, 46 31 L 56 40 Z"
+                      fill="#C92222"
+                      stroke="#7F1D1D"
+                      strokeWidth="1.5"
+                    />
+                    <rect x="10" y="36" width="52" height="13" rx="6.5" fill="#F8F7F2" stroke="#D6D0C0" strokeWidth="1.4" />
+                    <circle cx="66" cy="26" r="7" fill="#F8F7F2" stroke="#D6D0C0" strokeWidth="1.4" />
+                  </g>
+                );
+              }
+              if (season === 'new_year') {
+                return (
+                  <g transform="translate(66, -12)">
+                    <polygon points="34,4 12,46 56,46" fill="#0D6E67" stroke="#DDA44D" strokeWidth="2.2" strokeLinejoin="round" />
+                    <path d="M22,26 L46,26 M17,36 L51,36" stroke="#DDA44D" strokeWidth="2.2" strokeLinecap="round" />
+                    <circle cx="34" cy="4" r="5.5" fill="#FBBF24" stroke="#B45309" strokeWidth="1.2" />
+                  </g>
+                );
+              }
+              return null;
+            })()}
 
             {/* ================= CLEAN, SPACIOUS LED EXPRESSIONS (WITH EMISSIVE BLOOM) ================= */}
             {isCleaning ? (

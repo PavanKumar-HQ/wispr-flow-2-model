@@ -1694,6 +1694,27 @@ html.christmas-snow-cards main .arcade-panel:not(.vq-hero-snow):not(.overflow-hi
   filter: drop-shadow(0 1px 1.5px rgba(7, 81, 76, 0.18));
 }
 
+/* New Year gold & teal top shimmer across cards (Dec 31 - Jan 3) */
+html.new-year-cards main .bg-white.rounded-2xl:not(.vq-hero-snow):not(.overflow-hidden),
+html.new-year-cards main .arcade-panel:not(.vq-hero-snow):not(.overflow-hidden) {
+  position: relative;
+}
+
+html.new-year-cards main .bg-white.rounded-2xl:not(.vq-hero-snow):not(.overflow-hidden)::before,
+html.new-year-cards main .arcade-panel:not(.vq-hero-snow):not(.overflow-hidden)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(90deg, transparent, #DDA44D 25%, #34A89E 55%, #DDA44D 80%, transparent);
+  opacity: 0.78;
+}
+
 /* =========================================================================
    Dark Theme Overrides (clean #121417 obsidian canvas + frosted dark cards)
    ========================================================================= */

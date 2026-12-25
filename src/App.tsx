@@ -18,7 +18,7 @@ import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, Loca
 import { UserGuideModal } from './components/UserGuideModal';
 import { AppSplash } from './components/AppSplash';
 import { LiveActionCard, useLiveActionEvents } from './components/LiveActionCard';
-import { ChristmasEffect, isHolidaySeason } from './components/ChristmasEffect';
+import { ChristmasEffect, getActiveHolidaySeason, isSeasonalEffectsEnabled } from './components/ChristmasEffect';
 
 import SaralApp from './saral/App';
 import { applyTheme, getStoredTheme } from './lib/theme';
@@ -94,27 +94,17 @@ export default function App() {
     }
   }, [isOverlayWindow]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
-  const [christmasEffect, setChristmasEffect] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('voxquest_christmas_effect');
-      if (saved !== null) return saved === 'true';
-    } catch {}
-    return isHolidaySeason();
-  });
+  const [christmasEffect, setChristmasEffect] = useState<boolean>(() => isSeasonalEffectsEnabled());
 
   useEffect(() => {
-    document.documentElement.classList.toggle(
-      'christmas-snow-cards',
-      christmasEffect && !isOverlayWindow
-    );
+    const season = christmasEffect && !isOverlayWindow ? getActiveHolidaySeason() : 'none';
+    document.documentElement.classList.toggle('christmas-snow-cards', season === 'christmas');
+    document.documentElement.classList.toggle('new-year-cards', season === 'new_year');
   }, [christmasEffect, isOverlayWindow]);
 
   useEffect(() => {
     const syncChristmas = () => {
-      try {
-        const saved = localStorage.getItem('voxquest_christmas_effect');
-        if (saved !== null) setChristmasEffect(saved === 'true');
-      } catch {}
+      setChristmasEffect(isSeasonalEffectsEnabled());
     };
     window.addEventListener('voxquest-christmas-changed', syncChristmas);
     window.addEventListener('storage', syncChristmas);
