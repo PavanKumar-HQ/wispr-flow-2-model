@@ -15,16 +15,16 @@ interface SnowflakeSpec {
   tone: 'teal' | 'sky';
 }
 
-const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 24 }, (_, i) => {
+const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 32 }, (_, i) => {
   const seed = (i * 37 + 13) % 100;
   return {
     id: i,
-    leftPct: (i * 4.1 + (seed % 5)) % 98,
-    sizePx: 3 + (seed % 4),
-    durationSec: 9 + (seed % 9),
-    delaySec: -((i * 1.43) % 12),
-    opacity: 0.45 + ((seed % 35) / 100),
-    driftPx: (i % 2 === 0 ? 1 : -1) * (12 + (seed % 20)),
+    leftPct: (i * 3.1 + (seed % 4)) % 98,
+    sizePx: i % 4 === 0 ? 4.5 : 2 + (seed % 2.5),
+    durationSec: 10 + (seed % 9),
+    delaySec: -((i * 1.43) % 14),
+    opacity: i % 3 === 0 ? 0.8 : 0.35 + ((seed % 40) / 100),
+    driftPx: (i % 2 === 0 ? 1 : -1) * (10 + (seed % 18)),
     tone: i % 2 === 0 ? 'sky' : 'teal',
   };
 });
@@ -139,11 +139,11 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
           }
         >
           <span
-            className={`block rounded-full ${
+            className={`block rounded-full blur-[0.45px] ${
               flake.tone === 'sky'
-                ? 'bg-sky-400/75 ring-1 ring-white/85'
-                : 'bg-teal-500/65 ring-1 ring-white/85'
-            } shadow-[0_1px_3px_rgba(7,81,76,0.2)]`}
+                ? 'bg-sky-600/45 dark:bg-white/95'
+                : 'bg-teal-700/35 dark:bg-slate-100/80'
+            }`}
             style={{ width: `${flake.sizePx}px`, height: `${flake.sizePx}px` }}
           />
         </span>

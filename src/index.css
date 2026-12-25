@@ -1711,6 +1711,16 @@ html.dark aside .text-darkTeal {
   color: #5eead4 !important;
 }
 
+html.dark aside button:not(.bg-darkTeal) {
+  color: #e5e7eb !important;
+}
+
+html.dark aside .bg-white {
+  background-color: #22262b !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f3f4f6 !important;
+}
+
 html.dark main .bg-white.rounded-2xl,
 html.dark main .arcade-panel {
   background: linear-gradient(
@@ -1722,6 +1732,19 @@ html.dark main .arcade-panel {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 4px 16px -6px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark main .bg-white:not(.rounded-2xl):not(.bg-darkTeal),
+html.dark main [class*="bg-white/"],
+html.dark main .bg-stone-50,
+html.dark main .bg-stone-100,
+html.dark main [class*="bg-\[#FAF9F5\]"],
+html.dark main [class*="bg-\[#F5F5F0\]"],
+html.dark main [class*="bg-\[#F6F6F2\]"],
+html.dark main [class*="bg-\[#EAEAE2\]"] {
+  background-color: #22262b !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #e5e7eb !important;
 }
 
 html.dark main .bg-white.rounded-2xl:hover {
@@ -1738,10 +1761,18 @@ html.dark main [class*="text-\[#1A1D1B\]"] {
   color: #f3f4f6 !important;
 }
 
+html.dark main [class*="text-charcoal/"] {
+  color: #cbd5e1 !important;
+}
+
 html.dark main [class*="text-\[#666B66\]"],
 html.dark main [class*="text-\[#7A7F7A\]"],
 html.dark main [class*="text-\[#5C5F5C\]"] {
   color: #9ca3af !important;
+}
+
+html.dark main [class*="border-charcoal/"] {
+  border-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 
