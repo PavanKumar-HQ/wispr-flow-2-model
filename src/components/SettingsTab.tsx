@@ -115,13 +115,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     if (e.shiftKey) parts.push('Shift');
     if (e.altKey) parts.push('Alt');
 
-    let key = e.key;
-    if (key === ' ' || key === 'Spacebar') key = 'Space';
-    else if (key.length === 1) key = key.toUpperCase();
-
     // Ignore solitary modifier presses
     if (['Meta', 'Control', 'Shift', 'Alt'].includes(e.key)) {
       return;
+    }
+
+    // Use physical e.code on macOS so Option+Space / Option+Letter don't emit '\u00a0' or 'Dead'
+    let key = e.key;
+    if (e.code === 'Space' || key === ' ' || key === 'Spacebar' || key === '\u00a0') {
+      key = 'Space';
+    } else if (e.code.startsWith('Key') && e.code.length === 4) {
+      key = e.code.slice(3).toUpperCase();
+    } else if (e.code.startsWith('Digit') && e.code.length === 6) {
+      key = e.code.slice(5);
+    } else if (/^F\d{1,2}$/.test(e.code)) {
+      key = e.code;
+    } else if (key.length === 1) {
+      key = key.toUpperCase();
     }
 
     parts.push(key);
@@ -398,6 +408,27 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   </button>
                 </div>
               )}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {[
+                  { value: 'CommandOrControl+K', label: '⌘K' },
+                  { value: 'CommandOrControl+Shift+Space', label: '⌘⇧Space' },
+                  { value: 'Alt+Space', label: '⌥Space' },
+                  { value: 'Control+Space', label: '⌃Space' },
+                ].map((preset) => (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    onClick={() => handleChange('shortcut', preset.value)}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border transition-all cursor-pointer ${
+                      settings.shortcut === preset.value
+                        ? 'bg-darkTeal text-white border-darkTeal'
+                        : 'bg-white dark:bg-darkTealElevated text-charcoal/70 dark:text-sage border-charcoal/15 dark:border-darkTealBorder hover:border-darkTeal/50'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
               <span className="text-[10px] text-charcoal/60 dark:text-sage block">Hold or tap anywhere on macOS to speak into any text box</span>
             </div>
 
