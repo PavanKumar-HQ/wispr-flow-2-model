@@ -15,16 +15,17 @@ interface SnowflakeSpec {
   tone: 'teal' | 'sky';
 }
 
-const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 32 }, (_, i) => {
-  const seed = (i * 37 + 13) % 100;
+const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 42 }, (_, i) => {
+  const seed = (i * 41 + 17) % 100;
+  const depth = i % 3; // 0 = far tiny speck, 1 = mid flake, 2 = near crisp flake
   return {
     id: i,
-    leftPct: (i * 3.1 + (seed % 4)) % 98,
-    sizePx: i % 4 === 0 ? 4.5 : 2 + (seed % 2.5),
-    durationSec: 10 + (seed % 9),
-    delaySec: -((i * 1.43) % 14),
-    opacity: i % 3 === 0 ? 0.8 : 0.35 + ((seed % 40) / 100),
-    driftPx: (i % 2 === 0 ? 1 : -1) * (10 + (seed % 18)),
+    leftPct: (i * 2.38 + (seed % 4)) % 99,
+    sizePx: depth === 0 ? 1.5 : depth === 1 ? 2.2 : 3,
+    durationSec: depth === 0 ? 15 + (seed % 7) : depth === 1 ? 11 + (seed % 5) : 8 + (seed % 4),
+    delaySec: -((i * 1.19) % 16),
+    opacity: depth === 0 ? 0.35 : depth === 1 ? 0.6 : 0.85,
+    driftPx: (i % 2 === 0 ? 1 : -1) * (12 + (seed % 22)),
     tone: i % 2 === 0 ? 'sky' : 'teal',
   };
 });
@@ -139,10 +140,10 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
           }
         >
           <span
-            className={`block rounded-full blur-[0.45px] ${
+            className={`block rounded-full ${
               flake.tone === 'sky'
-                ? 'bg-sky-600/45 dark:bg-white/95'
-                : 'bg-teal-700/35 dark:bg-slate-100/80'
+                ? 'bg-sky-600/55 dark:bg-white'
+                : 'bg-teal-700/45 dark:bg-slate-200'
             }`}
             style={{ width: `${flake.sizePx}px`, height: `${flake.sizePx}px` }}
           />

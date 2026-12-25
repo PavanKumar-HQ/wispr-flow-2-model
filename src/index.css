@@ -1627,13 +1627,19 @@ main {
 
 @keyframes vqSnowfall {
   0% {
-    transform: translate3d(0, -10px, 0) rotate(0deg);
+    transform: translate3d(0, -10px, 0);
+  }
+  25% {
+    transform: translate3d(calc(var(--vq-drift, 16px) * 0.6), 25vh, 0);
   }
   50% {
-    transform: translate3d(var(--vq-drift, 16px), 52vh, 0) rotate(180deg);
+    transform: translate3d(var(--vq-drift, 16px), 52vh, 0);
+  }
+  75% {
+    transform: translate3d(calc(var(--vq-drift, 16px) * 0.4), 79vh, 0);
   }
   100% {
-    transform: translate3d(0, 106vh, 0) rotate(360deg);
+    transform: translate3d(0, 106vh, 0);
   }
 }
 

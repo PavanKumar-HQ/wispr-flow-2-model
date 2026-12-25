@@ -50,8 +50,8 @@ export const WpmSpeedometer: React.FC<{ wpm: number; size?: number }> = ({ wpm, 
       <defs>
         <linearGradient id={gradId} x1="14" y1="50" x2="86" y2="50" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#E59A24" />
-          <stop offset="42%" stopColor="#1E8F86" />
-          <stop offset="100%" stopColor="#07514C" />
+          <stop offset="45%" stopColor="#2CA399" />
+          <stop offset="100%" stopColor="#0D9488" />
         </linearGradient>
       </defs>
 
@@ -59,8 +59,7 @@ export const WpmSpeedometer: React.FC<{ wpm: number; size?: number }> = ({ wpm, 
       <path
         d={`M ${cx - (r + 5)} ${cy} A ${r + 5} ${r + 5} 0 0 1 ${cx + (r + 5)} ${cy}`}
         fill="none"
-        stroke="#07514C"
-        strokeOpacity="0.06"
+        className="stroke-darkTeal/10 dark:stroke-mint/15"
         strokeWidth="1.5"
         strokeLinecap="round"
       />
@@ -69,7 +68,7 @@ export const WpmSpeedometer: React.FC<{ wpm: number; size?: number }> = ({ wpm, 
       <path
         d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
         fill="none"
-        stroke="#EAE8E0"
+        className="stroke-[#EAE8E0] dark:stroke-[#2B313A]"
         strokeWidth="7.5"
         strokeLinecap="round"
       />
@@ -118,11 +117,11 @@ export const WpmSpeedometer: React.FC<{ wpm: number; size?: number }> = ({ wpm, 
         transform={`rotate(${needleDeg} ${cx} ${cy})`}
         style={{ transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}
       >
-        <polygon points={`${cx - 2.1},${cy} ${cx},${cy - 28} ${cx + 2.1},${cy}`} fill="#1A1D1B" />
+        <polygon points={`${cx - 2.2},${cy} ${cx},${cy - 28} ${cx + 2.2},${cy}`} className="fill-[#1A1D1B] dark:fill-[#F3F4F6]" />
       </g>
 
       {/* Pivot hub */}
-      <circle cx={cx} cy={cy} r="5" fill="#07514C" stroke="#FFFFFF" strokeWidth="1.5" />
+      <circle cx={cx} cy={cy} r="5" className="fill-[#07514C] dark:fill-[#14B8A6] stroke-white dark:stroke-[#1A1D21]" strokeWidth="1.5" />
       <circle cx={cx} cy={cy} r="2" fill="#E59A24" />
     </svg>
   );
