@@ -178,13 +178,13 @@ export const PillHolidayAccent: React.FC<{ season: HolidaySeason }> = ({ season 
   if (season === 'new_year') {
     return (
       <svg
-        viewBox="0 0 32 32"
+        viewBox="0 0 24 24"
         aria-hidden="true"
-        className="pointer-events-none absolute -top-3 -left-2 w-5 h-5 -rotate-[18deg] z-30 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
+        className="pointer-events-none w-4 h-4 shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
       >
-        <polygon points="17,4 6,25 24,25" fill="#0D6E67" stroke="#DDA44D" strokeWidth="1.5" strokeLinejoin="round" />
-        <path d="M11,16 L21,16" stroke="#DDA44D" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="17" cy="4" r="2.6" fill="#FBBF24" />
+        <polygon points="12,3 4,20 19,20" fill="#0D6E67" stroke="#DDA44D" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M8,13 L16,13" stroke="#DDA44D" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="12" cy="3" r="2.2" fill="#FBBF24" />
       </svg>
     );
   }
@@ -192,11 +192,11 @@ export const PillHolidayAccent: React.FC<{ season: HolidaySeason }> = ({ season 
     <svg
       viewBox="0 0 64 56"
       aria-hidden="true"
-      className="pointer-events-none absolute -top-3 -left-2.5 w-6 h-5 -rotate-[18deg] z-30 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
+      className="pointer-events-none w-4.5 h-4 shrink-0 -rotate-[10deg] drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
     >
       <path d="M14,34 C16,16 30,6 47,12 C53,14 55,21 51,26 C46,24 41,24 38,29 L46,35 Z" fill="#C92222" />
-      <rect x="10" y="31" width="38" height="11" rx="5.5" fill="#FFFFFF" stroke="#D6D0C0" strokeWidth="1" />
-      <circle cx="52" cy="25" r="5.5" fill="#FFFFFF" stroke="#D6D0C0" strokeWidth="1" />
+      <rect x="10" y="31" width="38" height="11" rx="5.5" fill="#FFFFFF" stroke="#D6D0C0" strokeWidth="1.2" />
+      <circle cx="52" cy="25" r="5.5" fill="#FFFFFF" stroke="#D6D0C0" strokeWidth="1.2" />
     </svg>
   );
 };

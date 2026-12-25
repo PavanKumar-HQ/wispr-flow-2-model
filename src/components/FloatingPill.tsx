@@ -257,7 +257,6 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
               : 'w-fit bg-cream dark:bg-darkTealSurface border-charcoal/40 hover:border-darkTeal dark:border-[#3A4350] dark:hover:border-[#34A89E] shadow-md'
           } h-[44px]`}
         >
-          <PillHolidayAccent season={getEffectiveHolidaySeason()} />
           {isRecording ? (
             <>
               {/* Left: Clean Recording status */}
@@ -536,7 +535,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 active:scale-95 shrink-0 border ${
                   isTrayExpanded
                     ? 'bg-darkTeal dark:bg-darkTealAccent text-white border-amber shadow-xs cursor-pointer'
-                    : 'bg-black/5 dark:bg-darkTealElevated hover:bg-darkTeal hover:text-white dark:hover:bg-darkTealBorder text-charcoal/90 dark:text-[#DFDFD4] border-charcoal/25 hover:border-darkTeal cursor-pointer'
+                    : 'bg-black/5 dark:bg-darkTealElevated hover:bg-darkTeal hover:text-white dark:hover:bg-darkTealBorder text-[#1A1D1B] dark:text-[#F3F4F6] border-charcoal/25 dark:border-white/15 hover:border-darkTeal cursor-pointer'
                 }`}
                 title={isTrayExpanded ? 'Close Productivity Hub' : 'Open Productivity Hub'}
                 aria-label="Toggle Hub"
@@ -576,10 +575,11 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 </div>
               ) : (
                 <div className="flex items-center gap-1.5">
+                  <PillHolidayAccent season={getEffectiveHolidaySeason()} />
                   <span className="relative flex h-2.5 w-2.5 items-center justify-center shrink-0">
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-darkTeal shadow-[0_0_6px_rgba(7,81,76,0.6)]" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-darkTeal dark:bg-mint shadow-[0_0_6px_rgba(7,81,76,0.6)]" />
                   </span>
-                  <span className="text-[11px] font-extrabold text-charcoal dark:text-[#DFDFD4] tracking-wide">
+                  <span className="text-[11px] font-extrabold text-[#1A1D1B] dark:text-[#F3F4F6] tracking-wide">
                     Ready
                   </span>
                 </div>
@@ -612,7 +612,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 active:scale-95 shrink-0 border ${
                   isTrayExpanded
                     ? 'bg-darkTeal dark:bg-darkTealAccent text-white border-amber shadow-xs cursor-pointer'
-                    : 'bg-black/5 dark:bg-darkTealElevated hover:bg-darkTeal hover:text-white dark:hover:bg-darkTealBorder text-charcoal/90 dark:text-[#DFDFD4] border-charcoal/25 hover:border-darkTeal cursor-pointer'
+                    : 'bg-black/5 dark:bg-darkTealElevated hover:bg-darkTeal hover:text-white dark:hover:bg-darkTealBorder text-[#1A1D1B] dark:text-[#F3F4F6] border-charcoal/25 dark:border-white/15 hover:border-darkTeal cursor-pointer'
                 }`}
                 title={isTrayExpanded ? 'Close Productivity Hub' : 'Open Productivity Hub'}
                 aria-label="Toggle Hub"
