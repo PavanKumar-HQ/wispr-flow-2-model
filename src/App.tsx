@@ -14,14 +14,14 @@ import { TrainModelTab } from './components/TrainModelTab';
 import { UtilitiesTab } from './components/UtilitiesTab';
 import { MeetingAssistantTab } from './components/MeetingAssistantTab';
 import { ModelInfo, AppSettings, HistoryRecord, SessionSnapshot, InsightsData } from './types';
-import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic, ChevronRight, Snowflake } from 'lucide-react';
+import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, LocateFixed, GraduationCap, LayoutGrid, Video, Bot, Bell, RotateCcw, AlertTriangle, X, Menu, HelpCircle, Mic, ChevronRight, Snowflake, Moon, Sun } from 'lucide-react';
 import { UserGuideModal } from './components/UserGuideModal';
 import { AppSplash } from './components/AppSplash';
 import { LiveActionCard, useLiveActionEvents } from './components/LiveActionCard';
 import { ChristmasEffect, isHolidaySeason } from './components/ChristmasEffect';
 
 import SaralApp from './saral/App';
-import { applyTheme } from './lib/theme';
+import { applyTheme, getStoredTheme } from './lib/theme';
 import {
   listCommitmentsFromSqlite,
   upsertCommitmentInSqlite,
@@ -78,12 +78,12 @@ export default function App() {
     retain_history: true,
     play_sound_effects: true,
     max_duration_secs: 1800,
-    theme: 'light',
+    theme: getStoredTheme(),
   });
 
-  // Enforce Sovereign Warm Linen light theme & apply saved desktop overlay mode
+  // Apply stored theme & saved desktop overlay mode on startup
   useEffect(() => {
-    applyTheme('light');
+    applyTheme(settings.theme || getStoredTheme());
     if (!isOverlayWindow) {
       try {
         const mode = localStorage.getItem('voxquest_desktop_overlay_mode');
@@ -846,7 +846,7 @@ export default function App() {
       const res = await safeInvoke<AppSettings>('get_settings');
       if (res) {
         setSettings(res);
-        applyTheme('light');
+        applyTheme(res.theme || getStoredTheme());
         return res;
       }
     } catch (e) {
@@ -894,7 +894,7 @@ export default function App() {
 
   const handleUpdateSettings = async (updated: AppSettings) => {
     setSettings(updated);
-    applyTheme('light');
+    applyTheme(updated.theme || getStoredTheme());
     try {
       await safeInvoke('save_settings_cmd', { newSettings: updated });
     } catch (e) {
@@ -1225,7 +1225,28 @@ export default function App() {
                     {activeItem?.label ?? 'Home'}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 text-[11px] font-medium text-charcoal/55 dark:text-sage font-mono">
+                <div className="flex items-center gap-2 text-[11px] font-medium text-charcoal/55 dark:text-sage font-mono">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const isDarkNow = settings.theme === 'dark';
+                      handleUpdateSettings({ ...settings, theme: isDarkNow ? 'light' : 'dark' });
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-charcoal/10 dark:border-darkTealBorder bg-white/60 dark:bg-darkTealSurface text-[10.5px] font-sans font-semibold text-charcoal/70 dark:text-cream hover:border-darkTeal/40 transition-all cursor-pointer"
+                    title={settings.theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+                  >
+                    {settings.theme === 'dark' ? (
+                      <>
+                        <Sun className="w-3 h-3 text-amber" />
+                        <span>Light</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="w-3 h-3 text-darkTeal" />
+                        <span>Dark</span>
+                      </>
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={toggleChristmasEffect}
@@ -1350,7 +1371,7 @@ export default function App() {
               devices={devices}
               onUpdate={async (newSettings) => {
                 setSettings(newSettings);
-                applyTheme('light');
+                applyTheme(newSettings.theme || getStoredTheme());
                 await safeInvoke('save_settings_cmd', { newSettings });
               }}
             />

@@ -19,7 +19,7 @@ import { AppSourceBadge, isMusicOrVideoPlatform } from './AppSourceBadge';
 import { CapsuleTray } from './capsule/CapsuleTray';
 import { safeInvoke, safeListen, isNativeTauri } from '../lib/ipc';
 import { getCurrentWindow, currentMonitor } from '@tauri-apps/api/window';
-import { applyTheme } from '../lib/theme';
+import { applyTheme, getStoredTheme, initThemeListener } from '../lib/theme';
 
 interface FloatingPillProps {
   status: SessionSnapshot;
@@ -138,7 +138,8 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
 
   // Ensure pill is immediately shown and safely positioned on mount
   useEffect(() => {
-    applyTheme('light');
+    applyTheme(getStoredTheme());
+    return initThemeListener();
 
     if (isNativeTauri()) {
       safeInvoke('show_pill_window');
