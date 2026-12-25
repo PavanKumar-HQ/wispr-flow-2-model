@@ -293,14 +293,17 @@ pub fn run() {
                             .unwrap_or_default()
                             .as_millis() as u64;
                         let last = LAST_SHORTCUT_EVENT.load(std::sync::atomic::Ordering::Relaxed);
+                        let is_toggle_mode = app_handle
+                            .try_state::<AppState>()
+                            .and_then(|st| st.settings.lock().ok().map(|s| s.interaction_mode == "toggle"))
+                            .unwrap_or(false);
                         let was_held = IS_SHORTCUT_HELD.swap(true, std::sync::atomic::Ordering::SeqCst);
-                        if was_held && now.saturating_sub(last) < 600 {
-                            // Genuine macOS keyboard auto-repeat while key is held down: ignore.
-                            // Refresh timestamp so long holds stay ignored until key is actually released.
+                        if !is_toggle_mode && was_held && now.saturating_sub(last) < 600 {
+                            // In push-to-talk mode, ignore genuine macOS keyboard auto-repeat while held.
                             LAST_SHORTCUT_EVENT.store(now, std::sync::atomic::Ordering::Relaxed);
                             return;
                         }
-                        if now.saturating_sub(last) < 150 {
+                        if now.saturating_sub(last) < 180 {
                             return;
                         }
                         LAST_SHORTCUT_EVENT.store(now, std::sync::atomic::Ordering::Relaxed);
@@ -312,25 +315,33 @@ pub fn run() {
                         tauri::async_runtime::spawn_blocking(move || {
                             if let Some(state) = app_handle.try_state::<AppState>() {
                                 let current_state = {
-                                    let sess = state.active_session.lock().unwrap();
+                                    let mut sess = state.active_session.lock().unwrap();
+                                    // Auto-recover if a non-recording state got stalled for > 15s
+                                    if sess.state.is_active()
+                                        && sess.state != SessionState::Recording
+                                        && now.saturating_sub(sess.timestamp_ms) > 15_000
+                                    {
+                                        eprintln!("[VoxQuest Hotkey] Recovering stalled state {:?} -> Idle", sess.state);
+                                        sess.state = SessionState::Idle;
+                                    }
                                     sess.state
                                 };
 
                                 match current_state {
                                     SessionState::Recording => {
-                                        // User tapped shortcut while in active recording -> stop and transcribe
                                         println!("[VoxQuest Hotkey] New press while recording -> stopping dictation");
-                                        let _ = commands::stop_dictation(state, app_handle_inner);
+                                        if let Err(e) = commands::stop_dictation(state, app_handle_inner) {
+                                            eprintln!("[VoxQuest Hotkey] stop_dictation error: {}", e);
+                                        }
                                     }
                                     s if s.is_active() => {
-                                        // An operation (Starting, Transcribing, Formatting, Inserting) is actively processing.
-                                        // Strictly reject new session creation to eliminate overlapping transcription races!
                                         println!("[VoxQuest Hotkey] Ignored press: session is currently busy ({:?})", s);
                                     }
                                     _ => {
-                                        // Normal start: start microphone and capture destination
                                         println!("[VoxQuest Hotkey] Key pressed -> starting dictation");
-                                        let _ = commands::start_dictation(state, app_handle_inner);
+                                        if let Err(e) = commands::start_dictation(state, app_handle_inner) {
+                                            eprintln!("[VoxQuest Hotkey] start_dictation error: {}", e);
+                                        }
                                     }
                                 }
                             }

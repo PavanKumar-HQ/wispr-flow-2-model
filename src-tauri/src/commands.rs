@@ -480,6 +480,9 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
             s.selected_microphone.clone()
         };
         let mut audio = lock_or_recover(&state.audio);
+        if audio.is_recording() {
+            let _ = audio.stop_recording();
+        }
         if let Err(e) = audio.start_recording(Some(&chosen_mic)) {
             session_lock.state = SessionState::Failed;
             session_lock.sequence += 1;
