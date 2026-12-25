@@ -41,13 +41,13 @@ export const isHolidaySeason = (): boolean => {
  * - Crisp snow-drift ledge along the top edge
  * - Delicate frost-crystal filigree on the top-right corner
  */
-export const ChristmasCardTrim: React.FC = () => (
+export const ChristmasCardTrim: React.FC<{ variant?: 'hero' | 'card' }> = ({ variant = 'hero' }) => (
   <div aria-hidden="true" className="pointer-events-none select-none">
     {/* Snow-drift ledge along the top edge */}
     <svg
       viewBox="0 0 800 16"
       preserveAspectRatio="none"
-      className="absolute -top-[6px] left-5 right-3 w-[calc(100%-2rem)] h-[11px] z-20 drop-shadow-[0_1px_1.5px_rgba(7,81,76,0.18)]"
+      className={`absolute -top-[6px] ${variant === 'hero' ? 'left-5 right-3 w-[calc(100%-2rem)] h-[11px]' : 'left-3 right-3 w-[calc(100%-1.5rem)] h-[9px]'} z-20 drop-shadow-[0_1px_1.5px_rgba(7,81,76,0.18)]`}
     >
       <path
         d="M0,13 Q24,4 58,9 T124,8 T196,10 T268,7 T344,10 T422,7 T502,9 T580,7 T658,10 T732,7 Q768,5 800,13 L800,16 L0,16 Z"
@@ -67,7 +67,7 @@ export const ChristmasCardTrim: React.FC = () => (
     {/* Top-right frost crystal filigree */}
     <svg
       viewBox="0 0 120 48"
-      className="absolute top-0 right-0 w-28 h-11 z-10 opacity-55 overflow-hidden rounded-tr-2xl"
+      className="absolute top-0 right-0 w-24 h-9 z-10 opacity-45 overflow-hidden rounded-tr-2xl"
       fill="none"
       stroke="#5FA8C4"
       strokeWidth="0.9"
@@ -78,32 +78,34 @@ export const ChristmasCardTrim: React.FC = () => (
       <path d="M74,4 L62,14 M68,9 L64,4 M68,9 L72,13" opacity="0.6" />
     </svg>
 
-    {/* Tilted Santa hat perched on the top-left corner */}
-    <svg
-      viewBox="0 0 64 56"
-      className="absolute -top-5 -left-3.5 w-11 h-10 z-30 -rotate-[16deg] drop-shadow-[0_3px_5px_rgba(33,33,33,0.22)]"
-    >
-      <defs>
-        <linearGradient id="vqSantaRed" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#DC2626" />
-          <stop offset="55%" stopColor="#B91C1C" />
-          <stop offset="100%" stopColor="#7F1D1D" />
-        </linearGradient>
-        <linearGradient id="vqSantaFur" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#E9E5D8" />
-        </linearGradient>
-      </defs>
-      {/* Red velvet cap */}
-      <path
-        d="M14,34 C16,16 30,6 47,12 C53,14 55,21 51,26 C46,24 41,24 38,29 L46,35 Z"
-        fill="url(#vqSantaRed)"
-      />
-      {/* Fluffy cream brim */}
-      <rect x="10" y="31" width="38" height="11" rx="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
-      {/* Pom-pom */}
-      <circle cx="52" cy="25" r="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
-    </svg>
+    {/* Tilted Santa hat perched on the top-left corner (hero card only) */}
+    {variant === 'hero' && (
+      <svg
+        viewBox="0 0 64 56"
+        className="absolute -top-5 -left-3.5 w-11 h-10 z-30 -rotate-[16deg] drop-shadow-[0_3px_5px_rgba(33,33,33,0.22)]"
+      >
+        <defs>
+          <linearGradient id="vqSantaRed" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#DC2626" />
+            <stop offset="55%" stopColor="#B91C1C" />
+            <stop offset="100%" stopColor="#7F1D1D" />
+          </linearGradient>
+          <linearGradient id="vqSantaFur" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#E9E5D8" />
+          </linearGradient>
+        </defs>
+        {/* Red velvet cap */}
+        <path
+          d="M14,34 C16,16 30,6 47,12 C53,14 55,21 51,26 C46,24 41,24 38,29 L46,35 Z"
+          fill="url(#vqSantaRed)"
+        />
+        {/* Fluffy cream brim */}
+        <rect x="10" y="31" width="38" height="11" rx="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
+        {/* Pom-pom */}
+        <circle cx="52" cy="25" r="5.5" fill="url(#vqSantaFur)" stroke="#D6D0C0" strokeWidth="0.8" />
+      </svg>
+    )}
   </div>
 );
 

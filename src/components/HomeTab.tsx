@@ -376,8 +376,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* Words Dictated + Milestone Meter */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
+          className="relative bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
         >
+          {christmasEffect && <ChristmasCardTrim variant="card" />}
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Words</div>
@@ -408,8 +409,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* Speedometer Gauge */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
+          className="relative bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
         >
+          {christmasEffect && <ChristmasCardTrim variant="card" />}
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Speed</div>
@@ -439,8 +441,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* 7-Day Streak Strip */}
         <div
           onClick={() => onNavigateTab('insights')}
-          className="bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
+          className="relative bg-white dark:bg-darkTealSurface hover:border-darkTeal/40 border border-[#E6E4DC] dark:border-darkTealBorder rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,29,27,0.035)] hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2"
         >
+          {christmasEffect && <ChristmasCardTrim variant="card" />}
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-[10px] font-bold text-[#7A7F7A] uppercase tracking-[0.08em]">Streak</div>
@@ -469,7 +472,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       </div>
 
       {/* 4. Recent Dictations (Clean, modern & seamless) */}
-      <div className="bg-white dark:bg-darkTealSurface border border-charcoal/10 dark:border-darkTealBorder rounded-2xl p-5 shadow-xs space-y-3">
+      <div className="relative bg-white dark:bg-darkTealSurface border border-charcoal/10 dark:border-darkTealBorder rounded-2xl p-5 shadow-xs space-y-3">
+        {christmasEffect && <ChristmasCardTrim variant="card" />}
         <div className="flex items-center justify-between pb-1">
           <h2 className="text-sm font-bold text-charcoal dark:text-cream">Recent Dictations</h2>
 
