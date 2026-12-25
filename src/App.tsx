@@ -103,6 +103,13 @@ export default function App() {
   });
 
   useEffect(() => {
+    document.documentElement.classList.toggle(
+      'christmas-snow-cards',
+      christmasEffect && !isOverlayWindow
+    );
+  }, [christmasEffect, isOverlayWindow]);
+
+  useEffect(() => {
     const syncChristmas = () => {
       try {
         const saved = localStorage.getItem('voxquest_christmas_effect');

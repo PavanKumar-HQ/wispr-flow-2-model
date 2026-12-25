@@ -1672,6 +1672,28 @@ main {
   }
 }
 
+/* Stacked snow-drift caps on cards across all pages when Christmas mode is enabled */
+html.christmas-snow-cards main .bg-white.rounded-2xl:not(.vq-hero-snow):not(.overflow-hidden),
+html.christmas-snow-cards main .arcade-panel:not(.vq-hero-snow):not(.overflow-hidden) {
+  position: relative;
+}
+
+html.christmas-snow-cards main .bg-white.rounded-2xl:not(.vq-hero-snow):not(.overflow-hidden)::before,
+html.christmas-snow-cards main .arcade-panel:not(.vq-hero-snow):not(.overflow-hidden)::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 12px;
+  right: 12px;
+  height: 9px;
+  pointer-events: none;
+  z-index: 20;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 16' preserveAspectRatio='none'%3E%3Cpath d='M0,13 Q24,4 58,9 T124,8 T196,10 T268,7 T344,10 T422,7 T502,9 T580,7 T658,10 T732,7 Q768,5 800,13 L800,16 L0,16 Z' fill='%23EEF6FA' stroke='%23B8D4E3' stroke-width='1'/%3E%3Cpath d='M8,13 Q32,7 64,10 T132,9 T210,11 T290,9 T372,11 T454,9 T534,10 T616,9 T698,11 T788,12' fill='none' stroke='%23FFFFFF' stroke-width='1.5' opacity='0.9'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 1px 1.5px rgba(7, 81, 76, 0.18));
+}
+
 /* =========================================================================
    Dark Theme Overrides (clean #121417 obsidian canvas + frosted dark cards)
    ========================================================================= */
