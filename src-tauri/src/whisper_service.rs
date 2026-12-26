@@ -143,8 +143,9 @@ impl WhisperEngine {
             .and_then(|p| Path::new(p).file_name().and_then(|f| f.to_str()))
             .unwrap_or("unknown");
 
-        // Single-word / ultra-short utterance guard: pad short clips (< 1.5s) with gentle
-        // leading/trailing silence so Whisper's encoder never drops crisp monosyllables.
+        // Onset/offset safety pad: short clips (< 1.5s) get >= 1.25s centered padding,
+        // and longer clips get a 160ms (2560-sample) leading silence cushion so Whisper
+        // never clips or hallucinates punctuation (`-`, `'`) on the very first syllable.
         let padded_buf: Vec<f32>;
         let audio_input: &[f32] = if audio_input.len() < 16000 * 3 / 2 {
             let target_len = (16000 * 5 / 4).max(audio_input.len() + 6400); // >= 1.25s, +200ms each side
@@ -155,7 +156,11 @@ impl WhisperEngine {
             padded_buf = buf;
             &padded_buf
         } else {
-            audio_input
+            let lead_pad = 2560usize; // 160ms at 16kHz
+            let mut buf = vec![0.0f32; lead_pad + audio_input.len() + 1600];
+            buf[lead_pad..lead_pad + audio_input.len()].copy_from_slice(audio_input);
+            padded_buf = buf;
+            &padded_buf
         };
 
         const LONG_THRESHOLD_SAMPLES: usize = 16000 * 28;
@@ -217,17 +222,11 @@ impl WhisperEngine {
         lang_code: &str,
         prompt: Option<&str>,
         n_threads: i32,
-        is_chunked_long: bool,
+        _is_chunked_long: bool,
     ) -> Result<String, String> {
-        let strategy = if is_chunked_long {
-            // Greedy(1) is ~2x faster per chunk on long multi-minute dictations;
-            // retained vocab prompt + 120ms valley splits keep accuracy high.
-            SamplingStrategy::Greedy { best_of: 1 }
-        } else {
-            SamplingStrategy::BeamSearch {
-                beam_size: 2,
-                patience: -1.0,
-            }
+        let strategy = SamplingStrategy::BeamSearch {
+            beam_size: 2,
+            patience: -1.0,
         };
         let mut params = FullParams::new(strategy);
         params.set_print_progress(false);

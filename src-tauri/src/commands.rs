@@ -1170,7 +1170,7 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     let explicit_bullet = deduped_raw.to_lowercase().contains("bullet point");
     formatted_transcript = formatted_transcript
         .trim_start_matches(|c: char| {
-            matches!(c, '.' | ',' | ';' | ':' | ' ' | '-' | '–' | '—')
+            matches!(c, '.' | ',' | ';' | ':' | ' ' | '-' | '–' | '—' | '\'' | '"')
                 || (!explicit_bullet && matches!(c, '•' | '*'))
         })
         .to_string();
