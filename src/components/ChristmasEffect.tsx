@@ -175,14 +175,20 @@ export const PillHolidayAccent: React.FC<{ season: HolidaySeason }> = ({ season 
 export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [paused, setPaused] = useState<boolean>(() =>
-    typeof document !== 'undefined' ? document.hidden : false
+    typeof document !== 'undefined' ? document.hidden || !document.hasFocus() : false
   );
   const season = getActiveHolidaySeason();
 
   useEffect(() => {
-    const onVis = () => setPaused(document.hidden);
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    const syncPause = () => setPaused(document.hidden || !document.hasFocus());
+    document.addEventListener('visibilitychange', syncPause);
+    window.addEventListener('focus', syncPause);
+    window.addEventListener('blur', syncPause);
+    return () => {
+      document.removeEventListener('visibilitychange', syncPause);
+      window.removeEventListener('focus', syncPause);
+      window.removeEventListener('blur', syncPause);
+    };
   }, []);
 
   useEffect(() => {

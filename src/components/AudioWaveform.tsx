@@ -130,9 +130,8 @@ export const AudioWaveform: React.FC<AudioWaveformProps> = ({
     };
 
     if (isIdle) {
-      // Ultra-low-power 8Hz breathing when idle (eliminates 60Hz RAF GPU wakeups)
+      // Zero-CPU idle state: render clean static wave bars once with zero background timers
       renderFrame();
-      intervalId = setInterval(renderFrame, 120);
     } else {
       animFrameRef.current = requestAnimationFrame(renderFrame);
     }

@@ -416,7 +416,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     };
   }, []);
 
-  // Low-power gaze & mouse-rest sleep/wake detector (~4Hz awake, ~2Hz sleeping)
+  // Low-power gaze & mouse-rest sleep/wake detector (~4Hz awake, 1Hz sleeping, ~9Hz on hover)
   useEffect(() => {
     if (status.state === 'transcribing') {
       setGaze({ x: 0, y: 0 });
@@ -424,7 +424,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     }
 
     let cancelled = false;
-    const pollMs = isSleeping && !isHovered ? 360 : 80;
+    const pollMs = isHovered ? 110 : isSleeping ? 1000 : 250;
 
     const pollGaze = async () => {
       if (cancelled || document.hidden) return;
