@@ -596,7 +596,7 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
                 };
                 let _ = app_level_emitter.emit("audio-level", level);
 
-                if peek_attempts < 4 {
+                if peek_attempts < 1 {
                     // Sensitive speech threshold calibrated for natural speaking volume on Mac microphones
                     if level >= 0.05 {
                         speech_ticks += 1;
@@ -606,8 +606,8 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
                         silent_ticks = 0;
                     } else if heard_speech && level < 0.045 {
                         silent_ticks += 1;
-                        // After ~0.95s (19 ticks at 50ms) pause following speech, peek and verify voice command intent
-                        if silent_ticks >= 19 {
+                        // After ~1.1s (22 ticks at 50ms) pause following a short utterance, peek once for voice command intent
+                        if silent_ticks >= 22 {
                             silent_ticks = 0;
                             peek_attempts += 1;
                             if let Some(state_w) = app_level_emitter.try_state::<AppState>() {
@@ -615,8 +615,8 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
                                     let audio = lock_or_recover(&state_w.audio);
                                     audio.snapshot_16k_for_peek()
                                 };
-                                // Only peek command-sized audio (0.4s to 8s)
-                                if peek_samples.len() >= 6400 && peek_samples.len() <= 16000 * 8 {
+                                // Only peek short command-sized audio (0.4s to 4.0s); never run speculative Whisper on long prose
+                                if peek_samples.len() >= 6400 && peek_samples.len() <= 16000 * 4 {
                                     let lang_setting = {
                                         let s = lock_or_recover(&state_w.settings);
                                         s.language.clone()

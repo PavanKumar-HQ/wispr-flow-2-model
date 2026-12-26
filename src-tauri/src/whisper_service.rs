@@ -222,11 +222,16 @@ impl WhisperEngine {
         lang_code: &str,
         prompt: Option<&str>,
         n_threads: i32,
-        _is_chunked_long: bool,
+        is_chunked_long: bool,
     ) -> Result<String, String> {
-        let strategy = SamplingStrategy::BeamSearch {
-            beam_size: 2,
-            patience: -1.0,
+        let strategy = if is_chunked_long {
+            // Greedy(1) is ~2x faster per chunk on >28s multi-chunk dictations
+            SamplingStrategy::Greedy { best_of: 1 }
+        } else {
+            SamplingStrategy::BeamSearch {
+                beam_size: 2,
+                patience: -1.0,
+            }
         };
         let mut params = FullParams::new(strategy);
         params.set_print_progress(false);
