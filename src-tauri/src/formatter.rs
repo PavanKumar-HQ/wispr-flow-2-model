@@ -1101,6 +1101,66 @@ pub fn repair_phonetic_speech_confusions(input: &str) -> String {
         }
     }
 
+    // 11. Hardware/device H-drop confusion: "MacBook is eating" -> "MacBook is heating",
+    //     "eating issue" -> "heating issue" (while preserving "I am eating" and "eating up RAM").
+    let device_nouns = [
+        "macbook", "mac", "laptop", "computer", "pc", "phone", "iphone", "android",
+        "device", "cpu", "gpu", "battery", "charger", "system", "server", "ipad",
+    ];
+    let linking_verbs = ["is", "was", "keeps", "kept", "starts", "started", "getting", "still"];
+    let resource_objects = ["up", "ram", "memory", "cpu", "battery", "power", "storage", "disk", "space", "resources"];
+
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    if tokens.len() >= 2 {
+        let mut rebuilt: Vec<String> = Vec::with_capacity(tokens.len());
+        let mut changed = false;
+        let strip_punct = |w: &str| -> String {
+            w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()
+        };
+
+        for idx in 0..tokens.len() {
+            let cur = tokens[idx];
+            let cur_clean = strip_punct(cur);
+
+            let mut replace_with_heating = false;
+            if cur_clean == "eating" {
+                let next_clean = tokens.get(idx + 1).map(|w| strip_punct(w)).unwrap_or_default();
+                let is_resource_usage = resource_objects.contains(&next_clean.as_str());
+
+                if !is_resource_usage {
+                    // Case A: "<device> <is/was/...> eating" or "<device> eating"
+                    let prev1 = idx.checked_sub(1).and_then(|i| tokens.get(i)).map(|w| strip_punct(w)).unwrap_or_default();
+                    let prev2 = idx.checked_sub(2).and_then(|i| tokens.get(i)).map(|w| strip_punct(w)).unwrap_or_default();
+                    if device_nouns.contains(&prev1.as_str())
+                        || (linking_verbs.contains(&prev1.as_str()) && device_nouns.contains(&prev2.as_str()))
+                    {
+                        replace_with_heating = true;
+                    }
+                    // Case B: "eating issue(s) / problem(s)"
+                    if matches!(next_clean.as_str(), "issue" | "issues" | "problem" | "problems") {
+                        replace_with_heating = true;
+                    }
+                }
+            }
+
+            if replace_with_heating {
+                let replaced = if cur.starts_with('E') {
+                    cur.replacen("Eating", "Heating", 1)
+                } else {
+                    cur.replacen("eating", "heating", 1)
+                };
+                rebuilt.push(replaced);
+                changed = true;
+            } else {
+                rebuilt.push(cur.to_string());
+            }
+        }
+
+        if changed {
+            text = rebuilt.join(" ");
+        }
+    }
+
     text
 }
 
@@ -4111,5 +4171,16 @@ mod tests {
         let cfg = FormattingConfig::default();
         let out = format_transcript("That's3 for three.", &cfg);
         assert!(out.contains("That's 3"), "Got: {}", out);
+    }
+
+    #[test]
+    fn test_device_eating_to_heating_contextual_repair() {
+        let cfg = FormattingConfig::default();
+        assert_eq!(format_transcript("my macbook is eating.", &cfg), "My MacBook is heating.");
+        assert_eq!(format_transcript("reduce my macbook eating issue", &cfg), "Reduce my MacBook heating issue");
+        assert_eq!(format_transcript("my phone keeps eating.", &cfg), "My phone keeps heating.");
+        // Must NOT touch normal food/resource-usage sentences
+        assert_eq!(format_transcript("i am eating lunch.", &cfg), "I am eating lunch.");
+        assert_eq!(format_transcript("chrome is eating up ram.", &cfg), "Chrome is eating up ram.");
     }
 }
