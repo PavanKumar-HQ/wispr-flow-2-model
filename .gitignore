@@ -6,6 +6,11 @@
 *.keystore
 keystore.properties
 
+# Android Gradle & build caches
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+
 # Logs
 logs
 *.log
