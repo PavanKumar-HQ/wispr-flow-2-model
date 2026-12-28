@@ -8,28 +8,21 @@ interface ChristmasEffectProps {
 
 /**
  * Automatic calendar window:
- * - Dec 20–26: Christmas (snowfall, Santa hats, snow-drift caps)
- * - Dec 27–30: None (post-Christmas cooldown — clean normal UI)
- * - Dec 31–Jan 3: New Year (golden/teal confetti & party hats)
+ * - Dec 20–31: Christmas (snowfall, Santa hats, snow-drift caps)
+ * - Jan 1–3: New Year (golden/teal confetti & party hats)
  * - Jan 4–Dec 19: None
  */
 export const getActiveHolidaySeason = (date: Date = new Date()): HolidaySeason => {
   const m = date.getMonth(); // 0 = Jan, 11 = Dec
   const d = date.getDate();
-  if (m === 11 && d >= 20 && d <= 26) return 'christmas';
-  if ((m === 11 && d === 31) || (m === 0 && d >= 1 && d <= 3)) return 'new_year';
+  if (m === 11 && d >= 20) return 'christmas';
+  if (m === 0 && d >= 1 && d <= 3) return 'new_year';
   return 'none';
 };
 
 export const isHolidaySeason = (): boolean => getActiveHolidaySeason() !== 'none';
 
-export const isSeasonalEffectsEnabled = (): boolean => {
-  try {
-    const saved = localStorage.getItem('voxquest_christmas_effect');
-    if (saved !== null) return saved === 'true';
-  } catch {}
-  return true;
-};
+export const isSeasonalEffectsEnabled = (): boolean => true;
 
 export const getEffectiveHolidaySeason = (): HolidaySeason => {
   if (!isSeasonalEffectsEnabled()) return 'none';

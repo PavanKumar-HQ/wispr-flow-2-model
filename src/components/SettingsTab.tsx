@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, ExternalLink, RotateCcw, BookOpen, Radio, RefreshCw, DownloadCloud, Bot, Layers, PanelBottom, Activity, Moon, Sun, Snowflake } from 'lucide-react';
+import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, ExternalLink, RotateCcw, BookOpen, Radio, RefreshCw, DownloadCloud, Bot, Layers, PanelBottom, Activity, Moon, Sun } from 'lucide-react';
 import { AppSettings, SystemCapabilities } from '../types';
 import { safeInvoke } from '../lib/ipc';
 import { checkForAppUpdates, relaunchToApplyUpdate, UpdateStatus } from '../lib/updater';
-import { isSeasonalEffectsEnabled } from './ChristmasEffect';
 
 interface SettingsTabProps {
   settings: AppSettings;
@@ -26,15 +25,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [sysCaps, setSysCaps] = useState<SystemCapabilities | null>(null);
   const [axDiag, setAxDiag] = useState<{ permission_granted: boolean; frontmost_app?: string | null; window_title?: string | null; error?: string | null } | null>(null);
   const [isRunningDiag, setIsRunningDiag] = useState(false);
-  const [christmasEnabled, setChristmasEnabled] = useState<boolean>(() => isSeasonalEffectsEnabled());
-
-  const handleToggleChristmas = (next: boolean) => {
-    setChristmasEnabled(next);
-    try {
-      localStorage.setItem('voxquest_christmas_effect', String(next));
-    } catch {}
-    window.dispatchEvent(new Event('voxquest-christmas-changed'));
-  };
 
   const runDiagnostics = async () => {
     setIsRunningDiag(true);
@@ -246,27 +236,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 </button>
               );
             })}
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-charcoal/10 dark:border-darkTealBorder">
-            <div className="flex items-center gap-2">
-              <Snowflake className="w-4 h-4 text-sky-500 shrink-0" />
-              <div>
-                <div className="text-xs font-bold text-charcoal dark:text-cream">Seasonal Holiday Effects (Auto)</div>
-                <div className="text-[10.5px] text-charcoal/60 dark:text-sage">Christmas snow &amp; Santa hats (Dec 20–26), then New Year confetti &amp; party hats (Dec 31–Jan 3)</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleToggleChristmas(!christmasEnabled)}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                christmasEnabled
-                  ? 'bg-darkTeal text-white shadow-xs'
-                  : 'bg-charcoal/10 dark:bg-darkTealElevated text-charcoal/70 dark:text-sage'
-              }`}
-            >
-              {christmasEnabled ? 'On' : 'Off'}
-            </button>
           </div>
         </div>
 
