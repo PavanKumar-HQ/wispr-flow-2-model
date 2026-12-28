@@ -577,10 +577,6 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
 
         tauri::async_runtime::spawn(async move {
             let mut interval = tokio::time::interval(tokio::time::Duration::from_millis(50));
-            let mut speech_ticks: u32 = 0;
-            let mut heard_speech = false;
-            let mut silent_ticks: u32 = 0;
-            let mut peek_attempts: u32 = 0;
             loop {
                 interval.tick().await;
                 let is_rec = {
@@ -595,58 +591,6 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
                     audio.get_current_audio_level()
                 };
                 let _ = app_level_emitter.emit("audio-level", level);
-
-                if peek_attempts < 1 {
-                    // Sensitive speech threshold calibrated for natural speaking volume on Mac microphones
-                    if level >= 0.05 {
-                        speech_ticks += 1;
-                        if speech_ticks >= 2 {
-                            heard_speech = true;
-                        }
-                        silent_ticks = 0;
-                    } else if heard_speech && level < 0.045 {
-                        silent_ticks += 1;
-                        // After ~1.1s (22 ticks at 50ms) pause following a short utterance, peek once for voice command intent
-                        if silent_ticks >= 22 {
-                            silent_ticks = 0;
-                            peek_attempts += 1;
-                            if let Some(state_w) = app_level_emitter.try_state::<AppState>() {
-                                let peek_samples = {
-                                    let audio = lock_or_recover(&state_w.audio);
-                                    audio.snapshot_16k_for_peek()
-                                };
-                                // Only peek short command-sized audio (0.4s to 4.0s); never run speculative Whisper on long prose
-                                if peek_samples.len() >= 6400 && peek_samples.len() <= 16000 * 4 {
-                                    let lang_setting = {
-                                        let s = lock_or_recover(&state_w.settings);
-                                        s.language.clone()
-                                    };
-                                    let lang = if lang_setting == "auto" { None } else { Some(lang_setting.as_str()) };
-                                    let is_cmd = {
-                                        let mut engine = lock_or_recover(&state_w.whisper);
-                                        if engine.is_loaded() {
-                                            if let Ok(raw) = engine.transcribe(&peek_samples, lang, None) {
-                                                let cleaned = clean_whisper_transcript(&raw);
-                                                crate::action_engine::is_voice_command_intent(&cleaned)
-                                            } else {
-                                                false
-                                            }
-                                        } else {
-                                            false
-                                        }
-                                    };
-                                    if is_cmd {
-                                        println!("[VoxQuest Auto-Stop] Voice command confirmed -> auto-stopping dictation");
-                                        let _ = stop_dictation(state_w, app_level_emitter.clone());
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    } else if level >= 0.05 {
-                        silent_ticks = 0;
-                    }
-                }
             }
         });
     }

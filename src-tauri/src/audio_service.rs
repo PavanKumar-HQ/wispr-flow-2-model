@@ -1,28 +1,29 @@
 use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::Stream;
 
 pub struct AudioCaptureService {
-    is_recording: Arc<Mutex<bool>>,
+    is_recording: Arc<AtomicBool>,
     buffer: Arc<Mutex<Vec<f32>>>,
     stream: Option<Stream>,
     input_sample_rate: u32,
-    latest_level: Arc<std::sync::atomic::AtomicU32>,
+    latest_level: Arc<AtomicU32>,
 }
 
 impl AudioCaptureService {
     pub fn new() -> Self {
         Self {
-            is_recording: Arc::new(Mutex::new(false)),
+            is_recording: Arc::new(AtomicBool::new(false)),
             buffer: Arc::new(Mutex::new(Vec::with_capacity(16000 * 30))),
             stream: None,
             input_sample_rate: 16000,
-            latest_level: Arc::new(std::sync::atomic::AtomicU32::new(0)),
+            latest_level: Arc::new(AtomicU32::new(0)),
         }
     }
 
     pub fn get_current_audio_level(&self) -> f32 {
-        f32::from_bits(self.latest_level.load(std::sync::atomic::Ordering::Relaxed))
+        f32::from_bits(self.latest_level.load(Ordering::Relaxed))
     }
 
     pub fn list_input_devices() -> Result<Vec<String>, String> {
@@ -36,8 +37,7 @@ impl AudioCaptureService {
     }
 
     pub fn start_recording(&mut self, target_device: Option<&str>) -> Result<(), String> {
-        let mut rec_lock = self.is_recording.lock().unwrap_or_else(|e| e.into_inner());
-        if *rec_lock {
+        if self.is_recording.load(Ordering::SeqCst) {
             return Err("Recording session already in progress".to_string());
         }
 
@@ -82,7 +82,7 @@ impl AudioCaptureService {
             let mut buf = self.buffer.lock().unwrap_or_else(|e| e.into_inner());
             buf.clear();
         }
-        *rec_lock = true;
+        self.is_recording.store(true, Ordering::SeqCst);
 
         let buffer_clone = Arc::clone(&self.buffer);
         let rec_flag = Arc::clone(&self.is_recording);
@@ -101,53 +101,16 @@ impl AudioCaptureService {
                 device.build_input_stream(
                     cfg,
                     move |data: &[f32], _: &_| {
-                        if *rec_flag.lock().unwrap_or_else(|e| e.into_inner()) {
-                            let mut buf = buffer_clone.lock().unwrap_or_else(|e| e.into_inner());
-                            let mut sum_sq = 0.0f32;
-                            if channels == 1 {
-                                buf.extend_from_slice(data);
-                                for &s in data {
-                                    sum_sq += s * s;
+                        if rec_flag.load(Ordering::Relaxed) {
+                            if let Ok(mut buf) = buffer_clone.try_lock() {
+                                let sum_sq = downmix_to_mono_block(data, channels, &mut buf);
+                                let count = if channels <= 1 { data.len() } else { data.len() / channels };
+                                if count > 0 {
+                                    let rms = (sum_sq / count as f32).sqrt();
+                                    let db = 20.0 * (rms + 1e-6).log10();
+                                    let normalized = ((db + 50.0) / 36.0).clamp(0.0, 1.0);
+                                    level_clone_f32.store(normalized.to_bits(), Ordering::Relaxed);
                                 }
-                            } else {
-                                // Block-level channel energy profiling:
-                                // Computes total acoustic energy per channel across this chunk.
-                                let mut ch_energy = vec![0.0f32; channels];
-                                for chunk in data.chunks_exact(channels) {
-                                    for (c, &s) in chunk.iter().enumerate() {
-                                        ch_energy[c] += s * s;
-                                    }
-                                }
-                                let total_e: f32 = ch_energy.iter().sum();
-                                let (best_ch, max_e) = ch_energy.iter().enumerate()
-                                    .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
-                                    .map(|(c, &e)| (c, e))
-                                    .unwrap_or((0, 0.0));
-
-                                // If one channel has > 70% of total energy (e.g. single mono mic on stereo interface),
-                                // use that dominant channel consistently for the entire block.
-                                // Otherwise (balanced stereo mic array on Mac/USB), downmix to mono by averaging channels.
-                                if max_e > total_e * 0.70 && total_e > 1e-7 {
-                                    for chunk in data.chunks_exact(channels) {
-                                        let sample = chunk[best_ch];
-                                        buf.push(sample);
-                                        sum_sq += sample * sample;
-                                    }
-                                } else {
-                                    let inv_ch = 1.0 / channels as f32;
-                                    for chunk in data.chunks_exact(channels) {
-                                        let sample = chunk.iter().sum::<f32>() * inv_ch;
-                                        buf.push(sample);
-                                        sum_sq += sample * sample;
-                                    }
-                                }
-                            }
-                            let count = if channels == 1 { data.len() } else { data.len() / channels };
-                            if count > 0 {
-                                let rms = (sum_sq / count as f32).sqrt();
-                                let db = 20.0 * (rms + 1e-6).log10();
-                                let normalized = ((db + 50.0) / 36.0).clamp(0.0, 1.0);
-                                level_clone_f32.store(normalized.to_bits(), std::sync::atomic::Ordering::Relaxed);
                             }
                         }
                     },
@@ -160,50 +123,16 @@ impl AudioCaptureService {
                 device.build_input_stream(
                     cfg,
                     move |data: &[i16], _: &_| {
-                        if *rec_flag.lock().unwrap_or_else(|e| e.into_inner()) {
-                            let mut buf = buffer_clone.lock().unwrap_or_else(|e| e.into_inner());
-                            let mut sum_sq = 0.0f32;
-                            if channels == 1 {
-                                for &sample in data {
-                                    let s = sample as f32 / 32768.0;
-                                    buf.push(s);
-                                    sum_sq += s * s;
+                        if rec_flag.load(Ordering::Relaxed) {
+                            if let Ok(mut buf) = buffer_clone.try_lock() {
+                                let sum_sq = downmix_i16_to_mono_block(data, channels, &mut buf);
+                                let count = if channels <= 1 { data.len() } else { data.len() / channels };
+                                if count > 0 {
+                                    let rms = (sum_sq / count as f32).sqrt();
+                                    let db = 20.0 * (rms + 1e-6).log10();
+                                    let normalized = ((db + 50.0) / 36.0).clamp(0.0, 1.0);
+                                    level_clone_i16.store(normalized.to_bits(), Ordering::Relaxed);
                                 }
-                            } else {
-                                let mut ch_energy = vec![0.0f32; channels];
-                                for chunk in data.chunks_exact(channels) {
-                                    for (c, &s) in chunk.iter().enumerate() {
-                                        let v = s as f32 / 32768.0;
-                                        ch_energy[c] += v * v;
-                                    }
-                                }
-                                let total_e: f32 = ch_energy.iter().sum();
-                                let (best_ch, max_e) = ch_energy.iter().enumerate()
-                                    .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
-                                    .map(|(c, &e)| (c, e))
-                                    .unwrap_or((0, 0.0));
-
-                                if max_e > total_e * 0.70 && total_e > 1e-7 {
-                                    for chunk in data.chunks_exact(channels) {
-                                        let sample = chunk[best_ch] as f32 / 32768.0;
-                                        buf.push(sample);
-                                        sum_sq += sample * sample;
-                                    }
-                                } else {
-                                    let inv_ch = 1.0 / (32768.0 * channels as f32);
-                                    for chunk in data.chunks_exact(channels) {
-                                        let sample = chunk.iter().map(|&s| s as f32).sum::<f32>() * inv_ch;
-                                        buf.push(sample);
-                                        sum_sq += sample * sample;
-                                    }
-                                }
-                            }
-                            let count = if channels == 1 { data.len() } else { data.len() / channels };
-                            if count > 0 {
-                                let rms = (sum_sq / count as f32).sqrt();
-                                let db = 20.0 * (rms + 1e-6).log10();
-                                let normalized = ((db + 50.0) / 36.0).clamp(0.0, 1.0);
-                                level_clone_i16.store(normalized.to_bits(), std::sync::atomic::Ordering::Relaxed);
                             }
                         }
                     },
@@ -215,7 +144,7 @@ impl AudioCaptureService {
         };
 
         if let Err(e) = stream.play() {
-            *rec_lock = false;
+            self.is_recording.store(false, Ordering::SeqCst);
             return Err(format!("Failed to start audio stream: {}", e));
         }
         self.stream = Some(stream);
@@ -223,20 +152,14 @@ impl AudioCaptureService {
     }
 
     pub fn stop_recording(&mut self) -> Result<Vec<f32>, String> {
-        {
-            let rec_lock = self.is_recording.lock().unwrap_or_else(|e| e.into_inner());
-            if !*rec_lock {
-                return Err("No active recording session to stop".to_string());
-            }
+        if !self.is_recording.load(Ordering::SeqCst) {
+            return Err("No active recording session to stop".to_string());
         }
 
         // Allow final hardware audio buffer (200ms) to drain so trailing word syllables are not truncated
         std::thread::sleep(std::time::Duration::from_millis(200));
 
-        {
-            let mut rec_lock = self.is_recording.lock().unwrap_or_else(|e| e.into_inner());
-            *rec_lock = false;
-        }
+        self.is_recording.store(false, Ordering::SeqCst);
 
         if let Some(stream) = self.stream.take() {
             let _ = stream.pause();
@@ -259,7 +182,7 @@ impl AudioCaptureService {
     }
 
     pub fn is_recording(&self) -> bool {
-        *self.is_recording.lock().unwrap_or_else(|e| e.into_inner())
+        self.is_recording.load(Ordering::SeqCst)
     }
 
     fn process_raw_samples_to_16k(raw_samples: Vec<f32>, input_sample_rate: u32) -> Vec<f32> {
@@ -506,25 +429,59 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
     let mut sorted_active = active_rms;
     sorted_active.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let ref_rms = sorted_active[(sorted_active.len() * 3) / 4].max(1e-5);
-    let gain = (0.095 / ref_rms).clamp(1.0, 18.0);
+    let speech_peak = speech_samples
+        .iter()
+        .copied()
+        .fold(0.0f32, |m, s| m.max(s.abs()))
+        .max(1e-5);
+    let gain = (0.095 / ref_rms).min(0.88 / speech_peak).clamp(1.0, 18.0);
     if gain > 1.05 {
         speech_samples
             .into_iter()
-            .map(|s| {
-                let x = s * gain;
-                // Smooth soft-clip above 0.85 so occasional loud plosives don't force low gain
-                if x > 0.85 {
-                    0.85 + 0.10 * ((x - 0.85) / (1.0 + (x - 0.85)))
-                } else if x < -0.85 {
-                    -0.85 - 0.10 * ((-x - 0.85) / (1.0 + (-x - 0.85)))
-                } else {
-                    x
-                }
-            })
+            .map(|s| (s * gain).clamp(-0.95, 0.95))
             .collect()
     } else {
         speech_samples
     }
+}
+
+/// Lock-free / allocation-free consistent multi-channel downmix to mono for f32 audio blocks.
+pub fn downmix_to_mono_block(data: &[f32], channels: usize, out: &mut Vec<f32>) -> f32 {
+    let mut sum_sq = 0.0f32;
+    if channels <= 1 {
+        out.extend_from_slice(data);
+        for &s in data {
+            sum_sq += s * s;
+        }
+    } else {
+        let inv_ch = 1.0 / channels as f32;
+        for chunk in data.chunks_exact(channels) {
+            let sample = chunk.iter().sum::<f32>() * inv_ch;
+            out.push(sample);
+            sum_sq += sample * sample;
+        }
+    }
+    sum_sq
+}
+
+/// Lock-free / allocation-free consistent multi-channel downmix to mono for i16 audio blocks.
+fn downmix_i16_to_mono_block(data: &[i16], channels: usize, out: &mut Vec<f32>) -> f32 {
+    let mut sum_sq = 0.0f32;
+    if channels <= 1 {
+        for &sample in data {
+            let s = sample as f32 / 32768.0;
+            out.push(s);
+            sum_sq += s * s;
+        }
+    } else {
+        let inv_ch = 1.0 / (32768.0 * channels as f32);
+        for chunk in data.chunks_exact(channels) {
+            let sample = chunk.iter().map(|&s| s as f32).sum::<f32>() * inv_ch;
+            out.push(sample);
+            sum_sq += sample * sample;
+        }
+    }
+    sum_sq
 }
 
 /// 2nd order Butterworth low-pass filter for anti-aliasing during downsampling
@@ -853,5 +810,48 @@ mod tests {
         let out = linear_resample(&input, from_rate, to_rate);
         assert_eq!(out.len(), to_rate as usize, "1s of 48kHz must resample cleanly to 16000 samples");
         assert!(out.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn test_isolate_voice_loud_burst_after_quiet_speech_not_overgained() {
+        let sr = 16000usize;
+        let mut samples = Vec::with_capacity(sr * 2);
+        // 1.5s of quiet speech (0.02 amplitude -> ~0.014 RMS)
+        for i in 0..(sr * 3 / 2) {
+            let t = i as f32 / sr as f32;
+            samples.push(0.02 * (2.0 * std::f32::consts::PI * 300.0 * t).sin());
+        }
+        // 0.3s of loud speech (0.55 amplitude)
+        for i in 0..(sr * 3 / 10) {
+            let t = i as f32 / sr as f32;
+            samples.push(0.55 * (2.0 * std::f32::consts::PI * 300.0 * t).sin());
+        }
+        let out = isolate_voice_and_suppress_noise(&samples, sr as u32);
+        assert!(!out.is_empty());
+        // Gain must not push loud speech above 0.90 (no heavy soft-clipping distortion)
+        let peak = out.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
+        assert!(peak <= 0.90, "Loud speech was over-gained and distorted (peak={})", peak);
+    }
+
+    #[test]
+    fn test_downmix_stereo_consistent_without_channel_switching() {
+        // Channel 0 has steady 0.4 amplitude, Channel 1 varies slightly (0.14 vs 0.28)
+        let mut block1 = Vec::new();
+        let mut block2 = Vec::new();
+        for i in 0..160 {
+            let v = 0.4 * (2.0 * std::f32::consts::PI * 300.0 * (i as f32 / 16000.0)).sin();
+            block1.push(v);
+            block1.push(v * 0.35);
+            block2.push(v);
+            block2.push(v * 0.70);
+        }
+        let mut out1 = Vec::new();
+        let mut out2 = Vec::new();
+        downmix_to_mono_block(&block1, 2, &mut out1);
+        downmix_to_mono_block(&block2, 2, &mut out2);
+        let rms1 = (out1.iter().map(|s| s * s).sum::<f32>() / out1.len() as f32).sqrt();
+        let rms2 = (out2.iter().map(|s| s * s).sum::<f32>() / out2.len() as f32).sqrt();
+        // Consistent averaging means block2 (>= block1) never suddenly jumps DOWN by >30%
+        assert!(rms2 >= rms1 * 0.95, "Channel switching caused discontinuous drop: rms1={}, rms2={}", rms1, rms2);
     }
 }
