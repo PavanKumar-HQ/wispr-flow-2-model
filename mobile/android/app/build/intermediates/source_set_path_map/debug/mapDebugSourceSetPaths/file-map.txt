@@ -1,0 +1,35 @@
+ai.voxquest.app-recyclerview-1.1.0-0 /Users/pavankumars/.gradle/caches/9.8.2/transforms/03a5eb006eeda278adfcb3e17069acdb/transformed/recyclerview-1.1.0/res
+ai.voxquest.app-fragment-1.5.4-1 /Users/pavankumars/.gradle/caches/9.8.2/transforms/1055e7427dcae85d709193bb0c22a99f/transformed/fragment-1.5.4/res
+ai.voxquest.app-emoji2-views-helper-1.3.0-2 /Users/pavankumars/.gradle/caches/9.8.2/transforms/1cdc862266b9746f04ef6fcb03fc6311/transformed/emoji2-views-helper-1.3.0/res
+ai.voxquest.app-viewpager2-1.0.0-3 /Users/pavankumars/.gradle/caches/9.8.2/transforms/2114196a32a01f8450ba7f53d9a8f406/transformed/viewpager2-1.0.0/res
+ai.voxquest.app-core-ktx-1.15.0-4 /Users/pavankumars/.gradle/caches/9.8.2/transforms/21f0b47bdc6643dfdbb85974eae20b31/transformed/core-ktx-1.15.0/res
+ai.voxquest.app-appcompat-1.7.0-5 /Users/pavankumars/.gradle/caches/9.8.2/transforms/21f40e6831ccc2dba3f365f1fa5aa5be/transformed/appcompat-1.7.0/res
+ai.voxquest.app-drawerlayout-1.1.1-6 /Users/pavankumars/.gradle/caches/9.8.2/transforms/3709ce04491ed043984929a02b3cdd30/transformed/drawerlayout-1.1.1/res
+ai.voxquest.app-coordinatorlayout-1.1.0-7 /Users/pavankumars/.gradle/caches/9.8.2/transforms/416375585bc18e4f252e66b1a8b1884f/transformed/coordinatorlayout-1.1.0/res
+ai.voxquest.app-tracing-1.2.0-8 /Users/pavankumars/.gradle/caches/9.8.2/transforms/42c6a9748943a40dba9d3cc780199fde/transformed/tracing-1.2.0/res
+ai.voxquest.app-lifecycle-runtime-2.6.2-9 /Users/pavankumars/.gradle/caches/9.8.2/transforms/44249a215d7418833c4622bd2d553119/transformed/lifecycle-runtime-2.6.2/res
+ai.voxquest.app-lifecycle-livedata-core-2.6.2-10 /Users/pavankumars/.gradle/caches/9.8.2/transforms/49a479a749ebb611a0ed04595ba8a69e/transformed/lifecycle-livedata-core-2.6.2/res
+ai.voxquest.app-savedstate-1.2.1-11 /Users/pavankumars/.gradle/caches/9.8.2/transforms/4c9a0fd266877b2518fb460fae9f7a13/transformed/savedstate-1.2.1/res
+ai.voxquest.app-activity-1.8.0-12 /Users/pavankumars/.gradle/caches/9.8.2/transforms/4f61d7bbb0be9f5d52e607bb494847ee/transformed/activity-1.8.0/res
+ai.voxquest.app-lifecycle-viewmodel-2.6.2-13 /Users/pavankumars/.gradle/caches/9.8.2/transforms/4fe0fd6c415805b12aea80dc528c36bb/transformed/lifecycle-viewmodel-2.6.2/res
+ai.voxquest.app-constraintlayout-2.0.1-14 /Users/pavankumars/.gradle/caches/9.8.2/transforms/54cbfc4d8e658dfa984d902fd98acc9d/transformed/constraintlayout-2.0.1/res
+ai.voxquest.app-lifecycle-livedata-2.6.2-15 /Users/pavankumars/.gradle/caches/9.8.2/transforms/5761853ebc464ec5840009619dc125b3/transformed/lifecycle-livedata-2.6.2/res
+ai.voxquest.app-profileinstaller-1.3.1-16 /Users/pavankumars/.gradle/caches/9.8.2/transforms/5ac3ab049421cc0ad6ef7b615a6cc4b7/transformed/profileinstaller-1.3.1/res
+ai.voxquest.app-emoji2-1.3.0-17 /Users/pavankumars/.gradle/caches/9.8.2/transforms/7d3935093331f814f1225c7dd6d9a5ae/transformed/emoji2-1.3.0/res
+ai.voxquest.app-cardview-1.0.0-18 /Users/pavankumars/.gradle/caches/9.8.2/transforms/8217be015d5e90093393a47b5efd4959/transformed/cardview-1.0.0/res
+ai.voxquest.app-transition-1.5.0-19 /Users/pavankumars/.gradle/caches/9.8.2/transforms/88742050ff5d1ba6128ed09325da9325/transformed/transition-1.5.0/res
+ai.voxquest.app-startup-runtime-1.1.1-20 /Users/pavankumars/.gradle/caches/9.8.2/transforms/a382e0189ad62cf4b941ffd72beda4b5/transformed/startup-runtime-1.1.1/res
+ai.voxquest.app-material-1.12.0-21 /Users/pavankumars/.gradle/caches/9.8.2/transforms/b056aab11e44cc4eb01f3496f6c8858e/transformed/material-1.12.0/res
+ai.voxquest.app-lifecycle-viewmodel-savedstate-2.6.2-22 /Users/pavankumars/.gradle/caches/9.8.2/transforms/c1b618c961dbb566e6bfddbb15416ef9/transformed/lifecycle-viewmodel-savedstate-2.6.2/res
+ai.voxquest.app-appcompat-resources-1.7.0-23 /Users/pavankumars/.gradle/caches/9.8.2/transforms/c31187c29d025c80f2a0a4ff1f8e5ffc/transformed/appcompat-resources-1.7.0/res
+ai.voxquest.app-annotation-experimental-1.4.1-24 /Users/pavankumars/.gradle/caches/9.8.2/transforms/c6701f0aec77b966529b3de31c824db0/transformed/annotation-experimental-1.4.1/res
+ai.voxquest.app-core-1.15.0-25 /Users/pavankumars/.gradle/caches/9.8.2/transforms/c790e5adc8a22fa8dc2971daa4df1ef8/transformed/core-1.15.0/res
+ai.voxquest.app-lifecycle-process-2.6.2-26 /Users/pavankumars/.gradle/caches/9.8.2/transforms/e0a0f6261a2b0a3112a6961d3ea614e6/transformed/lifecycle-process-2.6.2/res
+ai.voxquest.app-core-runtime-2.2.0-27 /Users/pavankumars/.gradle/caches/9.8.2/transforms/f133e22fa181243331673ea11cc6ccae/transformed/core-runtime-2.2.0/res
+ai.voxquest.app-pngs-28 /Users/pavankumars/Downloads/Whisper Flow/wispr flow 2 model/mobile/android/app/build/generated/res/pngs/debug
+ai.voxquest.app-resValues-29 /Users/pavankumars/Downloads/Whisper Flow/wispr flow 2 model/mobile/android/app/build/generated/res/resValues/debug
+ai.voxquest.app-packageDebugResources-30 /Users/pavankumars/Downloads/Whisper Flow/wispr flow 2 model/mobile/android/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+ai.voxquest.app-packageDebugResources-31 /Users/pavankumars/Downloads/Whisper Flow/wispr flow 2 model/mobile/android/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+ai.voxquest.app-debug-32 /Users/pavankumars/Downloads/Whisper Flow/wispr flow 2 model/mobile/android/app/build/intermediates/merged_res/debug/mergeDebugResources
+ai.voxquest.app-debug-33 /Users/pavankumars/Downloads/Whisper Flow/wispr flow 2 model/mobile/android/app/src/debug/res
+ai.voxquest.app-main-34 /Users/pavankumars/Downloads/Whisper Flow/wispr flow 2 model/mobile/android/app/src/main/res

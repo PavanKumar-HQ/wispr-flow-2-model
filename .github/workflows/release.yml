@@ -71,3 +71,33 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
+  android:
+    permissions:
+      contents: write
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Android APK
+        working-directory: mobile/android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK asset
+        run: cp mobile/android/app/build/outputs/apk/debug/app-debug.apk VoxQuest-android.apk
+
+      - name: Upload Android APK to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" VoxQuest-android.apk --clobber
+

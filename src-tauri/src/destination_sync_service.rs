@@ -70,7 +70,75 @@ impl DestinationSyncService {
         // Spawn bounded async observation task using Tauri's global runtime
         tauri::async_runtime::spawn(async move {
             let debounce_threshold = Duration::from_millis(500);
+            let learn_settle_threshold = Duration::from_millis(3000);
             let mut consecutive_none_count = 0;
+            let mut last_commit_time: Option<Instant> = None;
+            let mut learned_text: Option<String> = None;
+            let mut last_committed_text = session.initial_inserted_text.clone();
+
+            let finalize_learning = |final_text: &str,
+                                     initial_inserted: &str,
+                                     original_text: &str,
+                                     session_id: &str,
+                                     history_id: i64,
+                                     target_app: &str,
+                                     learned_ref: &mut Option<String>| {
+                if final_text == initial_inserted || learned_ref.as_deref() == Some(final_text) {
+                    return;
+                }
+                let learning_enabled = tauri::Manager::try_state::<crate::AppState>(&app)
+                    .map(|st| {
+                        st.settings
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .enable_correction_learning
+                    })
+                    .unwrap_or(false);
+
+                let candidates = if learning_enabled {
+                    let mut learned = history
+                        .record_correction_event(
+                            Some(session_id),
+                            initial_inserted,
+                            final_text,
+                        )
+                        .unwrap_or_default();
+
+                    if initial_inserted != original_text {
+                        let extra = history
+                            .record_correction_event(
+                                Some(session_id),
+                                original_text,
+                                final_text,
+                            )
+                            .unwrap_or_default();
+                        learned.extend(extra);
+                    }
+                    learned
+                } else {
+                    Vec::new()
+                };
+
+                *learned_ref = Some(final_text.to_string());
+                let _ = app.emit("dictionary-updated", ());
+
+                let timestamp_ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64;
+
+                let event_payload = DestinationSyncEvent {
+                    history_id,
+                    session_id: session_id.to_string(),
+                    target_app: target_app.to_string(),
+                    original_text: original_text.to_string(),
+                    previous_text: initial_inserted.to_string(),
+                    updated_text: final_text.to_string(),
+                    learned_candidates_count: candidates.len(),
+                    timestamp_ms,
+                };
+                let _ = app.emit("destination-edit-synced", &event_payload);
+            };
 
             loop {
                 // Adaptive power-conserving sleep duration:
@@ -107,16 +175,51 @@ impl DestinationSyncService {
                     match lock.as_ref() {
                         Some(s) if s.session_id == session.session_id && s.history_id == session.history_id => s.clone(),
                         _ => {
-                            // Cancelled or superseded by a newer dictation
+                            // Cancelled or superseded by a newer dictation — finalize any pending edit first
+                            finalize_learning(
+                                &last_committed_text,
+                                &session.initial_inserted_text,
+                                &session.original_text,
+                                &session.session_id,
+                                session.history_id,
+                                &session.target_app_name,
+                                &mut learned_text,
+                            );
                             break;
                         }
                     }
                 };
 
+                // If user stopped editing for learn_settle_threshold after their last commit, finalize learning once
+                if current_state.last_edit_seen.is_none() {
+                    if let Some(commit_t) = last_commit_time {
+                        if commit_t.elapsed() >= learn_settle_threshold {
+                            finalize_learning(
+                                &current_state.last_synced_text,
+                                &current_state.initial_inserted_text,
+                                &current_state.original_text,
+                                &current_state.session_id,
+                                current_state.history_id,
+                                &current_state.target_app_name,
+                                &mut learned_text,
+                            );
+                        }
+                    }
+                }
+
                 // 2. Check maximum observation window (bounded monitoring: 12s max, or 8s if no edits)
                 let max_window = current_state.max_duration.min(Duration::from_secs(12));
                 let elapsed = current_state.start_time.elapsed();
-                if elapsed > max_window || (current_state.last_edit_seen.is_none() && elapsed > Duration::from_secs(8)) {
+                if elapsed > max_window || (current_state.last_edit_seen.is_none() && last_commit_time.is_none() && elapsed > Duration::from_secs(8)) {
+                    finalize_learning(
+                        &current_state.last_synced_text,
+                        &current_state.initial_inserted_text,
+                        &current_state.original_text,
+                        &current_state.session_id,
+                        current_state.history_id,
+                        &current_state.target_app_name,
+                        &mut learned_text,
+                    );
                     let mut lock = active_sess_arc.lock().unwrap();
                     if let Some(s) = lock.as_ref() {
                         if s.session_id == session.session_id {
@@ -131,6 +234,15 @@ impl DestinationSyncService {
                 #[cfg(target_os = "macos")]
                 {
                     if !crate::safety_service::is_target_process_running(Some(pid)) {
+                        finalize_learning(
+                            &current_state.last_synced_text,
+                            &current_state.initial_inserted_text,
+                            &current_state.original_text,
+                            &current_state.session_id,
+                            current_state.history_id,
+                            &current_state.target_app_name,
+                            &mut learned_text,
+                        );
                         let mut lock = active_sess_arc.lock().unwrap();
                         *lock = None;
                         break;
@@ -143,6 +255,16 @@ impl DestinationSyncService {
                             let frontmost = crate::safety_service::get_frontmost_app_name();
                             let front_lower = frontmost.as_deref().unwrap_or("").to_lowercase();
                             if !front_lower.contains("voxquest") && !front_lower.contains("tauri") {
+                                // User switched away after editing -> finalize any committed edit now
+                                finalize_learning(
+                                    &current_state.last_synced_text,
+                                    &current_state.initial_inserted_text,
+                                    &current_state.original_text,
+                                    &current_state.session_id,
+                                    current_state.history_id,
+                                    &current_state.target_app_name,
+                                    &mut learned_text,
+                                );
                                 tokio::time::sleep(Duration::from_millis(2000)).await;
                                 continue;
                             }
@@ -160,6 +282,15 @@ impl DestinationSyncService {
                     Ok(None) => {
                         consecutive_none_count += 1;
                         if consecutive_none_count >= 5 {
+                            finalize_learning(
+                                &current_state.last_synced_text,
+                                &current_state.initial_inserted_text,
+                                &current_state.original_text,
+                                &current_state.session_id,
+                                current_state.history_id,
+                                &current_state.target_app_name,
+                                &mut learned_text,
+                            );
                             // Target application element does not expose AX accessibility text; exit to preserve battery!
                             let mut lock = active_sess_arc.lock().unwrap();
                             *lock = None;
@@ -168,6 +299,15 @@ impl DestinationSyncService {
                         continue;
                     }
                     Err(_) => {
+                        finalize_learning(
+                            &current_state.last_synced_text,
+                            &current_state.initial_inserted_text,
+                            &current_state.original_text,
+                            &current_state.session_id,
+                            current_state.history_id,
+                            &current_state.target_app_name,
+                            &mut learned_text,
+                        );
                         // Secure field or permission revoked -> stop immediately
                         let mut lock = active_sess_arc.lock().unwrap();
                         *lock = None;
@@ -199,67 +339,21 @@ impl DestinationSyncService {
                                 // Commit the synchronized edit!
                                 let new_text = candidate.clone();
 
-                                // A. Update SQLite transcript_history record
+                                // A. Update SQLite transcript_history record immediately after short debounce
                                 if let Err(e) = history.update_record_text(current_state.history_id, &new_text) {
                                     eprintln!("[DestinationSync] Failed to update history record: {}", e);
                                     continue;
                                 }
 
-                                // B. Trigger Vocabulary Correction Learning ONLY if enabled in backend settings
-                                let learning_enabled = tauri::Manager::try_state::<crate::AppState>(&app)
-                                    .map(|st| {
-                                        st.settings
-                                            .lock()
-                                            .unwrap_or_else(|e| e.into_inner())
-                                            .enable_correction_learning
-                                    })
-                                    .unwrap_or(false);
+                                // B. Defer vocabulary learning until user settles on their final edit
+                                last_commit_time = Some(now);
+                                if new_text == current_state.initial_inserted_text {
+                                    // User reverted back to original text; cancel pending learning
+                                    learned_text = None;
+                                }
 
-                                let candidates = if learning_enabled {
-                                    let mut learned = history
-                                        .record_correction_event(
-                                            Some(&current_state.session_id),
-                                            &current_state.initial_inserted_text,
-                                            &new_text,
-                                        )
-                                        .unwrap_or_default();
-
-                                    if current_state.initial_inserted_text != current_state.original_text {
-                                        let extra = history
-                                            .record_correction_event(
-                                                Some(&current_state.session_id),
-                                                &current_state.original_text,
-                                                &new_text,
-                                            )
-                                            .unwrap_or_default();
-                                        learned.extend(extra);
-                                    }
-                                    learned
-                                } else {
-                                    Vec::new()
-                                };
-
-                                let _ = app.emit("dictionary-updated", ());
-
-                                let timestamp_ms = std::time::SystemTime::now()
-                                    .duration_since(std::time::UNIX_EPOCH)
-                                    .unwrap_or_default()
-                                    .as_millis() as u64;
-
-                                // C. Emit Tauri notification to UI
-                                let event_payload = DestinationSyncEvent {
-                                    history_id: current_state.history_id,
-                                    session_id: current_state.session_id.clone(),
-                                    target_app: current_state.target_app_name.clone(),
-                                    original_text: current_state.original_text.clone(),
-                                    previous_text: current_state.last_synced_text.clone(),
-                                    updated_text: new_text.clone(),
-                                    learned_candidates_count: candidates.len(),
-                                    timestamp_ms,
-                                };
-                                let _ = app.emit("destination-edit-synced", &event_payload);
-
-                                // D. Update local state
+                                // C. Update local state
+                                last_committed_text = new_text.clone();
                                 current_state.last_synced_text = new_text;
                                 current_state.sync_count += 1;
                                 current_state.last_edit_seen = None;

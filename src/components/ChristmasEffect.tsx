@@ -204,7 +204,7 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
     };
     window.addEventListener('resize', onResize);
 
-    const count = 32;
+    const count = 22;
     const flakes = Array.from({ length: count }, (_, i) => {
       const depth = i % 3;
       return {
@@ -219,14 +219,12 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
       };
     });
 
-    let rafId = 0;
-    let lastDraw = 0;
-    const FRAME_MS = 50; // 20 fps cap — smooth visually, minimal GPU/WindowServer load
+    let lastDraw = Date.now();
+    const FRAME_MS = 66; // ~15 fps via setInterval so WebKit sleeps completely between frames
 
-    const tick = (now: number) => {
-      rafId = requestAnimationFrame(tick);
-      if (now - lastDraw < FRAME_MS) return;
-      const dt = Math.min(0.1, (now - (lastDraw || now)) / 1000);
+    const tick = () => {
+      const now = Date.now();
+      const dt = Math.min(0.15, (now - lastDraw) / 1000);
       lastDraw = now;
 
       const isDark = document.documentElement.classList.contains('dark');
@@ -258,9 +256,10 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
       ctx.globalAlpha = 1;
     };
 
-    rafId = requestAnimationFrame(tick);
+    tick();
+    const timerId = window.setInterval(tick, FRAME_MS);
     return () => {
-      cancelAnimationFrame(rafId);
+      window.clearInterval(timerId);
       window.removeEventListener('resize', onResize);
     };
   }, [enabled, paused, season]);

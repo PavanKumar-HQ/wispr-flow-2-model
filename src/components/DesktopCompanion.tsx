@@ -471,12 +471,24 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
 
   // Sync live timer / reminder countdown & system cleaning effects to VoxBot's face visor
   useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const ensureTimer = (active: boolean) => {
+      if (active && !timer) {
+        timer = setInterval(updateVisor, 1000);
+      } else if (!active && timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
     const updateVisor = () => {
       try {
         const cleanFlag = localStorage.getItem('voxquest_cleaning_active') === 'true';
-        setIsCleaning(cleanFlag);
+        setIsCleaning((prev) => (prev === cleanFlag ? prev : cleanFlag));
         if (cleanFlag) {
-          setVisorStatus({ mode: 'cleaning' });
+          setVisorStatus((prev) => (prev.mode === 'cleaning' ? prev : { mode: 'cleaning' }));
+          ensureTimer(true);
           return;
         }
 
@@ -488,29 +500,32 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             const totalSec = Math.ceil(remMs / 1000);
             const mins = Math.floor(totalSec / 60);
             const secs = totalSec % 60;
-            setVisorStatus({
-              mode: 'timer',
-              timerText: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
-              agendaLabel: parsed.label,
-            });
+            const timerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            setVisorStatus((prev) =>
+              prev.mode === 'timer' && prev.timerText === timerText && prev.agendaLabel === parsed.label
+                ? prev
+                : { mode: 'timer', timerText, agendaLabel: parsed.label }
+            );
+            ensureTimer(true);
             return;
           } else {
             localStorage.removeItem('voxquest_active_timer');
           }
         }
-        setVisorStatus({ mode: 'normal' });
+        setVisorStatus((prev) => (prev.mode === 'normal' ? prev : { mode: 'normal' }));
+        ensureTimer(false);
       } catch {
-        setVisorStatus({ mode: 'normal' });
+        setVisorStatus((prev) => (prev.mode === 'normal' ? prev : { mode: 'normal' }));
+        ensureTimer(false);
       }
     };
 
     updateVisor();
-    const timer = setInterval(updateVisor, 1000);
     window.addEventListener('storage', updateVisor);
     window.addEventListener('voxquest-timer-sync', updateVisor);
 
     return () => {
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
       window.removeEventListener('storage', updateVisor);
       window.removeEventListener('voxquest-timer-sync', updateVisor);
     };

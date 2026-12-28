@@ -113,7 +113,109 @@ pub fn is_blacklisted_common_word(word: &str) -> bool {
             | "why" | "how" | "all" | "any" | "both" | "each" | "few" | "more" | "most" | "other"
             | "some" | "such" | "than" | "too" | "very" | "just" | "see" | "like" | "properly"
             | "words" | "word" | "sure" | "okay" | "ok" | "man" | "men" | "ma" | "am"
+            | "change" | "update" | "today" | "tomorrow" | "yesterday" | "now" | "then"
+            | "here" | "there" | "good" | "bad" | "new" | "old" | "call" | "send"
+            | "make" | "take" | "give" | "get" | "put" | "keep" | "let" | "go" | "come"
+            | "work" | "time" | "day" | "week" | "month" | "year" | "morning" | "evening"
     )
+}
+
+fn is_simple_title_case(s: &str) -> bool {
+    let mut chars = s.chars().filter(|c| c.is_alphabetic());
+    match chars.next() {
+        Some(first) if first.is_uppercase() => chars.all(|c| c.is_lowercase()),
+        _ => false,
+    }
+}
+
+fn is_sentence_start_token(tokens: &[String], idx: usize) -> bool {
+    if idx == 0 {
+        return true;
+    }
+    matches!(tokens[idx - 1].as_str(), "." | "!" | "?" | ":" | "\n")
+}
+
+fn phonetic_skeleton(word: &str) -> String {
+    let lower = word.to_lowercase();
+    let mut chars = lower.chars().filter(|c| c.is_ascii_alphabetic());
+    let first = match chars.next() {
+        Some(c) => c,
+        None => return String::new(),
+    };
+    let code = |c: char| -> Option<char> {
+        match c {
+            'b' | 'f' | 'p' | 'v' => Some('1'),
+            'c' | 'g' | 'j' | 'k' | 'q' | 's' | 'x' | 'z' => Some('2'),
+            'd' | 't' => Some('3'),
+            'l' => Some('4'),
+            'm' | 'n' => Some('5'),
+            'r' => Some('6'),
+            _ => None,
+        }
+    };
+    let mut out = String::new();
+    let norm_first = match first {
+        'k' | 'q' => 'c',
+        'z' => 's',
+        _ => first,
+    };
+    out.push(norm_first);
+    let mut last_code = code(first);
+    for c in chars {
+        if let Some(cd) = code(c) {
+            if Some(cd) != last_code {
+                out.push(cd);
+                last_code = Some(cd);
+            }
+        } else if !matches!(c, 'h' | 'w') {
+            last_code = None;
+        }
+    }
+    out
+}
+
+fn is_technical_or_branded(s: &str) -> bool {
+    let alpha_count = s.chars().filter(|c| c.is_alphabetic()).count();
+    let is_acronym = alpha_count >= 2 && s.chars().all(|c| !c.is_alphabetic() || c.is_uppercase()) && s.len() <= 6;
+    let has_internal_upper = s.chars().skip(1).any(|c| c.is_uppercase());
+    is_acronym || s.contains('-') || s.chars().any(|c| c.is_numeric()) || has_internal_upper
+}
+
+/// Distinguishes genuine ASR/spelling/casing/compound corrections from ordinary content edits
+/// (e.g. changing "tomorrow" -> "Friday" or "change" -> "update" when revising a sentence).
+pub fn is_plausible_asr_correction(orig_str: &str, edit_str: &str) -> bool {
+    if orig_str.eq_ignore_ascii_case(edit_str) {
+        return true;
+    }
+
+    let orig_cond: String = orig_str.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+    let edit_cond: String = edit_str.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+    if orig_cond.is_empty() || edit_cond.is_empty() {
+        return false;
+    }
+
+    let cond_dist = edit_distance(&orig_cond, &edit_cond);
+    let cond_max = orig_cond.len().max(edit_cond.len());
+    if cond_dist <= 1 || (cond_max >= 4 && (cond_dist as f32 / cond_max as f32) <= 0.50) {
+        return true;
+    }
+
+    // Technical/branded target terms (acronyms, CamelCase, hyphenated, numeric)
+    if is_technical_or_branded(edit_str) {
+        return true;
+    }
+
+    // Phonetic similarity (e.g. "paita" -> "Python": p3 vs p35)
+    let sk_orig = phonetic_skeleton(&orig_cond);
+    let sk_edit = phonetic_skeleton(&edit_cond);
+    if sk_orig.len() >= 2 && sk_edit.len() >= 2 {
+        let same_head = sk_orig.as_bytes()[0] == sk_edit.as_bytes()[0];
+        if same_head && (sk_orig.starts_with(&sk_edit) || sk_edit.starts_with(&sk_orig)) {
+            return true;
+        }
+    }
+
+    false
 }
 
 pub fn extract_correction_candidates(original: &str, edited: &str) -> Vec<ExtractedCandidate> {
@@ -273,6 +375,22 @@ pub fn extract_correction_candidates(original: &str, edited: &str) -> Vec<Extrac
             continue;
         }
 
+        // Ignore case-only changes on common words or sentence-start Title Case (e.g. "today" -> "Today")
+        if orig_str.eq_ignore_ascii_case(&edit_str) {
+            if is_blacklisted_common_word(&orig_str) {
+                continue;
+            }
+            if is_sentence_start_token(&orig_tokens, o_start) && is_simple_title_case(&edit_str) {
+                continue;
+            }
+        }
+
+        // Ignore content/word-choice edits where the user changed one unrelated word for another
+        // (e.g. "change" -> "update", "tomorrow" -> "Friday", "John" -> "Mike")
+        if !is_plausible_asr_correction(&orig_str, &edit_str) {
+            continue;
+        }
+
         // Determine entry type heuristically
         let entry_type = if edit_str.chars().all(|c| !c.is_alphabetic() || c.is_uppercase()) && edit_str.len() <= 6 {
             "acronym".to_string()
@@ -285,8 +403,12 @@ pub fn extract_correction_candidates(original: &str, edited: &str) -> Vec<Extrac
         };
 
         // Determine confidence and unambiguous flag
-        let (confidence, is_unambiguous) = if orig_str.eq_ignore_ascii_case(&edit_str) {
-            // Case-only correction (e.g. "api" -> "API", "satoshi" -> "Satoshi", "react" -> "React")
+        let orig_cond: String = orig_str.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+        let edit_cond: String = edit_str.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+        let is_condensed_match = !orig_cond.is_empty() && orig_cond == edit_cond;
+
+        let (confidence, is_unambiguous) = if orig_str.eq_ignore_ascii_case(&edit_str) || is_condensed_match {
+            // Case-only or spacing/compound correction (e.g. "api" -> "API", "vox flow" -> "VoxFlow")
             (0.95f32, true)
         } else if entry_type == "acronym" {
             (0.92f32, true)
@@ -677,6 +799,40 @@ mod tests {
         // 3. Spaced rule matching condensed spoken word
         let res3 = replace_phrase_flexible("You should ask chatgpt for ideas.", "chat gpt", "ChatGPT");
         assert_eq!(res3, Some("You should ask ChatGPT for ideas.".to_string()));
+    }
+
+    #[test]
+    fn test_content_word_change_and_sentence_case_not_learned() {
+        // Changing a word's meaning/choice must NOT create a permanent auto-replacement rule
+        assert!(extract_correction_candidates("I will change the plan.", "I will update the plan.").is_empty());
+        assert!(extract_correction_candidates("Let's meet tomorrow.", "Let's meet Friday.").is_empty());
+        assert!(extract_correction_candidates("Send this to John.", "Send this to Mike.").is_empty());
+        // Sentence-start capitalization on a common word must NOT learn "today" -> "Today"
+        assert!(extract_correction_candidates("today is a good day.", "Today is a good day.").is_empty());
+    }
+
+    #[test]
+    fn test_phonetic_and_similar_asr_corrections_still_learned() {
+        let py = extract_correction_candidates("I write code in paita every day.", "I write code in Python every day.");
+        assert_eq!(py.len(), 1);
+        assert_eq!(py[0].original_span, "paita");
+        assert_eq!(py[0].preferred_span, "Python");
+
+        let jon = extract_correction_candidates("Send this to John.", "Send this to Jon.");
+        assert_eq!(jon.len(), 1);
+        assert_eq!(jon[0].original_span, "John");
+        assert_eq!(jon[0].preferred_span, "Jon");
+
+        // Fast-speech misrecognition: "chargegpt" or "charge gpt" -> "ChatGPT"
+        let gpt1 = extract_correction_candidates("I asked chargegpt to help.", "I asked ChatGPT to help.");
+        assert_eq!(gpt1.len(), 1);
+        assert_eq!(gpt1[0].original_span, "chargegpt");
+        assert_eq!(gpt1[0].preferred_span, "ChatGPT");
+
+        let gpt2 = extract_correction_candidates("I asked charge gpt to help.", "I asked ChatGPT to help.");
+        assert_eq!(gpt2.len(), 1);
+        assert_eq!(gpt2[0].original_span, "charge gpt");
+        assert_eq!(gpt2[0].preferred_span, "ChatGPT");
     }
 }
 

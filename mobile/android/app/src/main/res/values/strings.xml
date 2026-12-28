@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">VoxQuest</string>
+    <string name="accessibility_service_description">Allows VoxQuest to insert dictated text directly into any focused text field.</string>
+    <string name="ime_name">VoxQuest Voice Keyboard</string>
+</resources>

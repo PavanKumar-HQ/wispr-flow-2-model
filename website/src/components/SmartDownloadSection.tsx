@@ -105,20 +105,20 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
   },
   'mobile': {
     id: 'mobile',
-    name: 'Mobile (Android Companion & Web App)',
-    badge: 'ANDROID / MOBILE',
+    name: 'Android (VoxQuest Mobile Companion)',
+    badge: 'ANDROID APK',
     osFamily: 'mobile',
-    architecture: 'ARM64 / Mobile',
-    format: 'Android Companion / GitHub Releases',
-    recommendedFilename: 'VoxQuest-Mobile-Companion',
-    downloadUrl: GITHUB_RELEASES_LATEST,
+    architecture: 'ARM64 / Universal Android',
+    format: '.apk installer (Android 8.0+)',
+    recommendedFilename: 'VoxQuest-android.apk',
+    downloadUrl: `${GITHUB_RELEASES_LATEST}/download/VoxQuest-android.apk`,
     directDownloadUrl: GITHUB_RELEASES_LATEST,
-    checksum: 'GitHub Releases • Mobile & Companion',
+    checksum: 'GitHub Releases • Android APK',
     instructions: [
-      'Open the GitHub Releases & Repository mobile/android folder for the Android Companion trigger architecture.',
-      'Enable Accessibility Service & Floating Bubble overlay permission on Android.',
-      'Use the Floating Bubble, Custom Voice Keyboard, or Quick Settings Tile to dictate anywhere.',
-      'Or add the VoxQuest Web Portal to your iOS/Android Home Screen for instant access.'
+      'Download VoxQuest-android.apk directly onto your Android device.',
+      'Open the APK file and allow installation from your browser/Files app if prompted.',
+      'Grant Microphone, Floating Overlay, and Accessibility permissions inside VoxQuest.',
+      'Use the Floating Pill, Voice Keyboard, or Quick Settings Tile to dictate in any app!'
     ],
   },
 };
