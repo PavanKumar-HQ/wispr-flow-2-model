@@ -225,11 +225,11 @@ impl WhisperEngine {
         is_chunked_long: bool,
     ) -> Result<String, String> {
         let strategy = if is_chunked_long {
-            // Greedy(1) is ~2x faster per chunk on >28s multi-chunk dictations
-            SamplingStrategy::Greedy { best_of: 1 }
+            // Greedy(best_of=2) keeps multi-chunk dictations fast while improving mid-sentence continuity
+            SamplingStrategy::Greedy { best_of: 2 }
         } else {
             SamplingStrategy::BeamSearch {
-                beam_size: 2,
+                beam_size: 4,
                 patience: -1.0,
             }
         };
@@ -243,12 +243,12 @@ impl WhisperEngine {
         params.set_single_segment(false);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        // Balanced thresholds: avoid dropping quiet speech while preventing multi-pass fallback stalls.
-        params.set_no_speech_thold(0.90);
-        params.set_logprob_thold(-2.10);
-        params.set_entropy_thold(2.50);
+        // Permissive thresholds so fast or quiet mid-sentence words are never dropped or temperature-scrambled.
+        params.set_no_speech_thold(0.95);
+        params.set_logprob_thold(-2.50);
+        params.set_entropy_thold(2.80);
         params.set_temperature(0.0);
-        params.set_temperature_inc(0.4);
+        params.set_temperature_inc(0.2);
         params.set_n_threads(n_threads);
         if let Some(p) = prompt {
             if !p.trim().is_empty() {

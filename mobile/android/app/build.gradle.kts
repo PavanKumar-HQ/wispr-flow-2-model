@@ -15,9 +15,25 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            val ksFile = rootProject.file("keystore/voxquest-release.jks")
+            if (ksFile.exists()) {
+                storeFile = ksFile
+                storePassword = System.getenv("VQ_KEYSTORE_PASS") ?: "voxquest2026"
+                keyAlias = System.getenv("VQ_KEY_ALIAS") ?: "voxquest"
+                keyPassword = System.getenv("VQ_KEY_PASS") ?: "voxquest2026"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            val relSigning = signingConfigs.findByName("release")
+            if (relSigning?.storeFile != null) {
+                signingConfig = relSigning
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

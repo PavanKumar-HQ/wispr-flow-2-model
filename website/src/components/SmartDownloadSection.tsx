@@ -114,12 +114,12 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     recommendedFilename: 'VoxQuest-android.apk',
     downloadUrl: `${BASE_PATH}/downloads/VoxQuest-android.apk`,
     directDownloadUrl: `${BASE_PATH}/downloads/VoxQuest-android.apk`,
-    checksum: 'Direct APK • 5.6 MB',
+    checksum: 'Release Signed APK • 4.6 MB',
     instructions: [
       'Download VoxQuest-android.apk directly onto your Android device.',
-      'Open the APK file and allow installation from your browser/Files app if prompted.',
-      'Grant Microphone, Floating Overlay, and Accessibility permissions inside VoxQuest.',
-      'Use the Floating Pill, Voice Keyboard, or Quick Settings Tile to dictate in any app!'
+      'Tap the downloaded APK and allow "Install unknown apps" for your browser/Files app if prompted.',
+      'If Google Play Protect asks to verify, tap "More details" → "Install anyway" (until Play Store listing is live).',
+      'Grant Microphone, Floating Overlay, and Accessibility permissions inside VoxQuest to dictate anywhere!'
     ],
   },
 };

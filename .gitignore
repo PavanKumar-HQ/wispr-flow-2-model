@@ -2,6 +2,9 @@
 *.key
 *.pem
 *.secret
+*.jks
+*.keystore
+keystore.properties
 
 # Logs
 logs
