@@ -243,12 +243,12 @@ impl WhisperEngine {
         params.set_single_segment(false);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        // Permissive thresholds so fast or quiet mid-sentence words are never dropped or temperature-scrambled.
+        // Permissive thresholds + temperature_inc=0.0 so slow, fast, or low-tone segments are never dropped or re-rolled.
         params.set_no_speech_thold(0.95);
-        params.set_logprob_thold(-2.50);
-        params.set_entropy_thold(2.80);
+        params.set_logprob_thold(-3.00);
+        params.set_entropy_thold(3.20);
         params.set_temperature(0.0);
-        params.set_temperature_inc(0.2);
+        params.set_temperature_inc(0.0);
         params.set_n_threads(n_threads);
         if let Some(p) = prompt {
             if !p.trim().is_empty() {

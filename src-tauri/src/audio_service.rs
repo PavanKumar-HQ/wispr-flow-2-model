@@ -475,16 +475,14 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
         }
     };
 
-    // Generous safety pad of ~500ms (25 frames) so rapid opening/trailing syllables are never clipped.
-    // If speech started within the first 300ms (15 frames), keep from frame 0.
-    let pad_frames = 25;
-    let safe_start_frame = if start_frame <= 15 {
+    // Safety pad of 300ms (15 frames) so opening/trailing syllables are preserved while dead silence is trimmed.
+    let pad_frames = 15;
+    let safe_start_frame = if start_frame <= 10 {
         0
     } else {
         start_frame.saturating_sub(pad_frames)
     };
-    // If speech ended near the close of recording, preserve to the final frame so trailing syllables are never cut off.
-    let safe_end_frame = if num_frames.saturating_sub(end_frame) <= 15 {
+    let safe_end_frame = if num_frames.saturating_sub(end_frame) <= 10 {
         num_frames
     } else {
         (end_frame + pad_frames + 1).min(num_frames)
@@ -494,48 +492,38 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
     let end_sample = (safe_end_frame * frame_size).min(hp_samples.len());
     let speech_samples = hp_samples[start_sample..end_sample].to_vec();
 
-    // 3. Smooth Windowed Speech AGC: normalizes quiet/low-voice segments in long dictations
-    //    without letting a single loud peak suppress gain for the whole recording.
-    let win_len = (sample_rate as usize * 2).max(16000); // 2-second windows
-    if speech_samples.len() <= win_len {
-        let peak = speech_samples.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
-        let speech_rms = if !speech_samples.is_empty() {
-            (speech_samples.iter().map(|&s| s * s).sum::<f32>() / speech_samples.len() as f32).sqrt()
-        } else {
-            0.0
-        };
-        if speech_rms > 1e-5 && peak > 1e-5 {
-            let target_gain = (0.085 / speech_rms).min(0.85 / peak);
-            let gain = target_gain.clamp(1.0, 25.0);
-            if gain > 1.05 {
-                speech_samples.iter().map(|&s| (s * gain).clamp(-0.95, 0.95)).collect()
-            } else {
-                speech_samples
-            }
-        } else {
-            speech_samples
-        }
+    // 3. Uniform whole-utterance speech normalization (no 2s chunk gain pumping):
+    //    Uses active-frame RMS (75th percentile) so a single loud tap never crushes low-tone speech,
+    //    and soft-limits peaks instead of attenuating the whole utterance.
+    let active_rms: Vec<f32> = frame_rms[safe_start_frame..safe_end_frame]
+        .iter()
+        .copied()
+        .filter(|&r| r >= speech_threshold)
+        .collect();
+    if active_rms.is_empty() {
+        return speech_samples;
+    }
+    let mut sorted_active = active_rms;
+    sorted_active.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let ref_rms = sorted_active[(sorted_active.len() * 3) / 4].max(1e-5);
+    let gain = (0.095 / ref_rms).clamp(1.0, 18.0);
+    if gain > 1.05 {
+        speech_samples
+            .into_iter()
+            .map(|s| {
+                let x = s * gain;
+                // Smooth soft-clip above 0.85 so occasional loud plosives don't force low gain
+                if x > 0.85 {
+                    0.85 + 0.10 * ((x - 0.85) / (1.0 + (x - 0.85)))
+                } else if x < -0.85 {
+                    -0.85 - 0.10 * ((-x - 0.85) / (1.0 + (-x - 0.85)))
+                } else {
+                    x
+                }
+            })
+            .collect()
     } else {
-        let mut out = Vec::with_capacity(speech_samples.len());
-        let mut prev_gain = 1.0f32;
-        for chunk in speech_samples.chunks(win_len) {
-            let chunk_rms = (chunk.iter().map(|&s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
-            let chunk_peak = chunk.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
-            let raw_gain = if chunk_rms > 0.0008 && chunk_peak > 1e-5 {
-                (0.085 / chunk_rms).min(0.90 / chunk_peak).clamp(1.0, 22.0)
-            } else {
-                // Keep quiet pauses near previous gain (capped) so ambient noise isn't over-boosted
-                prev_gain.min(4.0)
-            };
-            let n = chunk.len() as f32;
-            for (idx, &s) in chunk.iter().enumerate() {
-                let alpha = (idx as f32 / n).min(1.0);
-                let g = prev_gain + (raw_gain - prev_gain) * alpha;
-                out.push((s * g).clamp(-0.95, 0.95));
-            }
-            prev_gain = raw_gain;
-        }
-        out
+        speech_samples
     }
 }
 
