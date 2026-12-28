@@ -204,7 +204,7 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
     };
     window.addEventListener('resize', onResize);
 
-    const count = 22;
+    const count = 16;
     const flakes = Array.from({ length: count }, (_, i) => {
       const depth = i % 3;
       return {
@@ -220,7 +220,7 @@ export const ChristmasEffect: React.FC<ChristmasEffectProps> = ({ enabled }) => 
     });
 
     let lastDraw = Date.now();
-    const FRAME_MS = 66; // ~15 fps via setInterval so WebKit sleeps completely between frames
+    const FRAME_MS = 100; // ~10 fps via setInterval to keep WebKit.GPU & Mac cool
 
     const tick = () => {
       const now = Date.now();

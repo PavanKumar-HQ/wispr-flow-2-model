@@ -1,13 +1,14 @@
 package ai.voxquest
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -23,8 +24,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import ai.voxquest.service.FloatingPillService
-import ai.voxquest.service.VoxAccessibilityService
 
 class MainActivity : AppCompatActivity() {
 
@@ -54,7 +53,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val subtitle = TextView(this).apply {
-            text = "On-device voice dictation, floating pill & voice keyboard"
+            text = "Offline-first voice dictation & VoxQuest Voice Keyboard"
             textSize = 14f
             setTextColor(Color.parseColor("#94C5BF"))
             setPadding(0, 8, 0, 32)
@@ -68,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         transcriptBox = TextView(this).apply {
-            text = "Tap 'Dictate Now' to test speech recognition, or start the Floating Pill to dictate into any app."
+            text = "Tap 'Dictate Now' to speak (auto-copies to clipboard), or enable the VoxQuest Voice Keyboard to dictate directly inside WhatsApp, Gmail, or Notes."
             textSize = 15f
             setTextColor(Color.parseColor("#F5F2EB"))
             setPadding(32, 32, 32, 32)
@@ -83,36 +82,24 @@ class MainActivity : AppCompatActivity() {
             toggleDictation()
         }
 
-        val pillBtn = makeButton("Toggle Floating Pill", "#134E4A") {
-            toggleFloatingPill()
-        }
-
-        val micPermBtn = makeButton("1. Grant Microphone Permission", "#1E293B") {
-            requestAudioAndNotificationPermissions()
-        }
-
-        val overlayBtn = makeButton("2. Enable Floating Overlay Permission", "#1E293B") {
-            if (!Settings.canDrawOverlays(this)) {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                )
-            } else {
-                Toast.makeText(this, "Overlay permission already granted", Toast.LENGTH_SHORT).show()
+        val copyBtn = makeButton("Copy Transcript", "#134E4A") {
+            val txt = transcriptBox.text?.toString() ?: ""
+            if (txt.isNotBlank()) {
+                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cb.setPrimaryClip(ClipData.newPlainText("VoxQuest", txt))
+                Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show()
             }
         }
 
-        val accessibilityBtn = makeButton("3. Enable Accessibility Text Injection", "#1E293B") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        val micPermBtn = makeButton("1. Grant Microphone Permission", "#1E293B") {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
         }
 
-        val keyboardBtn = makeButton("4. Enable VoxQuest Voice Keyboard", "#1E293B") {
+        val keyboardBtn = makeButton("2. Enable VoxQuest Voice Keyboard", "#1E293B") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
 
-        val pickKeyboardBtn = makeButton("Switch Active Keyboard", "#1E293B") {
+        val pickKeyboardBtn = makeButton("3. Switch to VoxQuest Keyboard", "#1E293B") {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
@@ -124,13 +111,9 @@ class MainActivity : AppCompatActivity() {
         container.addView(spacer(24))
         container.addView(dictateBtn)
         container.addView(spacer(16))
-        container.addView(pillBtn)
+        container.addView(copyBtn)
         container.addView(spacer(32))
         container.addView(micPermBtn)
-        container.addView(spacer(12))
-        container.addView(overlayBtn)
-        container.addView(spacer(12))
-        container.addView(accessibilityBtn)
         container.addView(spacer(12))
         container.addView(keyboardBtn)
         container.addView(spacer(12))
@@ -148,41 +131,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshStatus() {
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val hasOverlay = Settings.canDrawOverlays(this)
-        val hasAcc = VoxAccessibilityService.isConnected()
-        statusText.text = "Mic: ${if (hasMic) "OK" else "Needed"} • Overlay: ${if (hasOverlay) "OK" else "Needed"} • Inject: ${if (hasAcc) "OK" else "Optional"}"
-    }
-
-    private fun requestAudioAndNotificationPermissions() {
-        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            perms.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        ActivityCompat.requestPermissions(this, perms.toTypedArray(), 101)
-    }
-
-    private fun toggleFloatingPill() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestAudioAndNotificationPermissions()
-            return
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            return
-        }
-        val intent = Intent(this, FloatingPillService::class.java)
-        if (FloatingPillService.isRunning) {
-            stopService(intent)
-            Toast.makeText(this, "Floating Pill stopped", Toast.LENGTH_SHORT).show()
-        } else {
-            ContextCompat.startForegroundService(this, intent)
-            Toast.makeText(this, "Floating Pill started", Toast.LENGTH_SHORT).show()
-        }
+        statusText.text = if (hasMic) "Mic: Ready • Voice Keyboard Ready" else "Mic permission needed"
     }
 
     private fun toggleDictation() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestAudioAndNotificationPermissions()
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
             return
         }
         if (isListening) {
@@ -217,8 +171,15 @@ class MainActivity : AppCompatActivity() {
                 override fun onResults(results: Bundle?) {
                     isListening = false
                     dictateBtn.text = "Dictate Now"
-                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    transcriptBox.text = matches?.firstOrNull() ?: "(no speech detected)"
+                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!text.isNullOrBlank()) {
+                        transcriptBox.text = text
+                        val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cb.setPrimaryClip(ClipData.newPlainText("VoxQuest", text))
+                        Toast.makeText(this@MainActivity, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                    } else {
+                        transcriptBox.text = "(no speech detected)"
+                    }
                     refreshStatus()
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
