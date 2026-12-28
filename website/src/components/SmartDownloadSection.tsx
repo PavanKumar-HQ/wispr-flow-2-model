@@ -29,6 +29,7 @@ export interface PlatformInfo {
 }
 
 const GITHUB_RELEASES_LATEST = 'https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases/latest';
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
   'mac-arm': {
@@ -111,9 +112,9 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     architecture: 'ARM64 / Universal Android',
     format: '.apk installer (Android 8.0+)',
     recommendedFilename: 'VoxQuest-android.apk',
-    downloadUrl: `${GITHUB_RELEASES_LATEST}/download/VoxQuest-android.apk`,
-    directDownloadUrl: GITHUB_RELEASES_LATEST,
-    checksum: 'GitHub Releases • Android APK',
+    downloadUrl: `${BASE_PATH}/downloads/VoxQuest-android.apk`,
+    directDownloadUrl: `${BASE_PATH}/downloads/VoxQuest-android.apk`,
+    checksum: 'Direct APK • 5.6 MB',
     instructions: [
       'Download VoxQuest-android.apk directly onto your Android device.',
       'Open the APK file and allow installation from your browser/Files app if prompted.',
@@ -169,7 +170,8 @@ export function SmartDownloadSection() {
 
   // 2. Initiate Release Download
   const handleDownload = (platform: PlatformInfo) => {
-    const directUrl = platform.directDownloadUrl || platform.downloadUrl;
+    const directUrl = platform.downloadUrl || platform.directDownloadUrl;
+    const isDirectFile = directUrl.endsWith('.apk') || directUrl.endsWith('.dmg') || directUrl.endsWith('.exe') || directUrl.endsWith('.AppImage');
 
     setDownloadModal({
       isOpen: true,
@@ -180,8 +182,12 @@ export function SmartDownloadSection() {
     try {
       const a = document.createElement('a');
       a.href = directUrl;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
+      if (isDirectFile) {
+        a.download = platform.recommendedFilename;
+      } else {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
