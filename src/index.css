@@ -111,7 +111,8 @@
 }
 
 .anim-mascot-float {
-  animation: mascotFloat 2.6s ease-in-out infinite;
+  /* Static when idle to keep WebKit.GPU & WindowServer at 0% CPU */
+  animation: none;
 }
 
 .anim-mascot-walk {
@@ -123,11 +124,11 @@
 }
 
 .anim-mascot-sit {
-  animation: mascotSit 2.4s ease-in-out infinite;
+  animation: none;
 }
 
 .anim-mascot-sleep {
-  animation: mascotSleep 3.2s ease-in-out infinite;
+  animation: none;
 }
 
 .anim-zzz-1 {
@@ -139,7 +140,7 @@
 }
 
 .anim-shadow-pulse {
-  animation: shadowPulse 2.6s ease-in-out infinite;
+  animation: none;
 }
 
 /* Animated Rising Sound & Speech Bubbles for Mascot Listening Mode */
@@ -535,7 +536,8 @@
 }
 
 .vb-body-idle {
-  animation: vbBodyIdle 3s ease-in-out infinite;
+  /* Static when idle to keep transparent DesktopCompanion WebKit.GPU at ~0% CPU */
+  animation: none;
 }
 
 .vb-body-walk {
@@ -618,7 +620,7 @@
 }
 
 .vb-body-sit {
-  animation: vbBodySit 3.4s ease-in-out infinite;
+  animation: none;
 }
 
 .vb-body-listen {
