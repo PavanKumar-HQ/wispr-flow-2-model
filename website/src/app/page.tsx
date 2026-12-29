@@ -347,6 +347,55 @@ export default function HomePage() {
         </section>
 
         {/* =========================================================================
+            SECTION 4.5: AUDIENCES (WHO IT'S BUILT FOR)
+           ========================================================================= */}
+        <section id="audiences" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto scroll-mt-24">
+          <ScrollReveal>
+            <div className="text-center max-w-3xl mx-auto mb-14">
+              <span className="arcade-badge bg-[#DDA44D] text-[#212121] mb-3">BUILT FOR EVERY WORKFLOW</span>
+              <h2 className="font-pixel text-base sm:text-2xl text-white tracking-tight leading-relaxed drop-shadow-[3px_3px_0px_#212121]">
+                Who Uses VoxQuest
+              </h2>
+              <p className="mt-4 text-xs sm:text-sm text-white/80 leading-relaxed font-mono">
+                Tailored local intelligence for technical, creative, and everyday writing.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <ScrollReveal delay={100}>
+              <div className="arcade-panel arcade-panel-hoverable p-6 h-full space-y-3">
+                <div className="arcade-badge bg-[#07514C] text-[#DFDFD4] text-[9px]">DEVELOPERS &amp; ENGINEERS</div>
+                <h3 className="font-pixel text-xs sm:text-sm text-[#212121] leading-relaxed">CODE &amp; TERMINAL READY</h3>
+                <p className="text-xs text-[#212121]/80 leading-relaxed font-mono">
+                  Dictate camelCase, snake_case, git commands, and technical terms directly into VS Code, Cursor, Antigravity, or Terminal with zero cloud lag.
+                </p>
+              </div>
+            </ScrollReveal>
+
+            <ScrollReveal delay={200}>
+              <div className="arcade-panel arcade-panel-hoverable p-6 h-full space-y-3">
+                <div className="arcade-badge bg-[#DDA44D] text-[#212121] text-[9px]">WRITERS &amp; RESEARCHERS</div>
+                <h3 className="font-pixel text-xs sm:text-sm text-[#212121] leading-relaxed">LONG-FORM FLOW</h3>
+                <p className="text-xs text-[#212121]/80 leading-relaxed font-mono">
+                  Speak naturally with automatic self-correction repair, spoken punctuation, and personal vocabulary learning that adapts to your phrasing.
+                </p>
+              </div>
+            </ScrollReveal>
+
+            <ScrollReveal delay={300}>
+              <div className="arcade-panel arcade-panel-hoverable p-6 h-full space-y-3">
+                <div className="arcade-badge bg-[#DA6C4C] text-white text-[9px]">STUDENTS &amp; TEAMS</div>
+                <h3 className="font-pixel text-xs sm:text-sm text-[#212121] leading-relaxed">MEETINGS &amp; MOBILE</h3>
+                <p className="text-xs text-[#212121]/80 leading-relaxed font-mono">
+                  Capture private local meeting notes on Mac and dictate on the go with the Android Voice Keyboard—without recurring cloud subscriptions.
+                </p>
+              </div>
+            </ScrollReveal>
+          </div>
+        </section>
+
+        {/* =========================================================================
             SECTION 5: QUESTS & PROGRESSION BOARD
            ========================================================================= */}
         <ScrollReveal>
