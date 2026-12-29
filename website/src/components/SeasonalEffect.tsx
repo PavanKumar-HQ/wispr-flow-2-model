@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export type WebsiteHolidaySeason = 'christmas' | 'new_year' | 'none';
 
@@ -20,115 +20,109 @@ export function getWebsiteHolidaySeason(date: Date = new Date()): WebsiteHoliday
   return 'none';
 }
 
+const FLAKES = [
+  { left: '5%', size: 4, dur: 9.5, delay: -1.2, drift: 18, opacity: 0.55, tone: 0 },
+  { left: '11%', size: 6, dur: 7.8, delay: -4.1, drift: -22, opacity: 0.78, tone: 1 },
+  { left: '18%', size: 3.5, dur: 11.2, delay: -6.5, drift: 14, opacity: 0.45, tone: 2 },
+  { left: '25%', size: 5.5, dur: 8.4, delay: -2.7, drift: -16, opacity: 0.72, tone: 0 },
+  { left: '32%', size: 4.5, dur: 10.1, delay: -5.3, drift: 20, opacity: 0.60, tone: 1 },
+  { left: '39%', size: 6.5, dur: 7.4, delay: -0.9, drift: -18, opacity: 0.82, tone: 2 },
+  { left: '46%', size: 4, dur: 9.8, delay: -7.2, drift: 15, opacity: 0.50, tone: 0 },
+  { left: '53%', size: 5, dur: 8.9, delay: -3.4, drift: -24, opacity: 0.70, tone: 1 },
+  { left: '60%', size: 3.5, dur: 10.8, delay: -8.1, drift: 16, opacity: 0.48, tone: 2 },
+  { left: '67%', size: 6, dur: 7.6, delay: -1.9, drift: -15, opacity: 0.80, tone: 0 },
+  { left: '74%', size: 4.5, dur: 9.3, delay: -4.8, drift: 21, opacity: 0.62, tone: 1 },
+  { left: '81%', size: 5.5, dur: 8.2, delay: -6.0, drift: -19, opacity: 0.74, tone: 2 },
+  { left: '88%', size: 4, dur: 10.5, delay: -2.2, drift: 14, opacity: 0.52, tone: 0 },
+  { left: '94%', size: 6, dur: 7.9, delay: -5.7, drift: -20, opacity: 0.76, tone: 1 },
+  { left: '15%', size: 5, dur: 8.7, delay: -3.9, drift: 17, opacity: 0.66, tone: 2 },
+  { left: '78%', size: 4.5, dur: 9.6, delay: -7.5, drift: -14, opacity: 0.58, tone: 0 },
+];
+
 /**
- * Lightweight 10fps single-canvas seasonal overlay (16 particles).
- * Pauses automatically when tab is hidden or prefers-reduced-motion is set.
+ * Smooth 60fps GPU-composited seasonal overlay (16 particles, zero JS animation loop).
+ * Unmounts when tab is hidden or prefers-reduced-motion is enabled.
  */
 export function SeasonalEffect() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [season, setSeason] = useState<WebsiteHolidaySeason>('none');
   const [hidden, setHidden] = useState<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
 
   useEffect(() => {
     const syncSeason = () => setSeason(getWebsiteHolidaySeason());
     const syncVisibility = () => setHidden(document.hidden);
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => setReducedMotion(Boolean(mq?.matches));
 
     syncSeason();
     syncVisibility();
+    syncMotion();
 
-    // Check every 60s so Dec 31 11:59 PM -> Jan 1 12:00 AM and Jan 2 2:00 PM transitions happen live
     const clockTimer = window.setInterval(syncSeason, 60_000);
     document.addEventListener('visibilitychange', syncVisibility);
+    mq?.addEventListener?.('change', syncMotion);
+
     return () => {
       window.clearInterval(clockTimer);
       document.removeEventListener('visibilitychange', syncVisibility);
+      mq?.removeEventListener?.('change', syncMotion);
     };
   }, []);
 
-  useEffect(() => {
-    if (season === 'none' || hidden) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const onResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    window.addEventListener('resize', onResize);
-
-    const count = 16;
-    const particles = Array.from({ length: count }, (_, i) => {
-      const depth = i % 3;
-      return {
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: depth === 0 ? 1.3 : depth === 1 ? 1.9 : 2.5,
-        vy: depth === 0 ? 18 : depth === 1 ? 26 : 36,
-        vxSeed: Math.random() * Math.PI * 2,
-        amp: depth === 0 ? 7 : 12,
-        alpha: depth === 0 ? 0.35 : depth === 1 ? 0.55 : 0.8,
-        tone: i % 3,
-      };
-    });
-
-    let lastDraw = Date.now();
-    const FRAME_MS = 100; // ~10 fps via setInterval so browser sleeps between frames
-
-    const tick = () => {
-      const now = Date.now();
-      const dt = Math.min(0.2, (now - lastDraw) / 1000);
-      lastDraw = now;
-
-      ctx.clearRect(0, 0, width, height);
-
-      for (const p of particles) {
-        p.y += p.vy * dt;
-        p.x += Math.sin(now * 0.0008 + p.vxSeed) * p.amp * dt;
-
-        if (p.y > height + 8) {
-          p.y = -8;
-          p.x = Math.random() * width;
-        }
-        if (p.x > width + 8) p.x = -8;
-        if (p.x < -8) p.x = width + 8;
-
-        ctx.globalAlpha = p.alpha;
-        if (season === 'new_year') {
-          ctx.fillStyle = p.tone === 0 ? '#FBBF24' : p.tone === 1 ? '#34A89E' : '#FFFFFF';
-          ctx.fillRect(p.x, p.y, p.r * 2.1, p.r * 2.1);
-        } else {
-          ctx.fillStyle = p.tone === 0 ? '#FFFFFF' : '#E0F2FE';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.globalAlpha = 1;
-    };
-
-    tick();
-    const timerId = window.setInterval(tick, FRAME_MS);
-    return () => {
-      window.clearInterval(timerId);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [season, hidden]);
-
-  if (season === 'none' || hidden) return null;
+  if (season === 'none' || hidden || reducedMotion) return null;
 
   return (
-    <canvas
-      ref={canvasRef}
+    <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-40 select-none"
-    />
+      className="pointer-events-none fixed inset-0 z-40 overflow-hidden select-none"
+    >
+      <style>{`
+        @keyframes vqFall {
+          0% {
+            transform: translate3d(0, -24px, 0) rotate(0deg);
+          }
+          50% {
+            transform: translate3d(var(--vq-drift, 16px), 52vh, 0) rotate(180deg);
+          }
+          100% {
+            transform: translate3d(0, 105vh, 0) rotate(360deg);
+          }
+        }
+      `}</style>
+      {FLAKES.map((f, idx) => {
+        const bg =
+          season === 'new_year'
+            ? f.tone === 0
+              ? '#FBBF24'
+              : f.tone === 1
+              ? '#34A89E'
+              : '#FFFFFF'
+            : f.tone === 0
+            ? '#FFFFFF'
+            : '#E0F2FE';
+
+        return (
+          <span
+            key={idx}
+            style={
+              {
+                position: 'absolute',
+                top: 0,
+                left: f.left,
+                width: `${f.size}px`,
+                height: `${season === 'new_year' ? f.size * 1.3 : f.size}px`,
+                borderRadius: season === 'new_year' ? '2px' : '9999px',
+                backgroundColor: bg,
+                opacity: f.opacity,
+                boxShadow: season === 'christmas' ? '0 0 4px rgba(255,255,255,0.45)' : 'none',
+                willChange: 'transform',
+                '--vq-drift': `${f.drift}px`,
+                animation: `vqFall ${f.dur}s linear ${f.delay}s infinite`,
+              } as React.CSSProperties
+            }
+          />
+        );
+      })}
+    </div>
   );
 }
