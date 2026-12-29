@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Menu, X, Github, Download, Compass, Wand2, Terminal, BookOpen, Layers } from 'lucide-react';
+import { useWebsiteHolidaySeason } from './SeasonalEffect';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const season = useWebsiteHolidaySeason();
 
   const navLinks = [
     { name: 'Home', href: '/' },
@@ -32,9 +34,21 @@ export function Navbar() {
               className="w-10 h-10 rounded-xl border border-white/20 shadow-md group-hover:scale-105 transition-transform"
             />
             <div>
-              <span className="font-pixel text-sm sm:text-base tracking-wider text-white">
-                VOXQUEST
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-pixel text-sm sm:text-base tracking-wider text-white">
+                  VOXQUEST
+                </span>
+                {season === 'christmas' && (
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-red-600/90 border border-white/30 text-[9px] font-mono font-bold text-white shadow-sm">
+                    MERRY XMAS
+                  </span>
+                )}
+                {season === 'new_year' && (
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-[#DDA44D] border border-white/30 text-[9px] font-mono font-bold text-[#212121] shadow-sm">
+                    HAPPY 2027
+                  </span>
+                )}
+              </div>
               <div className="text-[8px] sm:text-[9px] font-pixel text-[#DDA44D] tracking-wider uppercase mt-0.5">
                 VOICE OS
               </div>
