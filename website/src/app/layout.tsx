@@ -41,8 +41,8 @@ export const metadata: Metadata = {
   generator: 'Next.js',
   manifest: '/manifest.json',
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='2' width='28' height='28' rx='4' fill='%2307514C'/><rect x='8' y='8' width='16' height='16' rx='2' fill='%23DDA44D'/></svg>",
-    apple: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='2' width='28' height='28' rx='4' fill='%2307514C'/><rect x='8' y='8' width='16' height='16' rx='2' fill='%23DDA44D'/></svg>",
+    icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/voxquest-logo.png`,
+    apple: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/voxquest-logo.png`,
   },
   openGraph: {
     title: 'VoxQuest — Sovereign On-Device AI Voice OS & Dictation',

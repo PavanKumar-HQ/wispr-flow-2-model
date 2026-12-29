@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { PixelLogo } from './PixelIcons';
 import { Menu, X, Github, Download, Compass, Wand2, Terminal, BookOpen, Layers } from 'lucide-react';
+
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -25,9 +26,11 @@ export function Navbar() {
         <div className="flex items-center justify-between h-20">
           {/* Logo & Brand */}
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="p-2 bg-[#DDA44D] rounded-xl border border-white/20 shadow-md group-hover:scale-105 transition-transform">
-              <PixelLogo className="w-7 h-7" />
-            </div>
+            <img
+              src={`${BASE_PATH}/voxquest-logo.png`}
+              alt="VoxQuest"
+              className="w-10 h-10 rounded-xl border border-white/20 shadow-md group-hover:scale-105 transition-transform"
+            />
             <div>
               <span className="font-pixel text-sm sm:text-base tracking-wider text-white">
                 VOXQUEST
@@ -115,9 +118,11 @@ export function Footer() {
             {/* Brand Column */}
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="p-1.5 bg-[#DDA44D] border-2 border-[#212121] shadow-pixel-sm">
-                  <PixelLogo className="w-7 h-7" />
-                </div>
+                <img
+                  src={`${BASE_PATH}/voxquest-logo.png`}
+                  alt="VoxQuest"
+                  className="w-10 h-10 rounded-xl border-2 border-[#212121] shadow-pixel-sm"
+                />
                 <span className="font-pixel text-lg text-[#212121]">VOXQUEST</span>
               </div>
               <p className="text-xs text-[#212121]/80 leading-relaxed font-mono">
