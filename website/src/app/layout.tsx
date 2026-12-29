@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Metadata, Viewport } from 'next';
+import { SeasonalEffect } from '@/components/SeasonalEffect';
 import './globals.css';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://voxquest.app';
@@ -166,6 +167,7 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased selection:bg-[#DDA44D] selection:text-[#212121]">
+        <SeasonalEffect />
         {children}
       </body>
     </html>
