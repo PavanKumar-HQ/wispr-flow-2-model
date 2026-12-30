@@ -350,4 +350,4 @@ On first launch, macOS will request two standard system permissions:
 ---
 
 ### License
-VoxQuest is released under the MIT Open Source License. Built with sovereign privacy, zero cloud lock-in, and uncompromising precision for technical creators.
+VoxQuest is released under the [MIT Open Source License](./LICENSE). Built with sovereign privacy, zero cloud lock-in, and uncompromising precision for technical creators.

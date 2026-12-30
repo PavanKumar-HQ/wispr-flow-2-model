@@ -3,6 +3,7 @@ name = "voxquest"
 version = "0.1.0"
 description = "Sovereign native system-wide voice typing utility"
 authors = ["VoxQuest Autonomous Engineering"]
+license = "MIT"
 edition = "2021"
 
 [lib]
