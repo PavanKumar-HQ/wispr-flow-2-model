@@ -164,10 +164,10 @@ const RICH_SENTENCE_BANK: GuidedPrompt[] = [
     id: 's11',
     category: 'fullstack',
     categoryLabel: 'Fullstack & Web',
-    sentence: 'Wispr Flow and VoxQuest run 100% locally on Apple Silicon GPU with zero cloud lag.',
-    phoneticTips: 'Common mishearings: "whisper float" → Wispr Flow, "foxquest" → VoxQuest',
+    sentence: 'VoxQuest voice typing and local Whisper run 100% offline on Apple Silicon GPU with zero cloud lag.',
+    phoneticTips: 'Common mishearings: "foxquest" → VoxQuest, "whisper local" → local Whisper',
     keyPairs: [
-      { heard: 'whisper float', expected: 'Wispr Flow' },
+      { heard: 'whisper local', expected: 'local Whisper' },
       { heard: 'foxquest', expected: 'VoxQuest' },
     ],
   },
@@ -567,7 +567,7 @@ export const TrainModelTab: React.FC<TrainModelTabProps> = ({ session, onToggleD
             </label>
             <input
               type="text"
-              placeholder="e.g. Wispr Flow, schema"
+              placeholder="e.g. VoxQuest, schema"
               value={quickExpected}
               onChange={(e) => setQuickExpected(e.target.value)}
               className="w-full px-3 py-2 bg-stone-50 dark:bg-darkTealElevated border border-charcoal/20 dark:border-darkTealBorder rounded-xl text-xs text-charcoal dark:text-cream font-bold focus:outline-none focus:border-darkTeal shadow-xs"

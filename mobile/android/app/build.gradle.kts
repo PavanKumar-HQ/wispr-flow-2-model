@@ -18,18 +18,22 @@ android {
     signingConfigs {
         create("release") {
             val ksFile = rootProject.file("keystore/voxquest-release.jks")
-            if (ksFile.exists()) {
+            val ksPass = System.getenv("VQ_KEYSTORE_PASS")
+            val kAlias = System.getenv("VQ_KEY_ALIAS")
+            val kPass = System.getenv("VQ_KEY_PASS")
+            if (ksFile.exists() && !ksPass.isNullOrBlank() && !kAlias.isNullOrBlank() && !kPass.isNullOrBlank()) {
                 storeFile = ksFile
-                storePassword = System.getenv("VQ_KEYSTORE_PASS") ?: "voxquest2026"
-                keyAlias = System.getenv("VQ_KEY_ALIAS") ?: "voxquest"
-                keyPassword = System.getenv("VQ_KEY_PASS") ?: "voxquest2026"
+                storePassword = ksPass
+                keyAlias = kAlias
+                keyPassword = kPass
             }
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             val relSigning = signingConfigs.findByName("release")
             if (relSigning?.storeFile != null) {
                 signingConfig = relSigning

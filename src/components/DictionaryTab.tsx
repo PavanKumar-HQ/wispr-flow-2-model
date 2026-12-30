@@ -5,7 +5,7 @@ import { DictionaryEntry, PersonalVocabularyEntry, IngestCapsuleResult } from '.
 
 export const DictionaryTab: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<'active' | 'candidates' | 'snippets' | 'add' | 'capsules'>('active');
-  const [capsuleName, setCapsuleName] = useState<string>('wispr-flow');
+  const [capsuleName, setCapsuleName] = useState<string>('voxquest');
   const [capsuleResult, setCapsuleResult] = useState<IngestCapsuleResult | null>(null);
   const [isIngesting, setIsIngesting] = useState<boolean>(false);
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
@@ -635,7 +635,7 @@ export const DictionaryTab: React.FC = () => {
                   type="text"
                   value={capsuleName}
                   onChange={(e) => setCapsuleName(e.target.value)}
-                  placeholder="e.g. wispr-flow, backend-api"
+                  placeholder="e.g. voxquest, backend-api"
                   className="px-3 py-1.5 rounded-xl border border-charcoal/20 dark:border-darkTealBorder bg-white dark:bg-darkTealSurface text-xs font-bold font-mono text-charcoal dark:text-cream focus:outline-none focus:border-darkTeal shadow-xs"
                 />
                 <span className="text-xs text-charcoal/60 dark:text-cream/60">Target: Local Workspace</span>
