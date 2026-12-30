@@ -1,16 +1,29 @@
 package ai.voxquest.service
 
+import ai.voxquest.R
+import ai.voxquest.data.PillGeometry
+import ai.voxquest.data.VoxLocalStore
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -19,7 +32,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
-import ai.voxquest.R
+import androidx.core.content.ContextCompat
 
 class FloatingPillService : Service() {
 
@@ -31,15 +44,29 @@ class FloatingPillService : Service() {
     }
 
     private lateinit var windowManager: WindowManager
+    private lateinit var store: VoxLocalStore
     private var pillView: TextView? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
 
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
     override fun onCreate() {
         super.onCreate()
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
         isRunning = true
+        store = VoxLocalStore(this)
         createNotificationChannel()
-        startForeground(NOTIF_ID, buildNotification())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(NOTIF_ID, buildNotification())
+        }
         showFloatingPill()
     }
 
@@ -55,6 +82,16 @@ class FloatingPillService : Service() {
     }
 
     private fun buildNotification(): Notification {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+        val pendingIntent = if (launchIntent != null) {
+            PendingIntent.getActivity(
+                this,
+                0,
+                launchIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        } else null
+
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -62,35 +99,47 @@ class FloatingPillService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("VoxQuest Dictation Ready")
+            .setContentTitle("VoxQuest Pill Active")
             .setContentText("Tap the floating pill anywhere to dictate")
             .setSmallIcon(R.drawable.ic_mic)
+            .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
             .build()
     }
 
     private fun showFloatingPill() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val dm = resources.displayMetrics
+        val (savedX, savedY) = store.getPillPosition(dp(16), dp(140))
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            },
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 40
-            y = 320
+            x = savedX.coerceIn(0, (dm.widthPixels - dp(100)).coerceAtLeast(0))
+            y = PillGeometry.clampY(savedY, dp(44), dm.heightPixels, dp(48), dp(64))
         }
+        layoutParams = params
 
         val pill = TextView(this).apply {
             text = "VoxQuest"
             textSize = 13f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(36, 20, 36, 20)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            elevation = dp(6).toFloat()
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#0D6E67"))
-                cornerRadius = 50f
-                setStroke(3, Color.parseColor("#34A89E"))
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1).coerceAtLeast(2), Color.parseColor("#34A89E"))
             }
         }
 
@@ -100,7 +149,7 @@ class FloatingPillService : Service() {
         var initialTouchY = 0f
         var moved = false
 
-        pill.setOnTouchListener { _, event ->
+        pill.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = params.x
@@ -113,16 +162,42 @@ class FloatingPillService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - initialTouchX).toInt()
                     val dy = (event.rawY - initialTouchY).toInt()
-                    if (kotlin.math.abs(dx) > 8 || kotlin.math.abs(dy) > 8) {
+                    if (kotlin.math.abs(dx) > dp(4) || kotlin.math.abs(dy) > dp(4)) {
                         moved = true
-                        params.x = initialX + dx
-                        params.y = initialY + dy
+                        val metrics = resources.displayMetrics
+                        params.x = (initialX + dx).coerceIn(0, (metrics.widthPixels - view.width).coerceAtLeast(0))
+                        params.y = PillGeometry.clampY(
+                            initialY + dy,
+                            view.height.coerceAtLeast(dp(44)),
+                            metrics.heightPixels,
+                            dp(36),
+                            dp(56)
+                        )
                         windowManager.updateViewLayout(pill, params)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) toggleDictation()
+                    if (!moved) {
+                        toggleDictation()
+                    } else {
+                        val metrics = resources.displayMetrics
+                        params.x = PillGeometry.snapX(
+                            params.x,
+                            view.width.coerceAtLeast(dp(100)),
+                            metrics.widthPixels,
+                            dp(12)
+                        )
+                        params.y = PillGeometry.clampY(
+                            params.y,
+                            view.height.coerceAtLeast(dp(44)),
+                            metrics.heightPixels,
+                            dp(36),
+                            dp(56)
+                        )
+                        windowManager.updateViewLayout(pill, params)
+                        store.savePillPosition(params.x, params.y)
+                    }
                     true
                 }
                 else -> false
@@ -133,7 +208,22 @@ class FloatingPillService : Service() {
         windowManager.addView(pill, params)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val pill = pillView ?: return
+        val params = layoutParams ?: return
+        val metrics = resources.displayMetrics
+        params.x = PillGeometry.snapX(params.x, pill.width.coerceAtLeast(dp(100)), metrics.widthPixels, dp(12))
+        params.y = PillGeometry.clampY(params.y, pill.height.coerceAtLeast(dp(44)), metrics.heightPixels, dp(36), dp(56))
+        windowManager.updateViewLayout(pill, params)
+        store.savePillPosition(params.x, params.y)
+    }
+
     private fun toggleDictation() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Grant Microphone permission in VoxQuest first", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (isListening) {
             speechRecognizer?.stopListening()
             isListening = false
@@ -141,9 +231,10 @@ class FloatingPillService : Service() {
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Speech recognizer unavailable", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Speech recognizer unavailable on this device", Toast.LENGTH_SHORT).show()
             return
         }
+
         speechRecognizer?.destroy()
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
@@ -151,20 +242,25 @@ class FloatingPillService : Service() {
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
+                override fun onEndOfSpeech() {
+                    pillView?.text = "Thinking..."
+                }
                 override fun onError(error: Int) {
                     isListening = false
                     updatePillAppearance(false)
+                    if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                        Toast.makeText(this@FloatingPillService, "Dictation error ($error)", Toast.LENGTH_SHORT).show()
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     isListening = false
                     updatePillAppearance(false)
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     if (!text.isNullOrBlank()) {
-                        val injected = VoxAccessibilityService.injectText(this@FloatingPillService, text)
-                        if (!injected) {
-                            Toast.makeText(this@FloatingPillService, "Copied: $text", Toast.LENGTH_SHORT).show()
-                        }
+                        store.saveTranscript(text, "pill")
+                        val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cb.setPrimaryClip(ClipData.newPlainText("VoxQuest", text))
+                        Toast.makeText(this@FloatingPillService, "Saved & copied: $text", Toast.LENGTH_SHORT).show()
                     }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
@@ -193,7 +289,13 @@ class FloatingPillService : Service() {
     override fun onDestroy() {
         isRunning = false
         speechRecognizer?.destroy()
-        pillView?.let { windowManager.removeView(it) }
+        speechRecognizer = null
+        pillView?.let {
+            if (it.isAttachedToWindow) {
+                windowManager.removeView(it)
+            }
+        }
+        pillView = null
         super.onDestroy()
     }
 
