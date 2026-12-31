@@ -622,8 +622,6 @@ pub mod tests {
         }
 
         for pending in [
-            "distil-whisper-small-en",
-            "whisper-small-en-q5_1",
             "whisper-large-v3-turbo",
             "qwen3-asr-0.6b",
             "qwen3-asr-1.7b",

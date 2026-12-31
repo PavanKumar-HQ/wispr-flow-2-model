@@ -33,7 +33,7 @@ pub struct VoiceActionResult {
     pub utility_payload: Option<VoiceUtilityPayload>,
 }
 
-fn safe_spawn_open(args: &[&str]) {
+pub(crate) fn safe_spawn_open(args: &[&str]) {
     if cfg!(test) || std::env::var("VOXQUEST_SUPPRESS_AUTO_OPEN").is_ok() {
         return;
     }
@@ -53,6 +53,38 @@ fn safe_spawn_open(args: &[&str]) {
     if let Some(target) = args.last() {
         let _ = std::process::Command::new("xdg-open").arg(target).spawn();
     }
+}
+
+pub(crate) fn spawn_open_status(args: &[&str]) -> bool {
+    if cfg!(test) || std::env::var("VOXQUEST_SUPPRESS_AUTO_OPEN").is_ok() {
+        return true;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = std::process::Command::new("/usr/bin/open");
+        for arg in args {
+            cmd.arg(arg);
+        }
+        return cmd.status().map(|s| s.success()).unwrap_or(false);
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(target) = args.last() {
+        return std::process::Command::new("cmd")
+            .args(["/C", "start", "", target])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(target) = args.last() {
+        return std::process::Command::new("xdg-open")
+            .arg(target)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+    }
+    #[allow(unreachable_code)]
+    false
 }
 
 fn url_encode_query(query: &str) -> String {

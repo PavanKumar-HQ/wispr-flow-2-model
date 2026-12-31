@@ -831,15 +831,7 @@ pub fn execute_planned_action(
         }
         PlannedAction::OpenApplication { app_name } => {
             let clean = sanitize_app_name(&app_name)?;
-            let launched_ok = if cfg!(test) || std::env::var("VOXQUEST_SUPPRESS_AUTO_OPEN").is_ok() {
-                true
-            } else {
-                std::process::Command::new("/usr/bin/open")
-                    .args(["-a", &clean])
-                    .status()
-                    .map(|s| s.success())
-                    .unwrap_or(false)
-            };
+            let launched_ok = crate::action_engine::spawn_open_status(&["-a", &clean]);
             let status = if launched_ok {
                 ExecutionStatus::Succeeded
             } else {

@@ -72,7 +72,7 @@ export default function DownloadPage() {
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-sm mb-1">Permissive Apache 2.0</h3>
+              <h3 className="font-bold text-white text-sm mb-1">Permissive MIT License</h3>
               <p className="leading-relaxed">Free for personal, academic, and enterprise usage. You retain complete ownership of your code, voice, and models.</p>
             </div>
           </div>

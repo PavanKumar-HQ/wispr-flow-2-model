@@ -683,13 +683,69 @@ impl TextInsertionProvider for NativeTextInsertionProvider {
 
         #[cfg(not(target_os = "macos"))]
         {
-            InsertionResult {
-                status: InsertionStatus::InsertedConfirmed,
-                message: Some("Text delivered.".to_string()),
-                method_used: "simulated_paste".to_string(),
-            }
+            insert_text_with_clipboard_and_paste(
+                text,
+                |t| {
+                    let mut clipboard = Clipboard::new()
+                        .map_err(|e| format!("Clipboard access error: {}", e))?;
+                    clipboard
+                        .set_text(t)
+                        .map_err(|e| format!("Clipboard write error: {}", e))?;
+                    sleep(Duration::from_millis(35));
+                    Ok(())
+                },
+                simulate_ctrl_v,
+            )
         }
     }
+}
+
+pub fn insert_text_with_clipboard_and_paste<C, P>(
+    text: &str,
+    mut set_clipboard: C,
+    mut simulate_paste: P,
+) -> InsertionResult
+where
+    C: FnMut(&str) -> Result<(), String>,
+    P: FnMut() -> Result<(), String>,
+{
+    if let Err(e) = set_clipboard(text) {
+        return InsertionResult {
+            status: InsertionStatus::Failed,
+            message: Some(e),
+            method_used: "clipboard_error".to_string(),
+        };
+    }
+
+    if let Err(e) = simulate_paste() {
+        return InsertionResult {
+            status: InsertionStatus::Failed,
+            message: Some(format!("Keystroke simulation error: {}", e)),
+            method_used: "keystroke_simulate".to_string(),
+        };
+    }
+
+    InsertionResult {
+        status: InsertionStatus::InsertedUnconfirmed,
+        message: Some("Pasted into active application.".to_string()),
+        method_used: "simulated_paste".to_string(),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn simulate_ctrl_v() -> Result<(), String> {
+    use rdev::{simulate, EventType, Key};
+    sleep(Duration::from_millis(50));
+    simulate(&EventType::KeyPress(Key::ControlLeft))
+        .map_err(|e| format!("Ctrl press failed: {:?}", e))?;
+    simulate(&EventType::KeyPress(Key::KeyV))
+        .map_err(|e| format!("V press failed: {:?}", e))?;
+    sleep(Duration::from_millis(20));
+    simulate(&EventType::KeyRelease(Key::KeyV))
+        .map_err(|e| format!("V release failed: {:?}", e))?;
+    simulate(&EventType::KeyRelease(Key::ControlLeft))
+        .map_err(|e| format!("Ctrl release failed: {:?}", e))?;
+    Ok(())
 }
 
 pub fn insert_text_safely(text: &str, snapshot: &DestinationAnchor) -> InsertionResult {
@@ -1220,10 +1276,37 @@ pub fn escape_applescript_string(s: &str) -> String {
 
 #[cfg(test)]
 mod applescript_tests {
-    use super::escape_applescript_string;
+    use super::{escape_applescript_string, insert_text_with_clipboard_and_paste, InsertionStatus};
 
     #[test]
     fn escapes_quotes_and_backslashes_for_applescript() {
         assert_eq!(escape_applescript_string(r#"Foo "Bar"\Baz"#), r#"Foo \"Bar\"\\Baz"#);
+    }
+
+    #[test]
+    fn cross_platform_paste_reports_failure_when_keystroke_fails() {
+        let res = insert_text_with_clipboard_and_paste(
+            "hello world",
+            |_| Ok(()),
+            || Err("simulated keystroke failure".to_string()),
+        );
+        assert_eq!(res.status, InsertionStatus::Failed);
+        assert_eq!(res.method_used, "keystroke_simulate");
+    }
+
+    #[test]
+    fn cross_platform_paste_succeeds_when_clipboard_and_keystroke_succeed() {
+        let mut copied = String::new();
+        let res = insert_text_with_clipboard_and_paste(
+            "hello world",
+            |t| {
+                copied = t.to_string();
+                Ok(())
+            },
+            || Ok(()),
+        );
+        assert_eq!(copied, "hello world");
+        assert_eq!(res.status, InsertionStatus::InsertedUnconfirmed);
+        assert_eq!(res.method_used, "simulated_paste");
     }
 }

@@ -3514,6 +3514,37 @@ pub fn export_meeting_notes_cmd(
 
 
 
+pub(crate) fn decode_wav_file_directly(path: &std::path::Path) -> Option<Vec<f32>> {
+    if path.extension().and_then(|e| e.to_str()).map(|s| s.eq_ignore_ascii_case("wav")) != Some(true) {
+        return None;
+    }
+    let reader = hound::WavReader::open(path).ok()?;
+    let spec = reader.spec();
+    let channels = spec.channels.max(1) as usize;
+    let raw: Vec<f32> = match spec.sample_format {
+        hound::SampleFormat::Float => reader.into_samples::<f32>().filter_map(|s| s.ok()).collect(),
+        hound::SampleFormat::Int => {
+            let max_val = ((1i64 << (spec.bits_per_sample.saturating_sub(1).min(30))) as f32).max(1.0);
+            reader.into_samples::<i32>().filter_map(|s| s.ok()).map(|s| s as f32 / max_val).collect()
+        }
+    };
+    if raw.is_empty() {
+        return None;
+    }
+    let mono: Vec<f32> = if channels == 1 {
+        raw
+    } else {
+        raw.chunks_exact(channels)
+            .map(|frame| frame.iter().sum::<f32>() / channels as f32)
+            .collect()
+    };
+    if spec.sample_rate == 16000 {
+        Some(mono)
+    } else {
+        Some(crate::audio_service::linear_resample(&mono, spec.sample_rate, 16000))
+    }
+}
+
 #[tauri::command]
 pub fn transcribe_audio_file_cmd(
     state: State<'_, AppState>,
@@ -3523,50 +3554,56 @@ pub fn transcribe_audio_file_cmd(
     if !input.exists() {
         return Err(format!("File not found: {}", file_path));
     }
-    let tmp_wav = std::env::temp_dir().join(format!(
-        "voxquest_file_{}.wav",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis())
-            .unwrap_or(0)
-    ));
 
-    let af_status = std::process::Command::new("afconvert")
-        .args([
-            "-f", "WAVE",
-            "-d", "LEI16@16000",
-            "-c", "1",
-            &file_path,
-            &tmp_wav.to_string_lossy(),
-        ])
-        .status();
+    let samples: Vec<f32> = if let Some(direct) = decode_wav_file_directly(&input) {
+        direct
+    } else {
+        let tmp_wav = std::env::temp_dir().join(format!(
+            "voxquest_file_{}.wav",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0)
+        ));
 
-    let converted = match af_status {
-        Ok(s) if s.success() && tmp_wav.exists() => true,
-        _ => {
-            let ff_status = std::process::Command::new("ffmpeg")
-                .args([
-                    "-y", "-i", &file_path,
-                    "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
-                    &tmp_wav.to_string_lossy(),
-                ])
-                .status();
-            matches!(ff_status, Ok(s) if s.success() && tmp_wav.exists())
+        let af_status = std::process::Command::new("afconvert")
+            .args([
+                "-f", "WAVE",
+                "-d", "LEI16@16000",
+                "-c", "1",
+                &file_path,
+                &tmp_wav.to_string_lossy(),
+            ])
+            .status();
+
+        let converted = match af_status {
+            Ok(s) if s.success() && tmp_wav.exists() => true,
+            _ => {
+                let ff_status = std::process::Command::new("ffmpeg")
+                    .args([
+                        "-y", "-i", &file_path,
+                        "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+                        &tmp_wav.to_string_lossy(),
+                    ])
+                    .status();
+                matches!(ff_status, Ok(s) if s.success() && tmp_wav.exists())
+            }
+        };
+
+        if !converted {
+            return Err("Could not decode audio/video file. Supported formats: .wav, .mp3, .m4a, .aac (or .mp4 with ffmpeg).".to_string());
         }
+
+        let reader = hound::WavReader::open(&tmp_wav)
+            .map_err(|e| format!("Failed to open converted WAV: {}", e))?;
+        let s: Vec<f32> = reader
+            .into_samples::<i16>()
+            .filter_map(|s| s.ok())
+            .map(|s| s as f32 / 32768.0)
+            .collect();
+        let _ = std::fs::remove_file(&tmp_wav);
+        s
     };
-
-    if !converted {
-        return Err("Could not decode audio/video file. Supported formats: .wav, .mp3, .m4a, .aac (or .mp4 with ffmpeg).".to_string());
-    }
-
-    let reader = hound::WavReader::open(&tmp_wav)
-        .map_err(|e| format!("Failed to open converted WAV: {}", e))?;
-    let samples: Vec<f32> = reader
-        .into_samples::<i16>()
-        .filter_map(|s| s.ok())
-        .map(|s| s as f32 / 32768.0)
-        .collect();
-    let _ = std::fs::remove_file(&tmp_wav);
 
     if samples.is_empty() {
         return Err("Audio file contains no samples.".to_string());
@@ -3967,5 +4004,28 @@ mod lock_safety_tests {
         assert!(m.is_poisoned());
         let guard = lock_or_recover(&m);
         assert_eq!(*guard, 99);
+    }
+
+    #[test]
+    fn test_decode_wav_file_directly_handles_16khz_mono_pcm() {
+        let tmp = std::env::temp_dir().join(format!("voxquest_wav_direct_{}.wav", std::process::id()));
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 16000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        {
+            let mut writer = hound::WavWriter::create(&tmp, spec).unwrap();
+            for i in 0..1600 {
+                let sample = ((i as f32 * 0.05).sin() * 10000.0) as i16;
+                writer.write_sample(sample).unwrap();
+            }
+            writer.finalize().unwrap();
+        }
+
+        let decoded = super::decode_wav_file_directly(&tmp).expect("Should decode 16kHz mono WAV directly");
+        assert_eq!(decoded.len(), 1600);
+        let _ = std::fs::remove_file(&tmp);
     }
 }

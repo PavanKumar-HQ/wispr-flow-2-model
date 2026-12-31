@@ -330,49 +330,49 @@ pub fn launch_app_or_url_cmd(target: String) -> Result<String, String> {
     }
     let lower = target.trim().to_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
-        let _ = std::process::Command::new("open").arg(&target).spawn();
+        crate::action_engine::safe_spawn_open(&[&target]);
         return Ok(format!("Opened {}", target));
     }
     if lower.contains(".com") || lower.contains(".org") || lower.contains(".net") || lower.contains(".io") || lower.contains(".app") || lower.contains(".dev") {
         let url = format!("https://{}", target.trim());
-        let _ = std::process::Command::new("open").arg(&url).spawn();
+        crate::action_engine::safe_spawn_open(&[&url]);
         return Ok(format!("Opened {}", url));
     }
     match lower.as_str() {
         "youtube" => {
-            let _ = std::process::Command::new("open").arg("https://www.youtube.com").spawn();
+            crate::action_engine::safe_spawn_open(&["https://www.youtube.com"]);
             Ok("Opened YouTube".to_string())
         }
         "whatsapp" => {
-            let _ = std::process::Command::new("open").arg("-a").arg("WhatsApp").spawn();
+            crate::action_engine::safe_spawn_open(&["-a", "WhatsApp"]);
             Ok("Opened WhatsApp".to_string())
         }
         "brave" | "brave browser" => {
-            let _ = std::process::Command::new("open").arg("-a").arg("Brave Browser").spawn();
+            crate::action_engine::safe_spawn_open(&["-a", "Brave Browser"]);
             Ok("Opened Brave".to_string())
         }
         "safari" => {
-            let _ = std::process::Command::new("open").arg("-a").arg("Safari").spawn();
+            crate::action_engine::safe_spawn_open(&["-a", "Safari"]);
             Ok("Opened Safari".to_string())
         }
         "pgadmin" | "pg admin" | "pgadmin 4" => {
-            let _ = std::process::Command::new("open").arg("-a").arg("pgAdmin 4").spawn();
+            crate::action_engine::safe_spawn_open(&["-a", "pgAdmin 4"]);
             Ok("Opened pgAdmin 4".to_string())
         }
         "antigravity" => {
-            let _ = std::process::Command::new("open").arg("-a").arg("Antigravity").spawn();
+            crate::action_engine::safe_spawn_open(&["-a", "Antigravity"]);
             Ok("Opened Antigravity".to_string())
         }
         "terminal" => {
-            let _ = std::process::Command::new("open").arg("-a").arg("Terminal").spawn();
+            crate::action_engine::safe_spawn_open(&["-a", "Terminal"]);
             Ok("Opened Terminal".to_string())
         }
         "vscode" | "code" | "vs code" => {
-            let _ = std::process::Command::new("open").arg("-a").arg("Visual Studio Code").spawn();
+            crate::action_engine::safe_spawn_open(&["-a", "Visual Studio Code"]);
             Ok("Opened Visual Studio Code".to_string())
         }
         other => {
-            let _ = std::process::Command::new("open").arg("-a").arg(other).spawn();
+            crate::action_engine::safe_spawn_open(&["-a", other]);
             Ok(format!("Opened {}", other))
         }
     }

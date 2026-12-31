@@ -13,6 +13,72 @@ pub trait SecretStore {
     fn delete_secret(&self, key: &str) -> Result<(), String>;
 }
 
+pub struct FileSecretStore {
+    path: PathBuf,
+}
+
+impl FileSecretStore {
+    pub fn new(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    pub fn default_path() -> PathBuf {
+        let mut p = data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+        p.push("voxquest");
+        p.push(".secrets.json");
+        p
+    }
+
+    fn read_map(&self) -> Result<std::collections::HashMap<String, String>, String> {
+        if !self.path.exists() {
+            return Ok(std::collections::HashMap::new());
+        }
+        let raw = fs::read_to_string(&self.path)
+            .map_err(|e| format!("Failed to read secret store: {}", e))?;
+        if raw.trim().is_empty() {
+            return Ok(std::collections::HashMap::new());
+        }
+        serde_json::from_str(&raw).map_err(|e| format!("Failed to parse secret store: {}", e))
+    }
+
+    fn write_map(&self, map: &std::collections::HashMap<String, String>) -> Result<(), String> {
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create secret store dir: {}", e))?;
+        }
+        let json = serde_json::to_string_pretty(map)
+            .map_err(|e| format!("Failed to serialize secret store: {}", e))?;
+        fs::write(&self.path, json).map_err(|e| format!("Failed to write secret store: {}", e))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&self.path, fs::Permissions::from_mode(0o600));
+        }
+        Ok(())
+    }
+}
+
+impl SecretStore for FileSecretStore {
+    fn get_secret(&self, key: &str) -> Result<Option<String>, String> {
+        let map = self.read_map()?;
+        Ok(map.get(key).filter(|v| !v.is_empty()).cloned())
+    }
+
+    fn set_secret(&self, key: &str, value: &str) -> Result<(), String> {
+        let mut map = self.read_map()?;
+        map.insert(key.to_string(), value.to_string());
+        self.write_map(&map)
+    }
+
+    fn delete_secret(&self, key: &str) -> Result<(), String> {
+        let mut map = self.read_map()?;
+        if map.remove(key).is_some() {
+            self.write_map(&map)?;
+        }
+        Ok(())
+    }
+}
+
 pub struct KeychainSecretStore;
 
 impl SecretStore for KeychainSecretStore {
@@ -41,8 +107,8 @@ impl SecretStore for KeychainSecretStore {
     }
 
     #[cfg(not(target_os = "macos"))]
-    fn get_secret(&self, _key: &str) -> Result<Option<String>, String> {
-        Err("OS credential store not implemented for this platform".to_string())
+    fn get_secret(&self, key: &str) -> Result<Option<String>, String> {
+        FileSecretStore::new(FileSecretStore::default_path()).get_secret(key)
     }
 
     #[cfg(target_os = "macos")]
@@ -60,8 +126,8 @@ impl SecretStore for KeychainSecretStore {
     }
 
     #[cfg(not(target_os = "macos"))]
-    fn set_secret(&self, _key: &str, _value: &str) -> Result<(), String> {
-        Err("OS credential store not implemented for this platform".to_string())
+    fn set_secret(&self, key: &str, value: &str) -> Result<(), String> {
+        FileSecretStore::new(FileSecretStore::default_path()).set_secret(key, value)
     }
 
     #[cfg(target_os = "macos")]
@@ -83,8 +149,8 @@ impl SecretStore for KeychainSecretStore {
     }
 
     #[cfg(not(target_os = "macos"))]
-    fn delete_secret(&self, _key: &str) -> Result<(), String> {
-        Err("OS credential store not implemented for this platform".to_string())
+    fn delete_secret(&self, key: &str) -> Result<(), String> {
+        FileSecretStore::new(FileSecretStore::default_path()).delete_secret(key)
     }
 }
 
@@ -430,5 +496,26 @@ mod tests {
         assert_eq!(store.get_secret("cloud_api_key").unwrap(), None);
 
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_file_secret_store_roundtrip_and_delete() {
+        let mut p = std::env::temp_dir();
+        p.push(format!("voxquest_secrets_test_{}.json", std::process::id()));
+        let _ = fs::remove_file(&p);
+
+        let store = FileSecretStore::new(p.clone());
+        assert_eq!(store.get_secret("cloud_api_key").unwrap(), None);
+
+        store.set_secret("cloud_api_key", "sk-cross-os-999").unwrap();
+        assert_eq!(
+            store.get_secret("cloud_api_key").unwrap().as_deref(),
+            Some("sk-cross-os-999")
+        );
+
+        store.delete_secret("cloud_api_key").unwrap();
+        assert_eq!(store.get_secret("cloud_api_key").unwrap(), None);
+
+        let _ = fs::remove_file(&p);
     }
 }
