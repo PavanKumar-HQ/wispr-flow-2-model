@@ -50,9 +50,9 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     directDownloadUrl: GITHUB_RELEASES_LATEST,
     checksum: 'GitHub Releases • macOS arm64',
     instructions: [
-      'Download the aarch64 .dmg installer from the GitHub Releases page.',
-      'Open the .dmg and drag VoxQuest to your Applications folder.',
-      'Open VoxQuest and grant Accessibility & Microphone permissions when prompted.',
+      'Download the aarch64 .dmg installer and drag VoxQuest to Applications.',
+      'If macOS says "Not Opened", click Done → System Settings → Privacy & Security → Open Anyway (or run: xattr -cr /Applications/VoxQuest.app).',
+      'Grant Accessibility & Microphone permissions when prompted.',
       'Press shortcut or click the floating pill to dictate anywhere!'
     ],
   },
@@ -68,9 +68,9 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     directDownloadUrl: GITHUB_RELEASES_LATEST,
     checksum: 'GitHub Releases • macOS x64',
     instructions: [
-      'Download the x64 .dmg installer from the GitHub Releases page.',
-      'Open the .dmg and drag VoxQuest to your Applications folder.',
-      'Open VoxQuest and grant Accessibility & Microphone permissions.',
+      'Download the x64 .dmg installer and drag VoxQuest to Applications.',
+      'If macOS says "Not Opened", click Done → System Settings → Privacy & Security → Open Anyway (or run: xattr -cr /Applications/VoxQuest.app).',
+      'Grant Accessibility & Microphone permissions when prompted.',
       'Press shortcut or click the floating pill to dictate anywhere!'
     ],
   },
