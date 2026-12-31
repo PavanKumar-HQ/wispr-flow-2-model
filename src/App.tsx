@@ -708,11 +708,20 @@ export default function App() {
         // Offline or updater unavailable
       }
     };
-    const timer = setTimeout(runUpdateCheck, 1500);
+    const timer = setTimeout(runUpdateCheck, 300);
     const interval = setInterval(runUpdateCheck, 15 * 60 * 1000);
+    let lastFocusCheck = Date.now();
+    const onFocus = () => {
+      if (Date.now() - lastFocusCheck > 2 * 60 * 1000) {
+        lastFocusCheck = Date.now();
+        runUpdateCheck();
+      }
+    };
+    window.addEventListener('focus', onFocus);
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
     };
   }, [isOverlayWindow]);
 
