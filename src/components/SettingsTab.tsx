@@ -67,10 +67,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     try {
       const res = await checkForAppUpdates((progress) => setUpdateMsg(progress));
       setUpdateStatus(res);
-      if (!res.available && !res.downloaded) {
-        setUpdateMsg('You are on the latest version of VoxQuest.');
-      } else if (res.downloaded) {
+      if (res.downloaded) {
         setUpdateMsg(`VoxQuest v${res.version} has been downloaded and verified!`);
+      } else if (res.available) {
+        setUpdateMsg(
+          res.error
+            ? `Update v${res.version} is available, but auto-install failed: ${res.error}`
+            : `VoxQuest v${res.version} is available.`
+        );
+      } else if (res.error) {
+        setUpdateMsg(`Update check failed: ${res.error}`);
+      } else {
+        setUpdateMsg('You are on the latest version of VoxQuest.');
       }
     } catch (err) {
       setUpdateMsg(`Update check error: ${err}`);
