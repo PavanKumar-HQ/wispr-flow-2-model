@@ -1287,14 +1287,18 @@ export default function App() {
                     </button>
                   ) : (
                     <>
-                      <a
-                        href="https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases/latest"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3.5 py-2 rounded-xl border border-charcoal/20 dark:border-white/20 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 transition-all"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(
+                            'curl -fsSL https://raw.githubusercontent.com/PavanKumar-HQ/wispr-flow-2-model/main/install.sh | bash'
+                          );
+                          setUpdateProgress('Update command copied! Paste and run it in Terminal.');
+                        }}
+                        className="px-3.5 py-2 rounded-xl border border-charcoal/20 dark:border-white/20 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 transition-all cursor-pointer"
                       >
-                        Download Latest
-                      </a>
+                        Copy Update Command
+                      </button>
                       <button
                         type="button"
                         onClick={async () => {
