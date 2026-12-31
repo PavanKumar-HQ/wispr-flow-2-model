@@ -1,9 +1,11 @@
 <resources>
-    <style name="Theme.VoxQuest" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#0D6E67</item>
+    <style name="Theme.VoxQuest" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#07514C</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">#DDA44D</item>
-        <item name="android:statusBarColor">#071A19</item>
-        <item name="android:navigationBarColor">#071A19</item>
+        <item name="colorSecondary">#DA6C4C</item>
+        <item name="android:windowBackground">#DFDFD4</item>
+        <item name="android:statusBarColor">#DFDFD4</item>
+        <item name="android:navigationBarColor">#DFDFD4</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

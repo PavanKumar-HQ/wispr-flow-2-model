@@ -4,12 +4,21 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#0D6E67"
+        android:fillColor="#07514C"
         android:pathData="M0,0h108v108h-108z" />
+    <!-- Outer Warm Linen Capsule Ring -->
     <path
-        android:fillColor="#34A89E"
-        android:pathData="M54,28c-6.63,0 -12,5.37 -12,12v16c0,6.63 5.37,12 12,12s12,-5.37 12,-12V40C66,33.37 60.63,28 54,28z" />
+        android:fillColor="#DFDFD4"
+        android:pathData="M54,22c17.67,0 32,14.33 32,32s-14.33,32 -32,32S22,71.67 22,54S36.33,22 54,22z" />
+    <!-- Inner Dark Teal Core -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M72,56c0,9.94 -8.06,18 -18,18s-18,-8.06 -18,-18h-5c0,11.67 8.63,21.28 19.8,22.76V86h6.4v-7.24C68.37,77.28 77,67.67 77,56H72z" />
+        android:fillColor="#07514C"
+        android:pathData="M54,27c14.91,0 27,12.09 27,27S68.91,81 54,81S27,68.91 27,54S39.09,27 54,27z" />
+    <!-- VoxQuest Acoustic Waveform Bars (Warm Linen + Terracotta Center) -->
+    <path
+        android:fillColor="#DFDFD4"
+        android:pathData="M37,48h4v12h-4zM45,41h4v26h-4zM60,41h4v26h-4zM68,48h4v12h-4z" />
+    <path
+        android:fillColor="#DA6C4C"
+        android:pathData="M52,35h4.5v38H52z" />
 </vector>

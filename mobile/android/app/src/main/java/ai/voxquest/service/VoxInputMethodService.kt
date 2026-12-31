@@ -1,6 +1,8 @@
 package ai.voxquest.service
 
+import ai.voxquest.data.EnhancementMode
 import ai.voxquest.data.VoxLocalStore
+import ai.voxquest.data.VoxTranscriptFormatter
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -21,8 +23,19 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import java.util.Locale
 
 class VoxInputMethodService : InputMethodService() {
+
+    companion object {
+        private const val BG_LINEN = "#DFDFD4"
+        private const val KEY_LINEN = "#EAEAE2"
+        private const val DARK_TEAL = "#07514C"
+        private const val TERRACOTTA = "#DA6C4C"
+        private const val CHARCOAL = "#212121"
+        private const val MUTED_TEXT = "#5A6562"
+        private const val BORDER_SOFT = "#C5C5B8"
+    }
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
@@ -41,19 +54,20 @@ class VoxInputMethodService : InputMethodService() {
     override fun onCreateInputView(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#071A19"))
-            setPadding(dp(14), dp(14), dp(14), dp(18))
+            setBackgroundColor(Color.parseColor(BG_LINEN))
+            setPadding(dp(14), dp(12), dp(14), dp(18))
         }
 
         statusView = TextView(this).apply {
             text = "VoxQuest Voice Keyboard"
-            textSize = 13f
-            setTextColor(Color.parseColor("#94C5BF"))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(MUTED_TEXT))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(10))
         }
 
-        micButton = makeKeyButton("Tap to Dictate", "#0D6E67") {
+        micButton = makeKeyButton("Tap to Dictate", DARK_TEAL, Color.WHITE) {
             toggleDictation()
         }
 
@@ -62,32 +76,30 @@ class VoxInputMethodService : InputMethodService() {
             setPadding(0, dp(10), 0, 0)
         }
 
-        val spaceBtn = makeKeyButton("Space", "#134E4A") {
+        val spaceBtn = makeKeyButton("Space", KEY_LINEN, Color.parseColor(CHARCOAL)) {
             currentInputConnection?.commitText(" ", 1)
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(0, 0, dp(4), 0)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f).apply {
+                setMargins(0, 0, dp(6), 0)
             }
         }
 
-        val backBtn = makeKeyButton("Backspace", "#1E293B") {
+        val backBtn = makeKeyButton("Backspace", KEY_LINEN, Color.parseColor(CHARCOAL)) {
             currentInputConnection?.deleteSurroundingText(1, 0)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(4), 0, dp(4), 0)
+                setMargins(0, 0, dp(6), 0)
             }
         }
 
-        val enterBtn = makeKeyButton("Enter", "#1E293B") {
+        val enterBtn = makeKeyButton("Enter", DARK_TEAL, Color.WHITE) {
             currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
             currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(4), 0, 0, 0)
-            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
-        val switchBtn = makeKeyButton("Switch Keyboard", "#0F172A") {
+        val switchBtn = makeKeyButton("Switch Keyboard", KEY_LINEN, Color.parseColor(MUTED_TEXT)) {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }.apply {
@@ -119,11 +131,20 @@ class VoxInputMethodService : InputMethodService() {
         super.onStartInputView(info, restarting)
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
-            statusView?.text = "Grant Microphone permission in VoxQuest app first"
-            micButton?.text = "Open VoxQuest to Grant Mic"
+            statusView?.text = "Grant Microphone in VoxQuest app first"
+            micButton?.text = "Open VoxQuest to Allow Mic"
         } else if (!isListening) {
             statusView?.text = "VoxQuest Voice Keyboard"
-            micButton?.text = "Tap to Dictate"
+            setMicButtonAppearance(false)
+        }
+    }
+
+    private fun setMicButtonAppearance(listening: Boolean) {
+        val bg = if (listening) TERRACOTTA else DARK_TEAL
+        micButton?.text = if (listening) "Listening… Tap to Stop" else "Tap to Dictate"
+        micButton?.background = GradientDrawable().apply {
+            setColor(Color.parseColor(bg))
+            cornerRadius = dp(24).toFloat()
         }
     }
 
@@ -140,7 +161,7 @@ class VoxInputMethodService : InputMethodService() {
         if (isListening) {
             speechRecognizer?.stopListening()
             isListening = false
-            micButton?.text = "Tap to Dictate"
+            setMicButtonAppearance(false)
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
@@ -152,32 +173,33 @@ class VoxInputMethodService : InputMethodService() {
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    statusView?.text = "Listening..."
+                    statusView?.text = "Listening…"
                 }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {
-                    statusView?.text = "Transcribing..."
+                    statusView?.text = "Formatting…"
                 }
                 override fun onError(error: Int) {
                     isListening = false
-                    micButton?.text = "Tap to Dictate"
+                    setMicButtonAppearance(false)
                     statusView?.text = when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH -> "No speech detected — tap to retry"
                         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Timed out — tap to retry"
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Grant Microphone permission in VoxQuest"
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Grant Microphone in VoxQuest"
                         else -> "Speech error ($error) — tap to retry"
                     }
                 }
                 override fun onResults(results: Bundle?) {
                     isListening = false
-                    micButton?.text = "Tap to Dictate"
+                    setMicButtonAppearance(false)
                     statusView?.text = "VoxQuest Voice Keyboard"
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                    if (!text.isNullOrBlank()) {
-                        currentInputConnection?.commitText("$text ", 1)
-                        store.saveTranscript(text, "keyboard")
+                    val raw = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!raw.isNullOrBlank()) {
+                        val formatted = VoxTranscriptFormatter.format(raw, EnhancementMode.NATURAL)
+                        currentInputConnection?.commitText("$formatted ", 1)
+                        store.saveTranscript(formatted, "keyboard")
                     }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
@@ -187,9 +209,13 @@ class VoxInputMethodService : InputMethodService() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                putExtra("android.speech.extra.ENABLE_FORMATTING", "quality")
+            }
         }
         isListening = true
-        micButton?.text = "Stop Listening"
+        setMicButtonAppearance(true)
         speechRecognizer?.startListening(intent)
     }
 
@@ -197,7 +223,7 @@ class VoxInputMethodService : InputMethodService() {
         isListening = false
         speechRecognizer?.destroy()
         speechRecognizer = null
-        micButton?.text = "Tap to Dictate"
+        setMicButtonAppearance(false)
         statusView?.text = "VoxQuest Voice Keyboard"
     }
 
@@ -206,17 +232,18 @@ class VoxInputMethodService : InputMethodService() {
         super.onDestroy()
     }
 
-    private fun makeKeyButton(label: String, hexColor: String, onClick: () -> Unit): Button {
+    private fun makeKeyButton(label: String, hexColor: String, textColor: Int, onClick: () -> Unit): Button {
         return Button(this).apply {
             text = label
             isAllCaps = false
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(textColor)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(hexColor))
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), Color.parseColor(BORDER_SOFT))
             }
             setOnClickListener { onClick() }
         }

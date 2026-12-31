@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Audio recording permission for on-device dictation -->
+    <!-- Single standard runtime permission for voice dictation -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Floating Pill overlay & foreground microphone service permissions -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
         <intent>
@@ -33,7 +28,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Custom Voice IME (Input Method Editor) Keyboard: types into any app without Accessibility -->
+        <!-- Custom Voice IME Keyboard: types into any app without Accessibility or Overlay permissions -->
         <service
             android:name=".service.VoxInputMethodService"
             android:label="@string/ime_name"
@@ -46,12 +41,6 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
-
-        <!-- Floating Dictation Pill Overlay Service -->
-        <service
-            android:name=".service.FloatingPillService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
 
     </application>
 </manifest>

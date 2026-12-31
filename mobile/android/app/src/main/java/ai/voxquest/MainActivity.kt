@@ -1,7 +1,8 @@
 package ai.voxquest
 
+import ai.voxquest.data.EnhancementMode
 import ai.voxquest.data.VoxLocalStore
-import ai.voxquest.service.FloatingPillService
+import ai.voxquest.data.VoxTranscriptFormatter
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -11,8 +12,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -23,10 +22,12 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -38,18 +39,33 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        private const val BG_LINEN = "#DFDFD4"
+        private const val CARD_LINEN = "#EAEAE2"
+        private const val CARD_INNER = "#F3F3EC"
+        private const val DARK_TEAL = "#07514C"
+        private const val TERRACOTTA = "#DA6C4C"
+        private const val CHARCOAL = "#212121"
+        private const val MUTED_TEXT = "#5A6562"
+        private const val BORDER_SOFT = "#C5C5B8"
+    }
+
     private lateinit var store: VoxLocalStore
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
+    private var isTranscribing = false
+    private var currentMode = EnhancementMode.NATURAL
+    private var lastRawTranscript = ""
 
-    private lateinit var rootScroll: ScrollView
     private lateinit var greetingText: TextView
-    private lateinit var statusText: TextView
+    private lateinit var micStatusPill: TextView
     private lateinit var transcriptBox: TextView
-    private lateinit var dictateBtn: Button
-    private lateinit var pillBtn: Button
-    private lateinit var historySummaryText: TextView
-    private lateinit var backupStatusText: TextView
+    private lateinit var modeChip: TextView
+    private lateinit var pillContainer: LinearLayout
+    private lateinit var pillDot: View
+    private lateinit var pillLabel: TextView
+    private lateinit var historyContainer: LinearLayout
+    private lateinit var backupFooterText: TextView
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -61,7 +77,7 @@ class MainActivity : AppCompatActivity() {
         if (!store.hasCompletedOnboarding()) {
             showFirstRunOnboarding()
         } else {
-            showMainCompanion()
+            showMainWorkspace()
         }
     }
 
@@ -69,67 +85,79 @@ class MainActivity : AppCompatActivity() {
         val wrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#071A19"))
+            setBackgroundColor(Color.parseColor(BG_LINEN))
             setPadding(dp(24), dp(32), dp(24), dp(32))
             alpha = 0f
-            scaleX = 0.94f
-            scaleY = 0.94f
+            scaleX = 0.96f
+            scaleY = 0.96f
         }
 
         val badge = TextView(this).apply {
             text = "VoxQuest"
             textSize = 32f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#34A89E"))
+            setTextColor(Color.parseColor(DARK_TEAL))
             gravity = Gravity.CENTER
         }
 
         val tagline = TextView(this).apply {
-            text = "Offline-first voice dictation & floating companion"
+            text = "Sovereign offline voice typing & workspace"
             textSize = 14f
-            setTextColor(Color.parseColor("#94C5BF"))
+            setTextColor(Color.parseColor(MUTED_TEXT))
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(28))
+            setPadding(0, dp(6), 0, dp(28))
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(22))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(CARD_LINEN))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1).coerceAtLeast(2), Color.parseColor(DARK_TEAL))
+            }
         }
 
         val prompt = TextView(this).apply {
-            text = "What should VoxQuest call you?"
-            textSize = 16f
+            text = "Your name"
+            textSize = 14f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#F5F2EB"))
-            setPadding(0, 0, 0, dp(10))
+            setTextColor(Color.parseColor(CHARCOAL))
+            setPadding(0, 0, 0, dp(8))
         }
 
         val nameInput = EditText(this).apply {
             hint = "Enter your name"
-            setHintTextColor(Color.parseColor("#64748B"))
-            setTextColor(Color.parseColor("#F5F2EB"))
-            textSize = 16f
+            setHintTextColor(Color.parseColor(MUTED_TEXT))
+            setTextColor(Color.parseColor(CHARCOAL))
+            textSize = 15f
             setSingleLine(true)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0C2826"))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1).coerceAtLeast(2), Color.parseColor("#1D4E4A"))
+                setColor(Color.parseColor(CARD_INNER))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1).coerceAtLeast(2), Color.parseColor(BORDER_SOFT))
             }
         }
 
-        val continueBtn = makeButton("Continue to VoxQuest", "#0D6E67") {
+        val continueBtn = makeSolidButton("Continue to VoxQuest", DARK_TEAL, Color.WHITE) {
             val entered = nameInput.text?.toString()?.trim().orEmpty()
             if (entered.isEmpty()) {
                 Toast.makeText(this, "Please enter your name", Toast.LENGTH_SHORT).show()
-                return@makeButton
+                return@makeSolidButton
             }
             store.setUserName(entered)
-            showMainCompanion()
+            showMainWorkspace()
         }
+
+        card.addView(prompt)
+        card.addView(nameInput)
+        card.addView(spacerDp(14))
+        card.addView(continueBtn)
 
         wrapper.addView(badge)
         wrapper.addView(tagline)
-        wrapper.addView(prompt)
-        wrapper.addView(nameInput)
-        wrapper.addView(spacerDp(18))
-        wrapper.addView(continueBtn)
+        wrapper.addView(card)
 
         setContentView(wrapper)
         ViewCompat.setOnApplyWindowInsetsListener(wrapper) { view, insets ->
@@ -147,164 +175,255 @@ class MainActivity : AppCompatActivity() {
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(420L)
+            .setDuration(350L)
             .start()
     }
 
-    private fun showMainCompanion() {
-        rootScroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#071A19"))
+    private fun showMainWorkspace() {
+        val rootFrame = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor(BG_LINEN))
+        }
+
+        val scroll = ScrollView(this).apply {
             isFillViewport = true
         }
 
-        val container = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(28))
+            setPadding(dp(18), dp(18), dp(18), dp(110))
+        }
+
+        // 1. Top Header Bar (matches desktop top bar)
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
         greetingText = TextView(this).apply {
-            text = "Welcome back, ${store.getUserName()}"
-            textSize = 24f
+            text = "VoxQuest"
+            textSize = 22f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#F5F2EB"))
+            setTextColor(Color.parseColor(CHARCOAL))
         }
 
-        val subtitle = TextView(this).apply {
-            text = "VoxQuest Mobile • Local storage & auto-backup active"
-            textSize = 13f
-            setTextColor(Color.parseColor("#94C5BF"))
-            setPadding(0, dp(4), 0, dp(16))
+        val userSub = TextView(this).apply {
+            text = "${store.getUserName()} • On-Device Workspace"
+            textSize = 12f
+            setTextColor(Color.parseColor(MUTED_TEXT))
         }
 
-        statusText = TextView(this).apply {
-            text = "Ready to dictate"
-            textSize = 13f
-            setTextColor(Color.parseColor("#34A89E"))
-            setPadding(0, 0, 0, dp(10))
-        }
+        titleCol.addView(greetingText)
+        titleCol.addView(userSub)
 
-        transcriptBox = TextView(this).apply {
-            text = store.getTranscripts().firstOrNull()?.text
-                ?: "Tap 'Dictate Now' to speak, or summon the Floating Pill to dictate over any app."
-            textSize = 15f
-            setTextColor(Color.parseColor("#F5F2EB"))
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0C2826"))
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1).coerceAtLeast(2), Color.parseColor("#1D4E4A"))
+        micStatusPill = TextView(this).apply {
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            setOnClickListener {
+                ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
             }
         }
 
-        dictateBtn = makeButton("Dictate Now", "#0D6E67") {
-            toggleDictation()
+        val keyboardChip = makeHeaderChip("Keyboard") {
+            showKeyboardSetupDialog()
         }
 
-        pillBtn = makeButton("Summon Floating Pill", "#0F766E") {
-            toggleFloatingPill()
+        val exportChip = makeHeaderChip("Export") {
+            exportTranscripts()
         }
 
-        val copyBtn = makeButton("Copy Latest Transcript", "#134E4A") {
+        headerRow.addView(titleCol)
+        headerRow.addView(micStatusPill)
+        headerRow.addView(horizontalSpacerDp(6))
+        headerRow.addView(keyboardChip)
+        headerRow.addView(horizontalSpacerDp(6))
+        headerRow.addView(exportChip)
+
+        // 2. Main Transcript Card (Warm Linen Card with Dark Teal border + inline HUD actions)
+        val transcriptCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(CARD_LINEN))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1).coerceAtLeast(2), Color.parseColor(DARK_TEAL))
+            }
+        }
+
+        val cardTopRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(10))
+        }
+
+        val cardLabel = TextView(this).apply {
+            text = "ACTIVE TRANSCRIPT"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(DARK_TEAL))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        modeChip = makeActionChip("Mode: ${currentMode.label}", DARK_TEAL, Color.WHITE) {
+            currentMode = currentMode.next()
+            modeChip.text = "Mode: ${currentMode.label}"
+            if (lastRawTranscript.isNotBlank()) {
+                val updated = VoxTranscriptFormatter.format(lastRawTranscript, currentMode)
+                transcriptBox.text = updated
+            }
+        }
+
+        cardTopRow.addView(cardLabel)
+        cardTopRow.addView(modeChip)
+
+        transcriptBox = TextView(this).apply {
+            val latest = store.getTranscripts().firstOrNull()?.text
+            text = latest ?: "Tap the VoxQuest pill below to dictate. Capitalization and punctuation are applied automatically."
+            textSize = 16f
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setTextColor(Color.parseColor(CHARCOAL))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            minHeight = dp(110)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(CARD_INNER))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), Color.parseColor(BORDER_SOFT))
+            }
+        }
+
+        // Inline HUD action bar (Restore, Copy, Clear — matches desktop FloatingPill actions)
+        val hudRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(12), 0, 0)
+        }
+
+        val restoreChip = makeActionChip("Raw", CARD_INNER, Color.parseColor(CHARCOAL)) {
+            if (lastRawTranscript.isNotBlank()) {
+                transcriptBox.text = lastRawTranscript
+                Toast.makeText(this, "Restored raw speech", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        val copyChip = makeActionChip("Copy", DARK_TEAL, Color.WHITE) {
             val txt = transcriptBox.text?.toString().orEmpty()
             if (txt.isNotBlank()) {
-                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cb.setPrimaryClip(ClipData.newPlainText("VoxQuest", txt))
+                copyToClipboard(txt)
                 Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show()
             }
         }
 
-        historySummaryText = TextView(this).apply {
-            textSize = 13f
-            setTextColor(Color.parseColor("#CBD5E1"))
+        val clearChip = makeActionChip("Clear", CARD_INNER, Color.parseColor(TERRACOTTA)) {
+            lastRawTranscript = ""
+            transcriptBox.text = "Tap the VoxQuest pill below to dictate."
+        }
+
+        hudRow.addView(restoreChip)
+        hudRow.addView(horizontalSpacerDp(8))
+        hudRow.addView(clearChip)
+        hudRow.addView(horizontalSpacerDp(8))
+        hudRow.addView(copyChip)
+
+        transcriptCard.addView(cardTopRow)
+        transcriptCard.addView(transcriptBox)
+        transcriptCard.addView(hudRow)
+
+        // 3. Recent History Card
+        val historyHeader = TextView(this).apply {
+            text = "RECENT HISTORY"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(MUTED_TEXT))
+            setPadding(dp(4), dp(18), 0, dp(8))
+        }
+
+        historyContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0A2220"))
-                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor(CARD_LINEN))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), Color.parseColor(BORDER_SOFT))
             }
         }
 
-        backupStatusText = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.parseColor("#94C5BF"))
-            setPadding(0, dp(8), 0, dp(8))
+        backupFooterText = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.parseColor(MUTED_TEXT))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
         }
 
-        val backupBtn = makeButton("Backup / Export Transcripts (JSON)", "#1E293B") {
-            val backupFile = store.writeAutoBackup()
-            val payload = store.exportBackupJson()
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/json"
-                putExtra(Intent.EXTRA_SUBJECT, "VoxQuest Local Backup")
-                putExtra(Intent.EXTRA_TEXT, payload)
+        content.addView(headerRow)
+        content.addView(spacerDp(16))
+        content.addView(transcriptCard)
+        content.addView(historyHeader)
+        content.addView(historyContainer)
+        content.addView(backupFooterText)
+
+        scroll.addView(content)
+        rootFrame.addView(scroll)
+
+        // 4. Bottom Floating Capsule Pill (Exact Desktop Locked UI Spec: Warm Linen #DFDFD4, Dark Teal #07514C border, Terracotta #DA6C4C dot)
+        pillContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(13), dp(22), dp(13))
+            elevation = dp(10).toFloat()
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(BG_LINEN))
+                cornerRadius = dp(32).toFloat()
+                setStroke(dp(2), Color.parseColor(DARK_TEAL))
             }
-            refreshStatus()
-            Toast.makeText(
-                this,
-                if (backupFile != null) "Auto-backup saved locally" else "Backup ready to share",
-                Toast.LENGTH_SHORT
-            ).show()
-            startActivity(Intent.createChooser(shareIntent, "Export VoxQuest Backup"))
+            setOnClickListener { toggleDictation() }
         }
 
-        val inviteBtn = makeButton("Invite Friends to VoxQuest", "#1E3A8A") {
-            val inviteIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Try VoxQuest — Offline Voice Dictation")
-                putExtra(
-                    Intent.EXTRA_TEXT,
-                    "Try VoxQuest for fast offline-first voice typing on Android, macOS, Windows, and Linux: https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases"
-                )
+        pillDot = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(11), dp(11)).apply {
+                setMargins(0, 0, dp(10), 0)
             }
-            startActivity(Intent.createChooser(inviteIntent, "Invite via"))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor(DARK_TEAL))
+            }
         }
 
-        val micPermBtn = makeButton("1. Grant Microphone Permission", "#1E293B") {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+        pillLabel = TextView(this).apply {
+            text = "Tap to Dictate"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(CHARCOAL))
         }
 
-        val keyboardBtn = makeButton("2. Enable VoxQuest Voice Keyboard", "#1E293B") {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        pillContainer.addView(pillDot)
+        pillContainer.addView(pillLabel)
+
+        val pillParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply {
+            bottomMargin = dp(20)
         }
+        rootFrame.addView(pillContainer, pillParams)
 
-        val pickKeyboardBtn = makeButton("3. Switch to VoxQuest Keyboard", "#1E293B") {
-            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showInputMethodPicker()
-        }
+        setContentView(rootFrame)
 
-        container.addView(greetingText)
-        container.addView(subtitle)
-        container.addView(statusText)
-        container.addView(transcriptBox)
-        container.addView(spacerDp(14))
-        container.addView(dictateBtn)
-        container.addView(spacerDp(10))
-        container.addView(pillBtn)
-        container.addView(spacerDp(10))
-        container.addView(copyBtn)
-        container.addView(spacerDp(16))
-        container.addView(historySummaryText)
-        container.addView(backupStatusText)
-        container.addView(backupBtn)
-        container.addView(spacerDp(10))
-        container.addView(inviteBtn)
-        container.addView(spacerDp(20))
-        container.addView(micPermBtn)
-        container.addView(spacerDp(10))
-        container.addView(keyboardBtn)
-        container.addView(spacerDp(10))
-        container.addView(pickKeyboardBtn)
-
-        rootScroll.addView(container)
-        setContentView(rootScroll)
-
-        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(
-                dp(20) + sysBars.left,
-                dp(20) + sysBars.top,
-                dp(20) + sysBars.right,
-                dp(24) + sysBars.bottom
+            content.setPadding(
+                dp(18) + sysBars.left,
+                dp(18) + sysBars.top,
+                dp(18) + sysBars.right,
+                dp(110) + sysBars.bottom
             )
+            pillParams.bottomMargin = dp(20) + sysBars.bottom
+            pillContainer.layoutParams = pillParams
             insets
         }
 
@@ -313,67 +432,91 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::statusText.isInitialized) {
+        if (::micStatusPill.isInitialized) {
             refreshStatus()
         }
     }
 
     private fun refreshStatus() {
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val hasOverlay = Settings.canDrawOverlays(this)
-        statusText.text = buildString {
-            append(if (hasMic) "Mic: Ready" else "Mic: Permission needed")
-            append(" • ")
-            append(if (hasOverlay) "Pill: Permitted" else "Pill: Overlay permission needed")
+        micStatusPill.text = if (hasMic) "Mic Ready" else "Allow Mic"
+        micStatusPill.setTextColor(Color.WHITE)
+        micStatusPill.background = GradientDrawable().apply {
+            setColor(Color.parseColor(if (hasMic) DARK_TEAL else TERRACOTTA))
+            cornerRadius = dp(14).toFloat()
         }
-        pillBtn.text = if (FloatingPillService.isRunning) "Hide Floating Pill" else "Summon Floating Pill"
 
+        updatePillVisual()
+
+        historyContainer.removeAllViews()
         val items = store.getTranscripts()
-        historySummaryText.text = if (items.isEmpty()) {
-            "Saved Transcripts (0): Your local history will appear here."
+        if (items.isEmpty()) {
+            historyContainer.addView(
+                TextView(this).apply {
+                    text = "No saved transcripts yet. Tap the pill below to start."
+                    textSize = 13f
+                    setTextColor(Color.parseColor(MUTED_TEXT))
+                }
+            )
         } else {
-            val preview = items.take(3).joinToString("\n") { "• [${it.source}] ${it.text}" }
-            "Saved Transcripts (${items.size}):\n$preview"
+            items.take(6).forEachIndexed { index, entry ->
+                val row = TextView(this).apply {
+                    text = "${entry.text}"
+                    textSize = 13f
+                    setTextColor(Color.parseColor(CHARCOAL))
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    setOnClickListener {
+                        transcriptBox.text = entry.text
+                        copyToClipboard(entry.text)
+                        Toast.makeText(this@MainActivity, "Copied from history", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                historyContainer.addView(row)
+                if (index < items.take(6).lastIndex) {
+                    historyContainer.addView(
+                        View(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                dp(1).coerceAtLeast(1)
+                            )
+                            setBackgroundColor(Color.parseColor(BORDER_SOFT))
+                        }
+                    )
+                }
+            }
         }
 
         val lastBackup = store.getLastBackupMs()
-        backupStatusText.text = if (lastBackup > 0L) {
-            val fmt = SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault())
-            "Last local auto-backup: ${fmt.format(Date(lastBackup))}"
+        backupFooterText.text = if (lastBackup > 0L) {
+            val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+            "Local auto-backup active • ${fmt.format(Date(lastBackup))}"
         } else {
-            "Local auto-backup runs automatically on every dictation"
+            "100% On-Device Storage • Zero Cloud"
         }
     }
 
-    private fun toggleFloatingPill() {
-        if (FloatingPillService.isRunning) {
-            stopService(Intent(this, FloatingPillService::class.java))
-            refreshStatus()
-            return
+    private fun updatePillVisual() {
+        val dotColor = when {
+            isListening -> TERRACOTTA
+            isTranscribing -> DARK_TEAL
+            else -> DARK_TEAL
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
-            return
+        val borderColor = if (isListening) TERRACOTTA else DARK_TEAL
+        pillDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(dotColor))
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 102)
-            return
+        pillContainer.background = GradientDrawable().apply {
+            setColor(Color.parseColor(BG_LINEN))
+            cornerRadius = dp(32).toFloat()
+            setStroke(dp(2), Color.parseColor(borderColor))
         }
-        if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Allow 'Display over other apps' for VoxQuest Pill", Toast.LENGTH_LONG).show()
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-            )
-            return
+        pillLabel.text = when {
+            isListening -> "Listening… Tap to Stop"
+            isTranscribing -> "Formatting…"
+            else -> "Tap to Dictate"
         }
-        val intent = Intent(this, FloatingPillService::class.java)
-        ContextCompat.startForegroundService(this, intent)
-        pillBtn.postDelayed({ refreshStatus() }, 250)
+        pillLabel.setTextColor(Color.parseColor(if (isListening) TERRACOTTA else CHARCOAL))
     }
 
     private fun toggleDictation() {
@@ -382,9 +525,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (isListening) {
-            speechRecognizer?.stopListening()
             isListening = false
-            dictateBtn.text = "Dictate Now"
+            isTranscribing = true
+            updatePillVisual()
+            speechRecognizer?.stopListening()
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
@@ -396,38 +540,49 @@ class MainActivity : AppCompatActivity() {
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    statusText.text = "Listening..."
+                    isListening = true
+                    isTranscribing = false
+                    updatePillVisual()
                 }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {
-                    statusText.text = "Transcribing..."
+                    isListening = false
+                    isTranscribing = true
+                    updatePillVisual()
                 }
                 override fun onError(error: Int) {
                     isListening = false
-                    dictateBtn.text = "Dictate Now"
-                    statusText.text = "Speech error ($error)"
+                    isTranscribing = false
+                    updatePillVisual()
+                    val msg = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH -> "No speech detected"
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Listening timed out"
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed"
+                        else -> "Speech error ($error)"
+                    }
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                 }
                 override fun onResults(results: Bundle?) {
                     isListening = false
-                    dictateBtn.text = "Dictate Now"
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                    if (!text.isNullOrBlank()) {
-                        transcriptBox.text = text
-                        store.saveTranscript(text, "app")
-                        val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cb.setPrimaryClip(ClipData.newPlainText("VoxQuest", text))
-                        Toast.makeText(this@MainActivity, "Saved & copied to clipboard", Toast.LENGTH_SHORT).show()
-                    } else {
-                        transcriptBox.text = "(no speech detected)"
+                    isTranscribing = false
+                    updatePillVisual()
+                    val raw = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!raw.isNullOrBlank()) {
+                        lastRawTranscript = raw
+                        val formatted = VoxTranscriptFormatter.format(raw, currentMode)
+                        transcriptBox.text = formatted
+                        store.saveTranscript(formatted, "app")
+                        copyToClipboard(formatted)
+                        Toast.makeText(this@MainActivity, "Formatted & copied", Toast.LENGTH_SHORT).show()
                     }
                     refreshStatus()
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
                     val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     if (!partial.isNullOrBlank()) {
-                        transcriptBox.text = partial
+                        transcriptBox.text = VoxTranscriptFormatter.format(partial, EnhancementMode.NATURAL)
                     }
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -438,10 +593,69 @@ class MainActivity : AppCompatActivity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                putExtra("android.speech.extra.ENABLE_FORMATTING", "quality")
+            }
         }
         isListening = true
-        dictateBtn.text = "Stop Listening"
+        isTranscribing = false
+        updatePillVisual()
         speechRecognizer?.startListening(intent)
+    }
+
+    private fun showKeyboardSetupDialog() {
+        val items = arrayOf(
+            "1. Enable VoxQuest Voice Keyboard",
+            "2. Switch to VoxQuest Keyboard",
+            "3. Invite Friends to VoxQuest"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Type in Any App")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                    1 -> {
+                        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                        imm.showInputMethodPicker()
+                    }
+                    2 -> {
+                        val inviteIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Try VoxQuest — Offline Voice Dictation")
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Try VoxQuest for fast offline-first voice typing on Android, macOS, Windows, and Linux: https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases"
+                            )
+                        }
+                        startActivity(Intent.createChooser(inviteIntent, "Invite via"))
+                    }
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun exportTranscripts() {
+        val backupFile = store.writeAutoBackup()
+        val payload = store.exportBackupJson()
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_SUBJECT, "VoxQuest Local Backup")
+            putExtra(Intent.EXTRA_TEXT, payload)
+        }
+        refreshStatus()
+        Toast.makeText(
+            this,
+            if (backupFile != null) "Backup saved locally" else "Backup ready",
+            Toast.LENGTH_SHORT
+        ).show()
+        startActivity(Intent.createChooser(shareIntent, "Export VoxQuest Backup"))
+    }
+
+    private fun copyToClipboard(txt: String) {
+        val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cb.setPrimaryClip(ClipData.newPlainText("VoxQuest", txt))
     }
 
     override fun onDestroy() {
@@ -450,29 +664,60 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun makeButton(label: String, hexBg: String, onClick: () -> Unit): Button {
-        return Button(this).apply {
+    private fun makeHeaderChip(label: String, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
             text = label
-            isAllCaps = false
-            textSize = 15f
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setTextColor(Color.parseColor(CHARCOAL))
+            setPadding(dp(10), dp(5), dp(10), dp(5))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor(hexBg))
-                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor(CARD_LINEN))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), Color.parseColor(BORDER_SOFT))
             }
             setOnClickListener { onClick() }
         }
     }
 
-    private fun spacerDp(dpHeight: Int): View {
-        return View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(dpHeight)
-            )
+    private fun makeActionChip(label: String, bgHex: String, textColor: Int, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(textColor)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(bgHex))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), Color.parseColor(BORDER_SOFT))
+            }
+            setOnClickListener { onClick() }
         }
+    }
+
+    private fun makeSolidButton(label: String, hexBg: String, textColor: Int, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(textColor)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(hexBg))
+                cornerRadius = dp(14).toFloat()
+            }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun spacerDp(dpHeight: Int): View = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(dpHeight))
+    }
+
+    private fun horizontalSpacerDp(dpWidth: Int): View = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(dpWidth), 1)
     }
 }
