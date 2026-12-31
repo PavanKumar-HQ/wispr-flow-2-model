@@ -8,14 +8,15 @@ import {
 
 export type { UpdateStatus };
 
-const GITHUB_LATEST_RELEASE_API =
-  'https://api.github.com/repos/PavanKumar-HQ/wispr-flow-2-model/releases/latest';
+const LATEST_MANIFEST_URL =
+  'https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases/latest/download/latest.json';
 
 export const APP_VERSION = '0.1.7';
 
 /**
- * Checks for updates using Tauri v2 official updater, and falls back to GitHub Releases
- * version check so outdated clients are always detected and gated.
+ * Checks for updates using Tauri v2 official updater, and falls back to the
+ * CDN-backed latest.json manifest (no 60/hr GitHub API rate limit) so outdated
+ * clients are always detected and gated at scale.
  */
 export async function checkForAppUpdates(
   onProgress?: (progressText: string) => void,
@@ -32,22 +33,20 @@ export async function checkForAppUpdates(
       return res;
     }
   } catch (err: any) {
-    console.warn('Tauri updater check failed, falling back to GitHub release check:', err);
+    console.warn('Tauri updater check failed, falling back to latest.json manifest:', err);
   }
 
   try {
-    const resp = await fetch(GITHUB_LATEST_RELEASE_API, {
-      headers: { Accept: 'application/vnd.github+json' },
-    });
+    const resp = await fetch(LATEST_MANIFEST_URL, { cache: 'no-store' });
     if (resp.ok) {
       const data = await resp.json();
-      const latestTag = String(data?.tag_name || '').replace(/^v/i, '');
+      const latestTag = String(data?.version || '').replace(/^v/i, '');
       if (latestTag && isUpdateRequired(APP_VERSION, latestTag)) {
-        onDetected?.(latestTag, data?.body);
+        onDetected?.(latestTag, data?.notes);
         return {
           available: true,
           version: latestTag,
-          body: data?.body,
+          body: data?.notes,
           downloading: false,
           downloaded: false,
           error: 'Automatic in-app replacement requires manual install for this build.',
@@ -55,7 +54,7 @@ export async function checkForAppUpdates(
       }
     }
   } catch {
-    // Offline or rate-limited
+    // Offline or network unreachable
   }
 
   return { available: false, downloading: false, downloaded: false };
