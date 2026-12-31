@@ -105,14 +105,8 @@ impl WhisperEngine {
 
         // Gentle AGC for low-tone / quiet speech: normalize weak speech up toward 0.65 peak
         // (only after speech gate has confirmed real speech, so silence is never amplified)
-        let normalized_buf: Vec<f32>;
-        let audio_input: &[f32] = if gate.peak > 0.015 && gate.peak < 0.35 {
-            let gain = (0.65 / gate.peak).min(6.0);
-            normalized_buf = audio_data.iter().map(|&s| (s * gain).clamp(-1.0, 1.0)).collect();
-            &normalized_buf
-        } else {
-            audio_data
-        };
+        let normalized_cow = normalize_quiet_speech(audio_data, gate.peak);
+        let audio_input: &[f32] = normalized_cow.as_ref();
 
         // Map regional English variants (en-IN, en-US) to "en", preserve Indic/multilingual codes, and allow "auto" detection
         let lang_code = match language {
@@ -293,6 +287,18 @@ impl WhisperEngine {
     }
 }
 
+/// Normalizes quiet speech (peak between 0.0025 and 0.45) up toward 0.65 peak
+/// so Whisper receives clear vocal energy from low-gain mics without amplifying silence.
+pub fn normalize_quiet_speech(audio_data: &[f32], gate_peak: f32) -> std::borrow::Cow<'_, [f32]> {
+    if gate_peak > 0.0025 && gate_peak < 0.45 {
+        let gain = (0.65 / gate_peak).min(16.0);
+        let boosted: Vec<f32> = audio_data.iter().map(|&s| (s * gain).clamp(-1.0, 1.0)).collect();
+        std::borrow::Cow::Owned(boosted)
+    } else {
+        std::borrow::Cow::Borrowed(audio_data)
+    }
+}
+
 /// Allows legitimate repeated utterances (e.g. "Yes. Yes.") while suppressing
 /// Whisper hallucination loops (3+ identical consecutive segments).
 pub fn should_suppress_duplicate_segment(
@@ -463,5 +469,17 @@ mod tests {
         assert!(merged.contains("Sathvik"), "Personal vocabulary must survive into later chunks: {}", merged);
         assert!(merged.contains("finished"), "Trailing continuity words must be retained: {}", merged);
         assert!(merged.chars().count() <= 120);
+    }
+
+    #[test]
+    fn test_normalize_quiet_speech_boosts_low_peak_audio() {
+        let quiet = vec![0.005f32, -0.005f32, 0.0025f32];
+        let boosted = normalize_quiet_speech(&quiet, 0.005);
+        let new_peak = boosted.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
+        assert!(
+            new_peak >= 0.05,
+            "Quiet 0.005-peak speech must be boosted for Whisper (got peak={})",
+            new_peak
+        );
     }
 }

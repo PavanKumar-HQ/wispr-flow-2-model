@@ -1,71 +1,64 @@
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import {
+  executeMandatoryUpdate,
+  isUpdateRequired,
+  type UpdateStatus,
+} from './updaterCore';
 
-export interface UpdateStatus {
-  available: boolean;
-  version?: string;
-  body?: string;
-  downloading: boolean;
-  downloaded: boolean;
-  error?: string;
-}
+export type { UpdateStatus };
+
+const GITHUB_LATEST_RELEASE_API =
+  'https://api.github.com/repos/PavanKumar-HQ/wispr-flow-2-model/releases/latest';
+
+export const APP_VERSION = '0.1.6';
 
 /**
- * Checks for updates using Tauri v2 official updater.
- * Safely handles environments where updater plugin is unavailable (e.g. browser preview).
+ * Checks for updates using Tauri v2 official updater, and falls back to GitHub Releases
+ * version check so outdated clients are always detected and gated.
  */
 export async function checkForAppUpdates(
-  onProgress?: (progressText: string) => void
+  onProgress?: (progressText: string) => void,
+  onDetected?: (version: string, body?: string) => void
 ): Promise<UpdateStatus> {
   try {
-    const update = await check();
-    if (!update) {
-      return { available: false, downloading: false, downloaded: false };
+    const res = await executeMandatoryUpdate({
+      checkFn: () => check(),
+      relaunchFn: relaunchToApplyUpdate,
+      onDetected,
+      onProgress,
+    });
+    if (res.available) {
+      return res;
     }
-
-    if (update.available) {
-      if (onProgress) onProgress(`Downloading VoxQuest v${update.version}...`);
-
-      let downloadedBytes = 0;
-      let contentLength = 0;
-
-      await update.downloadAndInstall((event) => {
-        switch (event.event) {
-          case 'Started':
-            contentLength = event.data.contentLength || 0;
-            break;
-          case 'Progress':
-            downloadedBytes += event.data.chunkLength;
-            if (contentLength > 0 && onProgress) {
-              const pct = Math.round((downloadedBytes / contentLength) * 100);
-              onProgress(`Downloading update: ${pct}%`);
-            }
-            break;
-          case 'Finished':
-            if (onProgress) onProgress('Update downloaded and verified.');
-            break;
-        }
-      });
-
-      return {
-        available: true,
-        version: update.version,
-        body: update.body,
-        downloading: false,
-        downloaded: true,
-      };
-    }
-
-    return { available: false, downloading: false, downloaded: false };
   } catch (err: any) {
-    console.warn('Auto-updater check failed or unavailable:', err);
-    return {
-      available: false,
-      downloading: false,
-      downloaded: false,
-      error: String(err?.message || err),
-    };
+    console.warn('Tauri updater check failed, falling back to GitHub release check:', err);
   }
+
+  try {
+    const resp = await fetch(GITHUB_LATEST_RELEASE_API, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      const latestTag = String(data?.tag_name || '').replace(/^v/i, '');
+      if (latestTag && isUpdateRequired(APP_VERSION, latestTag)) {
+        onDetected?.(latestTag, data?.body);
+        return {
+          available: true,
+          version: latestTag,
+          body: data?.body,
+          downloading: false,
+          downloaded: false,
+          error: 'Automatic in-app replacement requires manual install for this build.',
+        };
+      }
+    }
+  } catch {
+    // Offline or rate-limited
+  }
+
+  return { available: false, downloading: false, downloaded: false };
 }
 
 /**
@@ -78,4 +71,3 @@ export async function relaunchToApplyUpdate(): Promise<void> {
     console.error('Failed to relaunch:', err);
   }
 }
-

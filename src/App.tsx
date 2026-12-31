@@ -127,6 +127,9 @@ export default function App() {
   const [downloadProgress, setDownloadProgress] = useState<{ [id: string]: { percent: number; downloaded: number; total: number } }>({});
   const [smokeTestLog, setSmokeTestLog] = useState<string | null>(null);
   const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<string | null>(null);
+  const [updateDownloaded, setUpdateDownloaded] = useState<boolean>(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [reminderAlert, setReminderAlert] = useState<{ title: string; message: string } | null>(null);
 
   const [activeReminder, setActiveReminder] = useState<{ label: string; timeStr?: string; dateStr?: string } | null>(() => {
@@ -685,18 +688,31 @@ export default function App() {
 
   useEffect(() => {
     if (isOverlayWindow) return;
-    const timer = setTimeout(async () => {
+    const runUpdateCheck = async () => {
       try {
         const { checkForAppUpdates } = await import('./lib/updater');
-        const res = await checkForAppUpdates();
-        if ((res.available || res.downloaded) && res.version) {
+        const res = await checkForAppUpdates(
+          (progressText) => setUpdateProgress(progressText),
+          (detectedVersion) => {
+            setUpdateAvailableVersion(detectedVersion);
+            setUpdateError(null);
+          }
+        );
+        if (res.available && res.version) {
           setUpdateAvailableVersion(res.version);
+          setUpdateDownloaded(res.downloaded);
+          if (res.error) setUpdateError(res.error);
         }
-      } catch (err) {
-        // silent check on startup
+      } catch {
+        // Offline or updater unavailable
       }
-    }, 4500);
-    return () => clearTimeout(timer);
+    };
+    const timer = setTimeout(runUpdateCheck, 1500);
+    const interval = setInterval(runUpdateCheck, 15 * 60 * 1000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
   }, [isOverlayWindow]);
 
   useEffect(() => {
@@ -1235,18 +1251,69 @@ export default function App() {
             );
           })()}
           {updateAvailableVersion && (
-            <div className="mb-4 p-3 bg-darkTeal text-white rounded-xl shadow-xs flex items-center justify-between gap-3 text-xs font-semibold animate-fadeIn">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber animate-pulse" />
-                <span>VoxQuest v{updateAvailableVersion} update is ready to install!</span>
+            <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="w-full max-w-md rounded-2xl bg-white dark:bg-darkTealSurface border border-darkTeal/20 dark:border-darkTealBorder p-6 shadow-2xl space-y-4 text-charcoal dark:text-cream">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber animate-pulse" />
+                  <h2 className="text-base font-bold">
+                    Update Required — VoxQuest v{updateAvailableVersion}
+                  </h2>
+                </div>
+                <p className="text-xs text-charcoal/75 dark:text-sage leading-relaxed">
+                  A newer version of VoxQuest is available. Please update to continue using the application.
+                </p>
+                {updateProgress && (
+                  <div className="p-2.5 rounded-lg bg-darkTeal/10 dark:bg-black/30 text-xs font-mono text-darkTeal dark:text-cream">
+                    {updateProgress}
+                  </div>
+                )}
+                {updateError && (
+                  <div className="p-2.5 rounded-lg bg-amber/15 border border-amber/30 text-[11px] text-charcoal dark:text-cream space-y-1.5">
+                    <div>{updateError}</div>
+                    <code className="block p-1.5 rounded bg-black/10 dark:bg-black/40 text-[10px] font-mono break-all select-all">
+                      curl -fsSL https://raw.githubusercontent.com/PavanKumar-HQ/wispr-flow-2-model/main/install.sh | bash
+                    </code>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  {updateDownloaded ? (
+                    <button
+                      type="button"
+                      onClick={() => import('./lib/updater').then((m) => m.relaunchToApplyUpdate())}
+                      className="px-4 py-2 bg-darkTeal text-white rounded-xl text-xs font-bold hover:opacity-90 transition-all cursor-pointer"
+                    >
+                      Restart to Apply Update
+                    </button>
+                  ) : (
+                    <>
+                      <a
+                        href="https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases/latest"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl border border-charcoal/20 dark:border-white/20 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 transition-all"
+                      >
+                        Download Latest
+                      </a>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setUpdateError(null);
+                          const { checkForAppUpdates } = await import('./lib/updater');
+                          const res = await checkForAppUpdates(
+                            (p) => setUpdateProgress(p),
+                            (v) => setUpdateAvailableVersion(v)
+                          );
+                          setUpdateDownloaded(res.downloaded);
+                          if (res.error) setUpdateError(res.error);
+                        }}
+                        className="px-4 py-2 bg-darkTeal text-white rounded-xl text-xs font-bold hover:opacity-90 transition-all cursor-pointer"
+                      >
+                        Retry Auto-Update
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => import('./lib/updater').then((m) => m.relaunchToApplyUpdate())}
-                className="px-3 py-1 bg-white text-darkTeal rounded-lg text-xs font-bold hover:bg-neutral-100 transition-all shadow-xs active:scale-95 cursor-pointer"
-              >
-                Restart to Apply
-              </button>
             </div>
           )}
 

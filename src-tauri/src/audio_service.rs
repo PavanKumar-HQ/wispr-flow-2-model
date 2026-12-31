@@ -393,7 +393,12 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
     let (start_frame, end_frame) = match (first_speech_frame, last_speech_frame) {
         (Some(start), Some(end)) if end >= start => (start, end),
         _ => {
-            // Ambient rumble with no user speech burst is rejected as silence
+            // Preserve low-gain speech above 0.0035 peak so downstream speech gate + AGC can recover it;
+            // only reject true room silence/hum below that floor.
+            let hp_peak = hp_samples.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
+            if hp_peak >= 0.0035 {
+                return hp_samples;
+            }
             return Vec::new();
         }
     };
@@ -853,5 +858,21 @@ mod tests {
         let rms2 = (out2.iter().map(|s| s * s).sum::<f32>() / out2.len() as f32).sqrt();
         // Consistent averaging means block2 (>= block1) never suddenly jumps DOWN by >30%
         assert!(rms2 >= rms1 * 0.95, "Channel switching caused discontinuous drop: rms1={}, rms2={}", rms1, rms2);
+    }
+
+    #[test]
+    fn test_isolate_voice_preserves_quiet_speech_in_ambient_floor() {
+        // Simulate 1.5s of 300Hz low-gain speech at ~0.0029 RMS (peak ~0.0041)
+        // where noise_floor hits 0.003 cap -> threshold 0.00318 > 0.0029.
+        let mut samples = Vec::with_capacity(24000);
+        for i in 0..24000 {
+            let s = 0.0041 * (2.0 * std::f32::consts::PI * 300.0 * (i as f32 / 16000.0)).sin();
+            samples.push(s);
+        }
+        let isolated = isolate_voice_and_suppress_noise(&samples, 16000);
+        assert!(
+            !isolated.is_empty(),
+            "Soft speech above 0.0008 peak must not be discarded as silence"
+        );
     }
 }
