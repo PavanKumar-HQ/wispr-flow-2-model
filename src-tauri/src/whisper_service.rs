@@ -35,6 +35,12 @@ impl WhisperEngine {
         }
     }
 
+    pub fn unload(&mut self) {
+        self.state = None;
+        self.context = None;
+        self.last_used_at = None;
+    }
+
     /// Unloads the Whisper model & Metal GPU state if idle for `idle_secs` to save RAM and battery.
     pub fn unload_if_idle(&mut self, idle_secs: u64) -> bool {
         if self.context.is_none() && self.state.is_none() {
@@ -404,9 +410,7 @@ impl AsrEngine for WhisperEngine {
     }
 
     fn unload(&mut self) {
-        self.state = None;
-        self.context = None;
-        self.last_used_at = None;
+        WhisperEngine::unload(self);
     }
 
     fn transcribe(

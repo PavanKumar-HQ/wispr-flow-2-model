@@ -120,6 +120,11 @@ main() {
 
   # [4/4] Installing & launching
   echo "[4/4] Installing to $DEST_APP..."
+  # Quit any running VoxQuest instance cleanly before replacing the bundle to prevent duplicate Dock icons
+  osascript -e 'tell application "VoxQuest" to quit' 2>/dev/null || true
+  sleep 1
+  pkill -x voxquest 2>/dev/null || true
+
   mount_point="$tmp_dir/mnt"
   mkdir -p "$mount_point"
   hdiutil attach "$dmg_path" -mountpoint "$mount_point" -nobrowse -quiet
