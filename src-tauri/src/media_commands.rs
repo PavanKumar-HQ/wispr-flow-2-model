@@ -592,7 +592,6 @@ fn probe_system_now_playing_macos() -> Option<NowPlayingInfo> {
 /// to identify the exact app currently outputting audio (WhatsApp, Safari, Brave, VLC, Zoom, etc.)
 /// without Screen Recording permission or virtual audio drivers.
 #[cfg(target_os = "macos")]
-#[cfg(target_os = "macos")]
 fn has_active_coreaudio_assertion_macos() -> bool {
     let Ok(out) = std::process::Command::new("pmset")
         .args(["-g", "assertions"])
@@ -609,6 +608,7 @@ fn has_active_coreaudio_assertion_macos() -> bool {
     })
 }
 
+#[cfg(target_os = "macos")]
 fn detect_active_audio_app_macos() -> Option<String> {
     if !has_active_coreaudio_assertion_macos() {
         return None;
