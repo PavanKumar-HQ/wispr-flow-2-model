@@ -1,7 +1,6 @@
 package ai.voxquest
 
 import ai.voxquest.data.EnhancementMode
-import ai.voxquest.data.EnhancementMode
 import ai.voxquest.data.VoxLocalStore
 import ai.voxquest.data.VoxTranscriptFormatter
 import ai.voxquest.ui.VoxBotState
