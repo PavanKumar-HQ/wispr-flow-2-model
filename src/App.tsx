@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { safeInvoke, safeListen, isNativeTauri } from './lib/ipc';
 import { Mascot } from './components/Mascot';
 import { VoxQuestLogo } from './components/VoxQuestLogo';
@@ -20,7 +20,7 @@ import { AppSplash } from './components/AppSplash';
 import { LiveActionCard, useLiveActionEvents } from './components/LiveActionCard';
 import { ChristmasEffect, getActiveHolidaySeason, isSeasonalEffectsEnabled } from './components/ChristmasEffect';
 
-import SaralApp from './saral/App';
+const SaralApp = lazy(() => import('./saral/App'));
 import { applyTheme, getStoredTheme } from './lib/theme';
 import {
   listCommitmentsFromSqlite,
@@ -1275,7 +1275,9 @@ export default function App() {
 
           {activeTab === 'saral' && (
             <div className="h-full w-full overflow-hidden relative" style={{ transform: 'translateZ(0)' }}>
-              <SaralApp />
+              <Suspense fallback={<div className="p-6 text-sm opacity-70">Loading workspace...</div>}>
+                <SaralApp />
+              </Suspense>
             </div>
           )}
 

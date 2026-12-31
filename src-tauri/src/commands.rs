@@ -3601,6 +3601,7 @@ pub fn transcribe_audio_file_cmd(
 
 #[tauri::command]
 pub fn pick_audio_file_cmd() -> Result<Option<String>, String> {
+    #[cfg(target_os = "macos")]
     let output = std::process::Command::new("osascript")
         .args([
             "-e",
@@ -3608,6 +3609,31 @@ pub fn pick_audio_file_cmd() -> Result<Option<String>, String> {
         ])
         .output()
         .map_err(|e| format!("Failed to open file picker: {}", e))?;
+
+    #[cfg(target_os = "windows")]
+    let output = std::process::Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-Command",
+            "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.OpenFileDialog; $f.Title = 'Select an audio or video file to transcribe'; if ($f.ShowDialog() -eq 'OK') { Write-Output $f.FileName } else { exit 1 }",
+        ])
+        .output()
+        .map_err(|e| format!("Failed to open file picker: {}", e))?;
+
+    #[cfg(target_os = "linux")]
+    let output = std::process::Command::new("zenity")
+        .args([
+            "--file-selection",
+            "--title=Select an audio or video file to transcribe",
+        ])
+        .output()
+        .or_else(|_| {
+            std::process::Command::new("kdialog")
+                .args(["--getopenfilename", ".", "Audio/Video Files"])
+                .output()
+        })
+        .map_err(|e| format!("Failed to open file picker (install zenity or kdialog): {}", e))?;
+
     if !output.status.success() {
         return Ok(None); // User cancelled
     }

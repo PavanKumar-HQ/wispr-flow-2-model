@@ -1485,7 +1485,12 @@ fn safe_spawn_open(url: &str) {
     if cfg!(test) || std::env::var("VOXQUEST_SUPPRESS_AUTO_OPEN").is_ok() {
         return;
     }
+    #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    #[cfg(target_os = "linux")]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
 pub fn play_music_internal(query: Option<String>, service: Option<String>) -> Result<(String, NowPlayingInfo), String> {

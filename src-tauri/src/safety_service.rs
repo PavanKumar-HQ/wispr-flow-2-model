@@ -622,10 +622,10 @@ impl TextInsertionProvider for NativeTextInsertionProvider {
                 // Frontmost window is VoxQuest; actively activate the destination app window so the caret receives the paste
                 activate_and_verify_frontmost(target_name, target_bid, target_pid, 400);
                 if let Some(bid) = target_bid {
-                    let script = format!("tell application id \"{}\" to activate", bid);
+                    let script = format!("tell application id \"{}\" to activate", escape_applescript_string(bid));
                     let _ = std::process::Command::new("osascript").args(&["-e", &script]).output();
                 } else if let Some(t_name) = target_name {
-                    let clean_t = clean_display_app_name(t_name);
+                    let clean_t = escape_applescript_string(&clean_display_app_name(t_name));
                     let script = format!("tell application \"{}\" to activate", clean_t);
                     let _ = std::process::Command::new("osascript").args(&["-e", &script]).output();
                 }
@@ -1212,4 +1212,18 @@ pub fn get_frontmost_app_pid() -> Option<u32> {
 #[cfg(not(target_os = "macos"))]
 fn get_active_app_metadata() -> (Option<String>, Option<String>, Option<u32>, Option<String>, Option<String>, bool) {
     (None, None, None, None, None, false)
+}
+
+pub fn escape_applescript_string(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+#[cfg(test)]
+mod applescript_tests {
+    use super::escape_applescript_string;
+
+    #[test]
+    fn escapes_quotes_and_backslashes_for_applescript() {
+        assert_eq!(escape_applescript_string(r#"Foo "Bar"\Baz"#), r#"Foo \"Bar\"\\Baz"#);
+    }
 }

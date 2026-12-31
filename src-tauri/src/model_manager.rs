@@ -12,18 +12,34 @@ pub fn get_voxquest_models_dir() -> PathBuf {
     dir
 }
 
+pub fn is_model_verified(path: &Path, expected_size: u64, expected_sha: &str) -> bool {
+    let Ok(meta) = fs::metadata(path) else {
+        return false;
+    };
+    if meta.len() != expected_size {
+        return false;
+    }
+    let marker_path = PathBuf::from(format!("{}.sha256", path.display()));
+    if let Ok(marker) = fs::read_to_string(&marker_path) {
+        if marker.trim().eq_ignore_ascii_case(expected_sha) {
+            return true;
+        }
+    }
+    if let Ok(true) = verify_file_sha256(path, expected_sha) {
+        let _ = fs::write(&marker_path, expected_sha);
+        return true;
+    }
+    false
+}
+
 pub fn list_models() -> Vec<ModelInfo> {
     let mut manifest = get_official_manifest();
     let models_dir = get_voxquest_models_dir();
 
     for m in manifest.iter_mut() {
         let target_path = models_dir.join(&m.filename);
-        if target_path.exists() {
-            if let Ok(meta) = fs::metadata(&target_path) {
-                if meta.len() == m.size_bytes {
-                    m.is_downloaded = true;
-                }
-            }
+        if is_model_verified(&target_path, m.size_bytes, &m.sha256) {
+            m.is_downloaded = true;
         }
     }
     manifest
@@ -130,6 +146,27 @@ where
         let _ = fs::remove_file(&temp_path);
         format!("Failed to finalize installed model: {}", e)
     })?;
+    let marker_path = PathBuf::from(format!("{}.sha256", final_path.display()));
+    let _ = fs::write(&marker_path, &info.sha256);
 
     Ok(final_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_model_verified_rejects_corrupted_file_with_matching_size() {
+        let dir = std::env::temp_dir().join(format!("vq_model_test_{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let model_path = dir.join("fake.bin");
+        let bad_bytes = b"corrupted-data-1234";
+        fs::write(&model_path, bad_bytes).unwrap();
+
+        let expected_sha = "0000000000000000000000000000000000000000000000000000000000000000";
+        assert!(!is_model_verified(&model_path, bad_bytes.len() as u64, expected_sha));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

@@ -37,11 +37,22 @@ fn safe_spawn_open(args: &[&str]) {
     if cfg!(test) || std::env::var("VOXQUEST_SUPPRESS_AUTO_OPEN").is_ok() {
         return;
     }
-    let mut cmd = std::process::Command::new("open");
-    for arg in args {
-        cmd.arg(arg);
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = std::process::Command::new("open");
+        for arg in args {
+            cmd.arg(arg);
+        }
+        let _ = cmd.spawn();
     }
-    let _ = cmd.spawn();
+    #[cfg(target_os = "windows")]
+    if let Some(target) = args.last() {
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", target]).spawn();
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(target) = args.last() {
+        let _ = std::process::Command::new("xdg-open").arg(target).spawn();
+    }
 }
 
 fn url_encode_query(query: &str) -> String {
