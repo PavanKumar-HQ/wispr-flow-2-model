@@ -344,13 +344,13 @@ export function SmartDownloadSection() {
             </div>
 
             {detectedPlatform.osFamily === 'mac' && (
-              <div className="mt-3 p-3.5 rounded-xl bg-black/45 border border-[#DDA44D]/40 space-y-2.5 max-w-2xl">
+              <div className="mt-3 p-3.5 rounded-xl bg-black/45 border border-[#DDA44D]/40 space-y-3 max-w-2xl">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-[#DDA44D] font-bold">
-                  Recommended for macOS (Opens Safely — Zero Gatekeeper Warning)
+                  Recommended for macOS (Guided One-Command Install)
                 </div>
                 {[
                   { label: 'Homebrew', cmd: MAC_BREW_CMD },
-                  { label: 'Terminal (curl)', cmd: MAC_INSTALL_CMD },
+                  { label: 'Terminal (curl + SHA-256 verify)', cmd: MAC_INSTALL_CMD },
                 ].map((item) => (
                   <div key={item.label} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-white/60">
@@ -369,6 +369,15 @@ export function SmartDownloadSection() {
                     </code>
                   </div>
                 ))}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-white/10 text-[10px] font-mono text-white/75">
+                  <div>1. Check macOS &amp; arch</div>
+                  <div>2. Download release</div>
+                  <div>3. Verify SHA-256</div>
+                  <div>4. Install &amp; launch</div>
+                </div>
+                <div className="text-[10px] text-white/55 leading-relaxed">
+                  Open-source &amp; inspectable on GitHub. SHA-256 verifies release integrity; VoxQuest is ad-hoc signed (not Apple-notarized).
+                </div>
               </div>
             )}
           </div>

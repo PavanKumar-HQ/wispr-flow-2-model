@@ -29,24 +29,68 @@ extract_dmg_url() {
     | head -n 1
 }
 
+extract_dmg_digest() {
+  local release_json="$1"
+  local pattern="$2"
+  printf '%s' "$release_json" \
+    | grep -Eo '"digest":"sha256:[a-f0-9]{64}"[^}]*"browser_download_url":"https://[^"]+'"$pattern"'"' \
+    | head -n 1 \
+    | sed -E 's/.*"digest":"sha256:([a-f0-9]{64})".*/\1/' || true
+}
+
+verify_sha256() {
+  local file_path="$1"
+  local expected_sha="$2"
+  if [ -z "$expected_sha" ]; then
+    echo "No published SHA-256 digest available for verification." >&2
+    return 1
+  fi
+  local actual_sha
+  actual_sha="$(shasum -a 256 "$file_path" | awk '{print $1}')"
+  if [ "$actual_sha" != "$expected_sha" ]; then
+    echo "Checksum mismatch! Expected $expected_sha, got $actual_sha" >&2
+    return 1
+  fi
+  return 0
+}
+
 main() {
+  echo ""
+  echo "VoxQuest for macOS — Open-Source Guided Installer"
+  echo "Repository: https://github.com/$REPO"
+  echo "--------------------------------------------------"
+
+  # [1/4] Checking compatibility
+  echo "[1/4] Checking compatibility..."
   if [ "$(uname -s)" != "Darwin" ]; then
-    echo "This installer is for macOS only." >&2
+    echo "Error: This installer is for macOS only." >&2
     exit 1
   fi
 
-  local arch pattern release_json dmg_url tmp_dir dmg_path mount_point
+  local os_ver arch pattern
+  os_ver="$(sw_vers -productVersion 2>/dev/null || echo "unknown")"
   arch="$(uname -m)"
   pattern="$(select_dmg_pattern "$arch")"
+  echo "      macOS $os_ver ($arch) -> selecting $pattern"
 
-  echo "Fetching latest VoxQuest release for macOS ($arch)..."
+  # [2/4] Fetching release metadata & downloading
+  echo "[2/4] Fetching latest release metadata..."
+  local release_json dmg_url expected_sha tmp_dir dmg_path mount_point
   release_json="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")"
   dmg_url="$(extract_dmg_url "$release_json" "$pattern")"
+  expected_sha="$(extract_dmg_digest "$release_json" "$pattern")"
 
   if [ -z "$dmg_url" ]; then
-    echo "Could not find a matching $pattern asset in the latest release." >&2
+    echo "Error: Could not find a matching $pattern asset in the latest release." >&2
     exit 1
   fi
+
+  echo "      Source:      $dmg_url"
+  echo "      Destination: $DEST_APP"
+  if [ -n "$expected_sha" ]; then
+    echo "      SHA-256:     $expected_sha"
+  fi
+  echo "      Note: VoxQuest is open-source and ad-hoc signed (not Apple-notarized)."
 
   tmp_dir="$(mktemp -d)"
   mount_point=""
@@ -59,28 +103,39 @@ main() {
   trap cleanup EXIT
 
   dmg_path="$tmp_dir/VoxQuest.dmg"
-  echo "Downloading $dmg_url..."
+  echo "      Downloading..."
   curl -fL --progress-bar "$dmg_url" -o "$dmg_path"
 
+  # [3/4] Verifying release integrity
+  echo "[3/4] Verifying release checksum..."
+  if [ -n "$expected_sha" ]; then
+    verify_sha256 "$dmg_path" "$expected_sha"
+    echo "      Verified: SHA-256 matches GitHub Release digest."
+  else
+    echo "      Skipped: Release did not include a SHA-256 digest."
+  fi
+
+  # [4/4] Installing & launching
+  echo "[4/4] Installing to $DEST_APP..."
   mount_point="$tmp_dir/mnt"
   mkdir -p "$mount_point"
   hdiutil attach "$dmg_path" -mountpoint "$mount_point" -nobrowse -quiet
 
   if [ ! -d "$mount_point/$APP_NAME" ]; then
-    echo "Could not find $APP_NAME inside the downloaded disk image." >&2
+    echo "Error: Could not find $APP_NAME inside the downloaded disk image." >&2
     exit 1
   fi
 
-  echo "Installing $APP_NAME to /Applications..."
   rm -rf "$DEST_APP"
   ditto "$mount_point/$APP_NAME" "$DEST_APP"
 
-  # Ensure no quarantine attributes and valid ad-hoc signature
-  xattr -cr "$DEST_APP" 2>/dev/null || true
-  codesign --force --deep --sign - "$DEST_APP" 2>/dev/null || true
-
-  echo "VoxQuest installed to $DEST_APP. Launching..."
-  open "$DEST_APP"
+  echo "      Attempting to launch VoxQuest..."
+  if open "$DEST_APP"; then
+    echo "Done! VoxQuest is installed at $DEST_APP."
+  else
+    echo "VoxQuest is installed at $DEST_APP, but macOS prevented automatic launch."
+    echo "Open System Settings -> Privacy & Security -> Open Anyway to allow it."
+  fi
 }
 
 if [ "${1:-}" != "--source-only" ]; then
