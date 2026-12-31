@@ -1,8 +1,11 @@
 package ai.voxquest
 
 import ai.voxquest.data.EnhancementMode
+import ai.voxquest.data.EnhancementMode
 import ai.voxquest.data.VoxLocalStore
 import ai.voxquest.data.VoxTranscriptFormatter
+import ai.voxquest.ui.VoxBotState
+import ai.voxquest.ui.VoxBotView
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -59,13 +62,17 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var greetingText: TextView
     private lateinit var micStatusPill: TextView
+    private lateinit var voxBotView: VoxBotView
+    private lateinit var companionBubble: TextView
     private lateinit var transcriptBox: TextView
     private lateinit var modeChip: TextView
     private lateinit var pillContainer: LinearLayout
     private lateinit var pillDot: View
     private lateinit var pillLabel: TextView
+    private lateinit var capsuleTray: LinearLayout
     private lateinit var historyContainer: LinearLayout
     private lateinit var backupFooterText: TextView
+    private var trayExpanded = false
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -244,6 +251,49 @@ class MainActivity : AppCompatActivity() {
         headerRow.addView(horizontalSpacerDp(6))
         headerRow.addView(exportChip)
 
+        // 1.5 Personal Companion Card (VoxBot + Speech Bubble — matches DesktopCompanion.tsx)
+        val companionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(CARD_LINEN))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), Color.parseColor(BORDER_SOFT))
+            }
+        }
+
+        voxBotView = VoxBotView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply {
+                setMargins(0, 0, dp(12), 0)
+            }
+            setOnClickListener { toggleDictation() }
+        }
+
+        val companionTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val companionTitle = TextView(this).apply {
+            text = "VoxBot Companion"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(DARK_TEAL))
+        }
+
+        companionBubble = TextView(this).apply {
+            text = "Tap my core or the floating pill below to dictate with auto-caps & punctuation."
+            textSize = 12f
+            setTextColor(Color.parseColor(CHARCOAL))
+            setPadding(0, dp(3), 0, 0)
+        }
+
+        companionTextCol.addView(companionTitle)
+        companionTextCol.addView(companionBubble)
+        companionRow.addView(voxBotView)
+        companionRow.addView(companionTextCol)
+
         // 2. Main Transcript Card (Warm Linen Card with Dark Teal border + inline HUD actions)
         val transcriptCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -360,7 +410,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         content.addView(headerRow)
-        content.addView(spacerDp(16))
+        content.addView(spacerDp(12))
+        content.addView(companionRow)
+        content.addView(spacerDp(12))
         content.addView(transcriptCard)
         content.addView(historyHeader)
         content.addView(historyContainer)
@@ -369,11 +421,54 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(content)
         rootFrame.addView(scroll)
 
-        // 4. Bottom Floating Capsule Pill (Exact Desktop Locked UI Spec: Warm Linen #DFDFD4, Dark Teal #07514C border, Terracotta #DA6C4C dot)
+        // 4. Bottom Floating Capsule Pill + Expandable Tray (Desktop Locked UI Spec)
+        val bottomDock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+
+        capsuleTray = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            elevation = dp(8).toFloat()
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(CARD_LINEN))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1).coerceAtLeast(2), Color.parseColor(DARK_TEAL))
+            }
+        }
+
+        val trayMode = makeActionChip("Mode", DARK_TEAL, Color.WHITE) {
+            currentMode = currentMode.next()
+            modeChip.text = "Mode: ${currentMode.label}"
+            if (lastRawTranscript.isNotBlank()) {
+                transcriptBox.text = VoxTranscriptFormatter.format(lastRawTranscript, currentMode)
+            }
+            Toast.makeText(this, "Mode: ${currentMode.label}", Toast.LENGTH_SHORT).show()
+        }
+        val trayCopy = makeActionChip("Copy", DARK_TEAL, Color.WHITE) {
+            val txt = transcriptBox.text?.toString().orEmpty()
+            if (txt.isNotBlank()) {
+                copyToClipboard(txt)
+                Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val trayKb = makeActionChip("Keyboard", CARD_INNER, Color.parseColor(CHARCOAL)) {
+            showKeyboardSetupDialog()
+        }
+
+        capsuleTray.addView(trayMode)
+        capsuleTray.addView(horizontalSpacerDp(6))
+        capsuleTray.addView(trayCopy)
+        capsuleTray.addView(horizontalSpacerDp(6))
+        capsuleTray.addView(trayKb)
+
         pillContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(13), dp(22), dp(13))
+            setPadding(dp(18), dp(12), dp(16), dp(12))
             elevation = dp(10).toFloat()
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(BG_LINEN))
@@ -400,8 +495,25 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor(CHARCOAL))
         }
 
+        val trayToggle = TextView(this).apply {
+            text = "Tools"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(DARK_TEAL))
+            setPadding(dp(12), dp(4), dp(4), dp(4))
+            setOnClickListener {
+                trayExpanded = !trayExpanded
+                capsuleTray.visibility = if (trayExpanded) View.VISIBLE else View.GONE
+            }
+        }
+
         pillContainer.addView(pillDot)
         pillContainer.addView(pillLabel)
+        pillContainer.addView(trayToggle)
+
+        bottomDock.addView(capsuleTray)
+        bottomDock.addView(spacerDp(8))
+        bottomDock.addView(pillContainer)
 
         val pillParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -410,7 +522,7 @@ class MainActivity : AppCompatActivity() {
         ).apply {
             bottomMargin = dp(20)
         }
-        rootFrame.addView(pillContainer, pillParams)
+        rootFrame.addView(bottomDock, pillParams)
 
         setContentView(rootFrame)
 
@@ -420,10 +532,10 @@ class MainActivity : AppCompatActivity() {
                 dp(18) + sysBars.left,
                 dp(18) + sysBars.top,
                 dp(18) + sysBars.right,
-                dp(110) + sysBars.bottom
+                dp(135) + sysBars.bottom
             )
             pillParams.bottomMargin = dp(20) + sysBars.bottom
-            pillContainer.layoutParams = pillParams
+            bottomDock.layoutParams = pillParams
             insets
         }
 
@@ -517,6 +629,19 @@ class MainActivity : AppCompatActivity() {
             else -> "Tap to Dictate"
         }
         pillLabel.setTextColor(Color.parseColor(if (isListening) TERRACOTTA else CHARCOAL))
+
+        if (::voxBotView.isInitialized) {
+            voxBotView.botState = when {
+                isListening -> VoxBotState.LISTENING
+                isTranscribing -> VoxBotState.TRANSCRIBING
+                else -> VoxBotState.IDLE
+            }
+            companionBubble.text = when {
+                isListening -> "Listening closely… speak naturally."
+                isTranscribing -> "Polishing capitalization & punctuation…"
+                else -> "Tap my core or the floating pill below to dictate."
+            }
+        }
     }
 
     private fun toggleDictation() {
