@@ -61,6 +61,29 @@ jobs:
       - name: Install Frontend Dependencies
         run: pnpm install
 
+      - name: Configure Apple Signing (when secrets are set)
+        if: runner.os == 'macOS'
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE }}
+          CERT_PASS: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          SIGN_ID: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          ID: ${{ secrets.APPLE_ID }}
+          PASS: ${{ secrets.APPLE_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CERT" ]; then
+            {
+              echo "APPLE_CERTIFICATE<<EOF_APPLE_CERT"
+              printf '%s\n' "$CERT"
+              echo "EOF_APPLE_CERT"
+            } >> "$GITHUB_ENV"
+            [ -n "$CERT_PASS" ] && echo "APPLE_CERTIFICATE_PASSWORD=$CERT_PASS" >> "$GITHUB_ENV"
+            [ -n "$SIGN_ID" ] && echo "APPLE_SIGNING_IDENTITY=$SIGN_ID" >> "$GITHUB_ENV"
+            [ -n "$ID" ] && echo "APPLE_ID=$ID" >> "$GITHUB_ENV"
+            [ -n "$PASS" ] && echo "APPLE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            [ -n "$TEAM" ] && echo "APPLE_TEAM_ID=$TEAM" >> "$GITHUB_ENV"
+          fi
+
       - name: Build and Package with Tauri Action
         uses: tauri-apps/tauri-action@v0
         env:
@@ -69,12 +92,6 @@ jobs:
           CMAKE_OSX_DEPLOYMENT_TARGET: '11.0'
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'VoxQuest ${{ github.ref_name }}'
