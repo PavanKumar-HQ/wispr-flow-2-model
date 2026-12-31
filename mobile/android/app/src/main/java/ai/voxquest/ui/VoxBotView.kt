@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
@@ -72,6 +73,7 @@ class VoxBotView(context: Context) : View(context) {
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private val rect = RectF()
+    private val hatPath = Path()
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -179,6 +181,59 @@ class VoxBotView(context: Context) : View(context) {
         canvas.drawRoundRect(rect, 4f * unit, 4f * unit, bodyPaint)
         rect.set(cx + 4f * unit, 92f * unit, cx + 14f * unit, 104f * unit)
         canvas.drawRoundRect(rect, 4f * unit, 4f * unit, bodyPaint)
+
+        // Seasonal Holiday Hat & Particles (synced with Desktop: Dec 20-31 Christmas, Jan 1-3 New Year)
+        val season = getActiveHolidaySeason()
+        if (season == HolidaySeason.CHRISTMAS) {
+            // Red Santa hat tilted slightly on head
+            bodyPaint.color = Color.parseColor("#C92222")
+            hatPath.reset()
+            hatPath.moveTo(cx - 16f * unit, 22f * unit)
+            hatPath.lineTo(cx + 6f * unit, 2f * unit)
+            hatPath.lineTo(cx + 18f * unit, 22f * unit)
+            hatPath.close()
+            canvas.drawPath(hatPath, bodyPaint)
+
+            // White fur trim & pom-pom
+            bodyPaint.color = Color.WHITE
+            rect.set(cx - 19f * unit, 19f * unit, cx + 19f * unit, 25f * unit)
+            canvas.drawRoundRect(rect, 3f * unit, 3f * unit, bodyPaint)
+            canvas.drawCircle(cx + 6f * unit, 2.5f * unit, 3.6f * unit, bodyPaint)
+        } else if (season == HolidaySeason.NEW_YEAR) {
+            // Teal & Gold New Year party cone hat
+            bodyPaint.color = Color.parseColor("#0D6E67")
+            hatPath.reset()
+            hatPath.moveTo(cx - 14f * unit, 22f * unit)
+            hatPath.lineTo(cx, 1.5f * unit)
+            hatPath.lineTo(cx + 14f * unit, 22f * unit)
+            hatPath.close()
+            canvas.drawPath(hatPath, bodyPaint)
+
+            strokePaint.color = Color.parseColor("#DDA44D")
+            strokePaint.strokeWidth = 1.6f * unit
+            canvas.drawPath(hatPath, strokePaint)
+            canvas.drawLine(cx - 7f * unit, 12f * unit, cx + 7f * unit, 12f * unit, strokePaint)
+            canvas.drawLine(cx - 10.5f * unit, 17f * unit, cx + 10.5f * unit, 17f * unit, strokePaint)
+            strokePaint.color = Color.parseColor("#07514C")
+
+            // Gold pom-pom
+            bodyPaint.color = Color.parseColor("#FBBF24")
+            canvas.drawCircle(cx, 1.8f * unit, 3.2f * unit, bodyPaint)
+
+            // Subtle animated New Year confetti sparkles around VoxBot
+            val confettiColors = intArrayOf(
+                Color.parseColor("#FBBF24"),
+                Color.parseColor("#34A89E"),
+                Color.parseColor("#DDA44D")
+            )
+            for (i in 0 until 6) {
+                val angle = bobPhase + i * 1.05f
+                val px = cx + sin(angle.toDouble()).toFloat() * (36f + (i % 2) * 8f) * unit
+                val py = (18f + ((i * 17f + bobPhase * 12f) % 85f)) * unit
+                bodyPaint.color = confettiColors[i % confettiColors.size]
+                canvas.drawCircle(px, py, 2.0f * unit, bodyPaint)
+            }
+        }
 
         canvas.restore()
     }
