@@ -10,9 +10,11 @@ import {
   ShieldCheck, 
   Smartphone,
   Copy,
+  Check,
   X 
 } from 'lucide-react';
 
+const MAC_BREW_CMD = 'brew install --cask PavanKumar-HQ/voxquest/voxquest';
 const MAC_INSTALL_CMD = 'curl -fsSL https://raw.githubusercontent.com/PavanKumar-HQ/wispr-flow-2-model/main/install.sh | bash';
 
 export type PlatformKey = 'mac-arm' | 'mac-intel' | 'windows' | 'linux' | 'mobile';
@@ -146,7 +148,14 @@ export function SmartDownloadSection() {
     downloadStarted: false,
   });
   const [platforms, setPlatforms] = useState<Record<PlatformKey, PlatformInfo>>(DEFAULT_PLATFORMS);
-  const [latestTag, setLatestTag] = useState<string>('0.1.1');
+  const [latestTag, setLatestTag] = useState<string>('0.1.5');
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+
+  const handleCopyCommand = (cmd: string) => {
+    navigator.clipboard?.writeText(cmd);
+    setCopiedCmd(cmd);
+    setTimeout(() => setCopiedCmd((prev) => (prev === cmd ? null : prev)), 2000);
+  };
 
   // 1. Detect Client Operating System & Architecture + Resolve Direct GitHub Release Assets
   useEffect(() => {
@@ -335,21 +344,31 @@ export function SmartDownloadSection() {
             </div>
 
             {detectedPlatform.osFamily === 'mac' && (
-              <div className="mt-3 p-3 rounded-xl bg-black/40 border border-white/15 space-y-1.5 max-w-2xl">
-                <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-[#DDA44D] font-bold">
-                  <span>One-Line Terminal Install (Skips Gatekeeper Warning)</span>
-                  <button
-                    type="button"
-                    onClick={() => navigator.clipboard?.writeText(MAC_INSTALL_CMD)}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-                  >
-                    <Copy className="w-3 h-3" />
-                    <span>Copy</span>
-                  </button>
+              <div className="mt-3 p-3.5 rounded-xl bg-black/45 border border-[#DDA44D]/40 space-y-2.5 max-w-2xl">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#DDA44D] font-bold">
+                  Recommended for macOS (Opens Safely — Zero Gatekeeper Warning)
                 </div>
-                <code className="block text-[11px] font-mono text-white/90 break-all select-all">
-                  {MAC_INSTALL_CMD}
-                </code>
+                {[
+                  { label: 'Homebrew', cmd: MAC_BREW_CMD },
+                  { label: 'Terminal (curl)', cmd: MAC_INSTALL_CMD },
+                ].map((item) => (
+                  <div key={item.label} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-white/60">
+                      <span>{item.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCommand(item.cmd)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                      >
+                        {copiedCmd === item.cmd ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedCmd === item.cmd ? 'Copied!' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <code className="block px-2.5 py-1.5 rounded bg-black/50 text-[11px] font-mono text-white/95 break-all select-all">
+                      {item.cmd}
+                    </code>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -366,6 +385,11 @@ export function SmartDownloadSection() {
             <div className="text-[11px] font-mono text-center text-white/60">
               Version {latestTag} &middot; {detectedPlatform.checksum}
             </div>
+            {detectedPlatform.osFamily === 'mac' && (
+              <div className="text-[10px] font-mono text-center text-[#DDA44D]/80 max-w-[230px] mx-auto">
+                Browser .dmg requires Open Anyway; use Homebrew or curl above to skip it.
+              </div>
+            )}
           </div>
         </div>
       </div>
