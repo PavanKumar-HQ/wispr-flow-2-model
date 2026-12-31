@@ -3,6 +3,7 @@ import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, Ex
 import { AppSettings, SystemCapabilities } from '../types';
 import { safeInvoke } from '../lib/ipc';
 import { checkForAppUpdates, relaunchToApplyUpdate, UpdateStatus } from '../lib/updater';
+import { getModelProfileMeta } from '../lib/modelProfiles';
 
 interface SettingsTabProps {
   settings: AppSettings;
@@ -854,7 +855,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               type="button"
               onClick={runDiagnostics}
               disabled={isRunningDiag}
-              className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-darkTeal text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+              className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-darkTeal dark:text-cream text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
             >
               <RefreshCw className={`w-3 h-3 ${isRunningDiag ? 'animate-spin' : ''}`} />
               <span>Run Check</span>
@@ -862,27 +863,30 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
-              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Active Model</div>
-              <div className="font-mono font-bold text-darkTeal truncate mt-0.5" title={settings.default_model_id}>
-                {settings.default_model_id}
+            <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-black/25 border border-charcoal/10 dark:border-white/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55 dark:text-sage">Active Model</div>
+              <div
+                className="font-semibold text-darkTeal dark:text-mint truncate mt-0.5"
+                title={getModelProfileMeta({ id: settings.default_model_id, name: settings.default_model_id, size_bytes: 0, ram_estimate_mb: 0 }).title}
+              >
+                {getModelProfileMeta({ id: settings.default_model_id, name: settings.default_model_id, size_bytes: 0, ram_estimate_mb: 0 }).title}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
-              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Microphone</div>
-              <div className={`font-bold mt-0.5 ${sysCaps?.microphone_permission ? 'text-emerald-700' : 'text-amber-700'}`}>
+            <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-black/25 border border-charcoal/10 dark:border-white/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55 dark:text-sage">Microphone</div>
+              <div className={`font-bold mt-0.5 ${sysCaps?.microphone_permission ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'}`}>
                 {sysCaps ? (sysCaps.microphone_permission ? `Ready (${devices.length} dev)` : 'Needs Permission') : `${devices.length} dev`}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
-              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Accessibility</div>
-              <div className={`font-bold mt-0.5 ${sysCaps?.accessibility_permission ? 'text-emerald-700' : 'text-terracotta'}`}>
+            <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-black/25 border border-charcoal/10 dark:border-white/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55 dark:text-sage">Accessibility</div>
+              <div className={`font-bold mt-0.5 ${sysCaps?.accessibility_permission ? 'text-emerald-700 dark:text-emerald-400' : 'text-terracotta'}`}>
                 {sysCaps ? (sysCaps.accessibility_permission ? 'Granted' : 'Not Granted') : 'Unknown'}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-neutral-50 border border-charcoal/10">
-              <div className="text-[9.5px] font-bold uppercase text-charcoal/55">Focused App (AX)</div>
-              <div className="font-bold text-charcoal truncate mt-0.5" title={axDiag?.window_title || ''}>
+            <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-black/25 border border-charcoal/10 dark:border-white/10">
+              <div className="text-[9.5px] font-bold uppercase text-charcoal/55 dark:text-sage">Focused App (AX)</div>
+              <div className="font-bold text-charcoal dark:text-cream truncate mt-0.5" title={axDiag?.window_title || ''}>
                 {axDiag?.permission_granted ? (axDiag.frontmost_app || 'None') : 'Locked'}
               </div>
             </div>
