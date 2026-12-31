@@ -31,6 +31,8 @@
     "createUpdaterArtifacts": true,
     "macOS": {
       "infoPlist": "Info.plist",
+      "entitlements": "Entitlements.plist",
+      "hardenedRuntime": true,
       "minimumSystemVersion": "11.0"
     },
     "icon": [

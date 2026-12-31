@@ -82,6 +82,9 @@ jobs:
             [ -n "$ID" ] && echo "APPLE_ID=$ID" >> "$GITHUB_ENV"
             [ -n "$PASS" ] && echo "APPLE_PASSWORD=$PASS" >> "$GITHUB_ENV"
             [ -n "$TEAM" ] && echo "APPLE_TEAM_ID=$TEAM" >> "$GITHUB_ENV"
+          else
+            # Ad-hoc sign when no Apple Developer ID cert is configured
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
           fi
 
       - name: Build and Package with Tauri Action

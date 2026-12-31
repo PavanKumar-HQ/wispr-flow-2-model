@@ -9,8 +9,11 @@ import {
   CheckCircle2, 
   ShieldCheck, 
   Smartphone,
+  Copy,
   X 
 } from 'lucide-react';
+
+const MAC_INSTALL_CMD = 'curl -fsSL https://raw.githubusercontent.com/PavanKumar-HQ/wispr-flow-2-model/main/install.sh | bash';
 
 export type PlatformKey = 'mac-arm' | 'mac-intel' | 'windows' | 'linux' | 'mobile';
 
@@ -330,6 +333,25 @@ export function SmartDownloadSection() {
               <span>&bull;</span>
               <span className="text-[#DDA44D] font-bold">Direct Standalone Binary</span>
             </div>
+
+            {detectedPlatform.osFamily === 'mac' && (
+              <div className="mt-3 p-3 rounded-xl bg-black/40 border border-white/15 space-y-1.5 max-w-2xl">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-[#DDA44D] font-bold">
+                  <span>One-Line Terminal Install (Skips Gatekeeper Warning)</span>
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard?.writeText(MAC_INSTALL_CMD)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy</span>
+                  </button>
+                </div>
+                <code className="block text-[11px] font-mono text-white/90 break-all select-all">
+                  {MAC_INSTALL_CMD}
+                </code>
+              </div>
+            )}
           </div>
 
           {/* Primary Direct Download Action */}
@@ -440,6 +462,16 @@ export function SmartDownloadSection() {
                   <li key={idx}>{step}</li>
                 ))}
               </ol>
+              {downloadModal.platform.osFamily === 'mac' && (
+                <div className="mt-2 pt-2 border-t border-white/10 space-y-1">
+                  <div className="text-[10px] font-mono text-[#DDA44D] uppercase font-bold">
+                    Or install in 1 command (no Gatekeeper warning):
+                  </div>
+                  <code className="block p-2 rounded bg-black/40 text-[10px] font-mono text-white/90 break-all select-all">
+                    {MAC_INSTALL_CMD}
+                  </code>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs pt-1">
