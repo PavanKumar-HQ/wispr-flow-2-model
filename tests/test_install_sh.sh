@@ -55,4 +55,19 @@ if verify_sha256 "$tmp_file" "00000000000000000000000000000000000000000000000000
   exit 1
 fi
 
+pretty_json='{
+  "assets": [
+    {
+      "name": "VoxQuest_0.1.0_aarch64.dmg",
+      "digest": "sha256:2c76006aadec21b5097f69c61b39da1c0d64e24bf5f6b28ca4458aa5eba6934f",
+      "browser_download_url": "https://example.com/VoxQuest_0.1.0_aarch64.dmg"
+    }
+  ]
+}'
+pretty_sha="$(extract_dmg_digest "$pretty_json" "aarch64.dmg")"
+if [ "$pretty_sha" != "2c76006aadec21b5097f69c61b39da1c0d64e24bf5f6b28ca4458aa5eba6934f" ]; then
+  echo "FAIL: expected pretty_json sha256, got '$pretty_sha'"
+  exit 1
+fi
+
 echo "PASS: all install.sh tests passed"

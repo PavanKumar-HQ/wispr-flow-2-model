@@ -33,6 +33,7 @@ extract_dmg_digest() {
   local release_json="$1"
   local pattern="$2"
   printf '%s' "$release_json" \
+    | tr -d '[:space:]' \
     | grep -Eo '"digest":"sha256:[a-f0-9]{64}"[^}]*"browser_download_url":"https://[^"]+'"$pattern"'"' \
     | head -n 1 \
     | sed -E 's/.*"digest":"sha256:([a-f0-9]{64})".*/\1/' || true
@@ -95,10 +96,12 @@ main() {
   tmp_dir="$(mktemp -d)"
   mount_point=""
   cleanup() {
-    if [ -n "$mount_point" ] && [ -d "$mount_point" ]; then
+    if [ -n "${mount_point:-}" ] && [ -d "${mount_point:-}" ]; then
       hdiutil detach "$mount_point" -quiet 2>/dev/null || true
     fi
-    rm -rf "$tmp_dir"
+    if [ -n "${tmp_dir:-}" ]; then
+      rm -rf "$tmp_dir"
+    fi
   }
   trap cleanup EXIT
 
@@ -128,6 +131,10 @@ main() {
 
   rm -rf "$DEST_APP"
   ditto "$mount_point/$APP_NAME" "$DEST_APP"
+
+  # Clear any inherited quarantine flags and seal Info.plist/resources with ad-hoc signature
+  xattr -cr "$DEST_APP" 2>/dev/null || true
+  codesign --force --deep --sign - "$DEST_APP" 2>/dev/null || true
 
   echo "      Attempting to launch VoxQuest..."
   if open "$DEST_APP"; then
