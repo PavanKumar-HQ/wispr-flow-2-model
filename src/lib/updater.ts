@@ -11,7 +11,7 @@ export type { UpdateStatus };
 const GITHUB_LATEST_RELEASE_API =
   'https://api.github.com/repos/PavanKumar-HQ/wispr-flow-2-model/releases/latest';
 
-export const APP_VERSION = '0.1.6';
+export const APP_VERSION = '0.1.7';
 
 /**
  * Checks for updates using Tauri v2 official updater, and falls back to GitHub Releases

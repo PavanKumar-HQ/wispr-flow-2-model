@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { safeInvoke, safeListen, isNativeTauri } from './lib/ipc';
+import { APP_VERSION } from './lib/updater';
 import { Mascot } from './components/Mascot';
 import { VoxQuestLogo } from './components/VoxQuestLogo';
 import { FloatingPill } from './components/FloatingPill';
@@ -1161,7 +1162,7 @@ export default function App() {
             <span className="flex items-center gap-1 font-semibold text-darkTeal dark:text-cream">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" /> On-device
             </span>
-            <span className="font-mono">v0.1.0</span>
+            <span className="font-mono">v{APP_VERSION}</span>
           </div>
         </div>
       </aside>

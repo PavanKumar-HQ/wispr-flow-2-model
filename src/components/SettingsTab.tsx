@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Keyboard, Mic, Sliders, Shield, Target, CheckCircle2, AlertTriangle, ExternalLink, RotateCcw, BookOpen, Radio, RefreshCw, DownloadCloud, Bot, Layers, PanelBottom, Activity, Moon, Sun } from 'lucide-react';
 import { AppSettings, SystemCapabilities } from '../types';
 import { safeInvoke } from '../lib/ipc';
-import { checkForAppUpdates, relaunchToApplyUpdate, UpdateStatus } from '../lib/updater';
+import { checkForAppUpdates, relaunchToApplyUpdate, UpdateStatus, APP_VERSION } from '../lib/updater';
 import { getModelProfileMeta } from '../lib/modelProfiles';
 
 interface SettingsTabProps {
@@ -928,8 +928,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <h3 className="text-xs font-bold uppercase tracking-wider text-darkTeal dark:text-mint flex items-center gap-1.5">
               <DownloadCloud className="w-3.5 h-3.5" /> Software Updates & Release Channel
             </h3>
-            <span className="text-[10px] font-mono font-bold bg-[#EAF2F1] text-darkTeal border border-[#07514C]/20 px-2 py-0.5 rounded-full">
-              v0.1.0
+            <span className="text-[10px] font-mono font-bold bg-[#EAF2F1] dark:bg-white/10 text-darkTeal dark:text-mint border border-[#07514C]/20 dark:border-white/15 px-2 py-0.5 rounded-full">
+              v{APP_VERSION}
             </span>
           </div>
 
