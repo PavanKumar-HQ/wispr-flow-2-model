@@ -29,7 +29,13 @@ export interface PlatformInfo {
 }
 
 const GITHUB_RELEASES_LATEST = 'https://github.com/PavanKumar-HQ/wispr-flow-2-model/releases/latest';
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/PavanKumar-HQ/wispr-flow-2-model/releases/latest';
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return 'Direct Installer';
+  const mb = bytes / (1024 * 1024);
+  return `${mb.toFixed(1)} MB`;
+}
 
 const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
   'mac-arm': {
@@ -112,9 +118,9 @@ const DEFAULT_PLATFORMS: Record<PlatformKey, PlatformInfo> = {
     architecture: 'ARM64 / Universal Android',
     format: '.apk installer (Android 8.0+)',
     recommendedFilename: 'VoxQuest-android.apk',
-    downloadUrl: `${BASE_PATH}/downloads/VoxQuest-android.apk`,
-    directDownloadUrl: `${BASE_PATH}/downloads/VoxQuest-android.apk`,
-    checksum: 'Release Signed APK • 4.6 MB',
+    downloadUrl: GITHUB_RELEASES_LATEST,
+    directDownloadUrl: GITHUB_RELEASES_LATEST,
+    checksum: 'GitHub Releases • Android APK',
     instructions: [
       'Download VoxQuest-android.apk directly onto your Android device.',
       'Tap the APK and allow "Install unknown apps" for your browser/Files app if prompted.',
@@ -136,9 +142,10 @@ export function SmartDownloadSection() {
     platform: DEFAULT_PLATFORMS['mac-arm'],
     downloadStarted: false,
   });
-  const platforms = DEFAULT_PLATFORMS;
+  const [platforms, setPlatforms] = useState<Record<PlatformKey, PlatformInfo>>(DEFAULT_PLATFORMS);
+  const [latestTag, setLatestTag] = useState<string>('0.1.1');
 
-  // 1. Detect Client Operating System & Architecture
+  // 1. Detect Client Operating System & Architecture + Resolve Direct GitHub Release Assets
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -166,17 +173,91 @@ export function SmartDownloadSection() {
     }
 
     setDetectedKey(detected);
+
+    fetch(GITHUB_RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((release) => {
+        if (!release || !Array.isArray(release.assets)) return;
+        if (release.tag_name) setLatestTag(String(release.tag_name).replace(/^v/, ''));
+        const assets: Array<{ name: string; browser_download_url: string; size: number }> = release.assets;
+
+        const findAsset = (pred: (name: string) => boolean) =>
+          assets.find((a) => pred(a.name.toLowerCase()) && !a.name.toLowerCase().endsWith('.sig'));
+
+        const macArm = findAsset((n) => n.endsWith('.dmg') && n.includes('aarch64'));
+        const macIntel = findAsset((n) => n.endsWith('.dmg') && (n.includes('x64') || n.includes('x86_64')));
+        const winExe = findAsset((n) => n.endsWith('-setup.exe') || n.endsWith('.exe'));
+        const linuxApp = findAsset((n) => n.endsWith('.appimage'));
+        const androidApk = findAsset((n) => n.endsWith('.apk'));
+
+        setPlatforms((prev) => ({
+          'mac-arm': macArm
+            ? {
+                ...prev['mac-arm'],
+                recommendedFilename: macArm.name,
+                downloadUrl: macArm.browser_download_url,
+                directDownloadUrl: macArm.browser_download_url,
+                checksum: `${formatBytes(macArm.size)} • macOS arm64`,
+              }
+            : prev['mac-arm'],
+          'mac-intel': macIntel
+            ? {
+                ...prev['mac-intel'],
+                recommendedFilename: macIntel.name,
+                downloadUrl: macIntel.browser_download_url,
+                directDownloadUrl: macIntel.browser_download_url,
+                checksum: `${formatBytes(macIntel.size)} • macOS x64`,
+              }
+            : prev['mac-intel'],
+          windows: winExe
+            ? {
+                ...prev.windows,
+                recommendedFilename: winExe.name,
+                downloadUrl: winExe.browser_download_url,
+                directDownloadUrl: winExe.browser_download_url,
+                checksum: `${formatBytes(winExe.size)} • Windows NSIS`,
+              }
+            : prev.windows,
+          linux: linuxApp
+            ? {
+                ...prev.linux,
+                recommendedFilename: linuxApp.name,
+                downloadUrl: linuxApp.browser_download_url,
+                directDownloadUrl: linuxApp.browser_download_url,
+                checksum: `${formatBytes(linuxApp.size)} • Linux AppImage`,
+              }
+            : prev.linux,
+          mobile: androidApk
+            ? {
+                ...prev.mobile,
+                recommendedFilename: androidApk.name,
+                downloadUrl: androidApk.browser_download_url,
+                directDownloadUrl: androidApk.browser_download_url,
+                checksum: `${formatBytes(androidApk.size)} • Android APK`,
+              }
+            : prev.mobile,
+        }));
+      })
+      .catch(() => {
+        // Fallback to DEFAULT_PLATFORMS pointing to GITHUB_RELEASES_LATEST
+      });
   }, []);
 
-  // 2. Initiate Release Download
+  // 2. Initiate Direct Binary Download (or Releases page fallback)
   const handleDownload = (platform: PlatformInfo) => {
     const directUrl = platform.downloadUrl || platform.directDownloadUrl;
-    const isDirectFile = directUrl.endsWith('.apk') || directUrl.endsWith('.dmg') || directUrl.endsWith('.exe') || directUrl.endsWith('.AppImage');
+    const lowerUrl = directUrl.toLowerCase();
+    const isDirectFile =
+      lowerUrl.endsWith('.apk') ||
+      lowerUrl.endsWith('.dmg') ||
+      lowerUrl.endsWith('.exe') ||
+      lowerUrl.endsWith('.msi') ||
+      lowerUrl.endsWith('.appimage');
 
     setDownloadModal({
       isOpen: true,
       platform,
-      downloadStarted: true,
+      downloadStarted: isDirectFile,
     });
 
     try {
@@ -261,7 +342,7 @@ export function SmartDownloadSection() {
               <span>DOWNLOAD VOXQUEST FREE</span>
             </button>
             <div className="text-[11px] font-mono text-center text-white/60">
-              Version 0.1.0 &middot; 6.0 MB &middot; Instant Download
+              Version {latestTag} &middot; {detectedPlatform.checksum}
             </div>
           </div>
         </div>
