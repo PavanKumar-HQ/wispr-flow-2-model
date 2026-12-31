@@ -1,6 +1,15 @@
 import React from 'react';
 import { Download, Check, Gauge, Globe, ShieldCheck, Play, X, Cpu, Shield, CheckCircle2 } from 'lucide-react';
 import { ModelInfo } from '../types';
+import { getModelProfileMeta, ModelProfileIconKey } from '../lib/modelProfiles';
+
+const PROFILE_ICONS: Record<ModelProfileIconKey, typeof Gauge> = {
+  shieldCheck: ShieldCheck,
+  gauge: Gauge,
+  globe: Globe,
+  cpu: Cpu,
+  shield: Shield,
+};
 
 interface ModelManagerProps {
   models: ModelInfo[];
@@ -27,60 +36,15 @@ export const ModelManagerTab: React.FC<ModelManagerProps> = ({
   autoRoutingEnabled = true,
   onToggleAutoRouting,
 }) => {
-  // Purpose-driven speech profile presentation with exact model names and use-cases
+  // Purpose-driven speech profile presentation without exposing raw technical model IDs
   const getProfileMeta = (m: ModelInfo) => {
-    const sizeMb = Math.round(m.size_bytes / (1024 * 1024));
-    switch (m.id) {
-      case 'whisper-small-en-q5_1':
-        return {
-          title: 'Whisper Small EN Q5_1 — Developer & Technical Precision',
-          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
-          icon: ShieldCheck,
-          desc: m.description,
-        };
-      case 'whisper-base-en-q5_1':
-        return {
-          title: 'Whisper Base EN Q5_1 — Instant Everyday Chat & Notes',
-          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
-          icon: Gauge,
-          desc: m.description,
-        };
-      case 'whisper-base-q5_1':
-        return {
-          title: 'Whisper Base Multilingual Q5_1 — Indic & Multi-Language',
-          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
-          icon: Globe,
-          desc: m.description,
-        };
-      case 'whisper-tiny-q5_1':
-        return {
-          title: 'Whisper Tiny Q5_1 — Ultra-Low Power Battery Saver',
-          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
-          icon: Cpu,
-          desc: m.description,
-        };
-      case 'distil-whisper-small-en':
-        return {
-          title: 'Distil-Whisper Small EN — 6× Speed Long Dictations',
-          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
-          icon: Gauge,
-          desc: m.description,
-        };
-      case 'distil-whisper-medium-en':
-        return {
-          title: 'Distil-Whisper Medium EN — Studio Maximum Accuracy',
-          tag: `${m.id} • ${sizeMb} MB • ~${m.ram_estimate_mb} MB RAM`,
-          icon: Shield,
-          desc: m.description,
-        };
-      default:
-        return {
-          title: `${m.name} (${m.id})`,
-          tag: `${m.id} • ${sizeMb} MB`,
-          icon: Globe,
-          desc: m.description,
-        };
-    }
+    const meta = getModelProfileMeta(m);
+    return {
+      title: meta.title,
+      tag: meta.tag,
+      icon: PROFILE_ICONS[meta.iconKey],
+      desc: m.description,
+    };
   };
 
   return (
