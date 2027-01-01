@@ -105,6 +105,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   };
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
   const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
+  const [artworkLoadError, setArtworkLoadError] = useState<boolean>(false);
   const [displayPos, setDisplayPos] = useState<number>(0);
   const [isCleaning, setIsCleaning] = useState<boolean>(false);
   const [transcribeSecs, setTranscribeSecs] = useState<number>(0);
@@ -121,6 +122,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   useEffect(() => {
     setDisplayPos(typeof nowPlaying?.position_secs === 'number' ? nowPlaying.position_secs : 0);
   }, [nowPlaying?.position_secs, nowPlaying?.title]);
+
+  useEffect(() => {
+    setArtworkLoadError(false);
+  }, [nowPlaying?.artwork_url]);
 
   useEffect(() => {
     if (!isMusicPlaying || typeof nowPlaying?.position_secs !== 'number' || !nowPlaying?.duration_secs) return;
@@ -711,10 +716,11 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             }
           >
             {/* Clean album cover image (static image, zero video), app badge for non-music apps, or animated teal/green beat bars */}
-            {nowPlaying?.artwork_url ? (
+            {nowPlaying?.artwork_url && !artworkLoadError ? (
               <img
                 src={nowPlaying.artwork_url}
                 alt={nowPlaying.title || 'Album cover'}
+                onError={() => setArtworkLoadError(true)}
                 className="w-8 h-8 rounded-lg object-cover shrink-0 border border-teal-300/35 shadow-sm"
               />
             ) : nowPlaying?.source && !isMusicOrVideoPlatform(nowPlaying.source) ? (
@@ -737,6 +743,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               <div className="text-[7px] font-medium text-teal-200/85 truncate leading-tight tabular-nums flex items-center gap-1">
                 {isMusicPlaying &&
                   nowPlaying?.artwork_url &&
+                  !artworkLoadError &&
                   (isMusicOrVideoPlatform(nowPlaying?.source) || !nowPlaying?.title?.startsWith('Audio from ')) && (
                   <span className="inline-flex items-end gap-[1px] h-2 shrink-0">
                     <span className="w-[1.5px] h-2 rounded-full bg-teal-300 vq-beat-bar vq-beat-bar-1" />
