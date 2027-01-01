@@ -1,6 +1,6 @@
 [package]
 name = "voxquest"
-version = "0.1.8"
+version = "0.1.9"
 description = "Sovereign native system-wide voice typing utility"
 authors = ["VoxQuest Autonomous Engineering"]
 license = "MIT"
