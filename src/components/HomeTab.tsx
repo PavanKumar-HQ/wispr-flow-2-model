@@ -19,7 +19,6 @@ import {
 import { InsightsData, HistoryRecord, SessionSnapshot } from '../types';
 import { AudioWaveform } from './AudioWaveform';
 import { VoxQuestLogo } from './VoxQuestLogo';
-import { ChristmasCardTrim } from './ChristmasEffect';
 import { NowPlayingBanner } from './capsule/MediaWidget';
 import { EnhanceReviewCard } from './EnhanceReviewCard';
 import { WpmSpeedometer, WordMilestoneBar, SevenDayStreakStrip } from './MetricsVisuals';
@@ -41,7 +40,6 @@ interface HomeTabProps {
   onToggleDictation: () => void;
   onNavigateTab: (tab: 'home' | 'meetings' | 'utilities' | 'train' | 'quests' | 'insights' | 'history' | 'dictionary' | 'models' | 'settings') => void;
   onSummonPill: () => void;
-  christmasEffect?: boolean;
 }
 
 function getTimeGreeting(): string {
@@ -63,7 +61,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   writingMode = 'improve_clarity',
   onUpdateInteractionMode,
   onUpdateWritingMode,
-  christmasEffect = false,
   onCopy,
   onDeleteHistory,
   onClearHistory: _onClearHistory,
@@ -197,8 +194,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   return (
     <div className="space-y-5 animate-fadeIn select-none w-full max-w-6xl mx-auto">
       {/* 1. Compact Single-Row Hero Card: Mascot + Greeting + Mode Toggle + Tap to Speak */}
-      <div className="vq-hero-snow bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder rounded-2xl px-5 py-3.5 shadow-sm relative space-y-3">
-        {christmasEffect && <ChristmasCardTrim />}
+      <div className="bg-white dark:bg-darkTealSurface border border-charcoal/15 dark:border-darkTealBorder rounded-2xl px-5 py-3.5 shadow-sm relative space-y-3">
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
           <div
             className="absolute -top-20 -right-16 w-60 h-60 rounded-full blur-3xl"

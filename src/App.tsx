@@ -19,7 +19,6 @@ import { Home, Layers, History, Settings as SettingsIcon, BookA, BarChart2, Loca
 import { UserGuideModal } from './components/UserGuideModal';
 import { AppSplash } from './components/AppSplash';
 import { LiveActionCard, useLiveActionEvents } from './components/LiveActionCard';
-import { ChristmasEffect, getActiveHolidaySeason, isSeasonalEffectsEnabled } from './components/ChristmasEffect';
 
 const SaralApp = lazy(() => import('./saral/App'));
 import { applyTheme, getStoredTheme } from './lib/theme';
@@ -95,25 +94,6 @@ export default function App() {
     }
   }, [isOverlayWindow]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
-  const [christmasEffect, setChristmasEffect] = useState<boolean>(() => isSeasonalEffectsEnabled());
-
-  useEffect(() => {
-    const season = christmasEffect && !isOverlayWindow ? getActiveHolidaySeason() : 'none';
-    document.documentElement.classList.toggle('christmas-snow-cards', season === 'christmas');
-    document.documentElement.classList.toggle('new-year-cards', season === 'new_year');
-  }, [christmasEffect, isOverlayWindow]);
-
-  useEffect(() => {
-    const syncChristmas = () => {
-      setChristmasEffect(isSeasonalEffectsEnabled());
-    };
-    window.addEventListener('voxquest-christmas-changed', syncChristmas);
-    window.addEventListener('storage', syncChristmas);
-    return () => {
-      window.removeEventListener('voxquest-christmas-changed', syncChristmas);
-      window.removeEventListener('storage', syncChristmas);
-    };
-  }, []);
   const [liveAction, setLiveAction] = useLiveActionEvents();
   const [devices, setDevices] = useState<string[]>([]);
   const [session, setSession] = useState<SessionSnapshot>({
@@ -1348,7 +1328,6 @@ export default function App() {
               onToggleDictation={handleToggleDictation}
               onNavigateTab={(tab) => setActiveTab(tab)}
               onSummonPill={() => safeInvoke('center_pill_window')}
-              christmasEffect={christmasEffect}
             />
           )}
 
@@ -1820,8 +1799,6 @@ export default function App() {
           onCopyLast={(text) => handleCopy(text || session.last_transcript || '')}
         />
       )}
-
-      <ChristmasEffect enabled={christmasEffect && !isOverlayWindow} />
     </div>
   );
 }

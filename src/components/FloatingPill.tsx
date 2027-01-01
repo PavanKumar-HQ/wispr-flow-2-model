@@ -16,7 +16,6 @@ import {
 import { SessionSnapshot, NowPlayingInfo } from '../types';
 import { AudioWaveform } from './AudioWaveform';
 import { AppSourceBadge, isMusicOrVideoPlatform } from './AppSourceBadge';
-import { PillHolidayAccent, getEffectiveHolidaySeason } from './ChristmasEffect';
 import { CapsuleTray } from './capsule/CapsuleTray';
 import { safeInvoke, safeListen, isNativeTauri } from '../lib/ipc';
 import { getCurrentWindow, currentMonitor } from '@tauri-apps/api/window';
@@ -575,7 +574,6 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
                 </div>
               ) : (
                 <div className="flex items-center gap-1.5">
-                  <PillHolidayAccent season={getEffectiveHolidaySeason()} />
                   <span className="relative flex h-2.5 w-2.5 items-center justify-center shrink-0">
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-darkTeal dark:bg-mint shadow-[0_0_6px_rgba(7,81,76,0.6)]" />
                   </span>
