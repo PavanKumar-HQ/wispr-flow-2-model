@@ -141,6 +141,26 @@ main() {
   xattr -cr "$DEST_APP" 2>/dev/null || true
   codesign --force --deep --sign - "$DEST_APP" 2>/dev/null || true
 
+  # Remove stale/duplicate VoxQuest entries from Dock recent-apps so replacing the bundle
+  # never leaves a ghost second icon in the Dock.
+  if python3 -c '
+import plistlib, subprocess, sys
+raw = subprocess.check_output(["defaults", "export", "com.apple.dock", "-"])
+plist = plistlib.loads(raw)
+recent = plist.get("recent-apps", [])
+filtered = [
+    item for item in recent
+    if item.get("tile-data", {}).get("bundle-identifier") != "com.voxquest.desktop"
+]
+if len(filtered) != len(recent):
+    plist["recent-apps"] = filtered
+    subprocess.run(["defaults", "import", "com.apple.dock", "-"], input=plistlib.dumps(plist), check=True)
+    sys.exit(0)
+sys.exit(1)
+' 2>/dev/null; then
+    killall Dock 2>/dev/null || true
+  fi
+
   echo "      Attempting to launch VoxQuest..."
   if open "$DEST_APP"; then
     echo "Done! VoxQuest is installed at $DEST_APP."

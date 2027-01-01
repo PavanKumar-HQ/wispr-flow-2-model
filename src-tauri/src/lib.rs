@@ -392,6 +392,7 @@ pub fn run() {
         )
         .manage(app_state)
         .setup(move |app| {
+            whisper_service::register_base_fast_exit_guard();
             let shortcut_res = initial_shortcut_str.parse::<Shortcut>();
             match shortcut_res {
                 Ok(sc) => {
@@ -734,22 +735,12 @@ pub fn run() {
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
                 if let Some(state) = app_handle.try_state::<AppState>() {
-                    if let Ok(mut audio) = state.audio.lock() {
+                    if let Ok(mut audio) = state.audio.try_lock() {
                         let _ = audio.stop_recording();
                     }
-                    if let Ok(mut whisper) = state.whisper.lock() {
+                    if let Ok(mut whisper) = state.whisper.try_lock() {
                         whisper.unload();
                     }
-                }
-                // On macOS, ggml-metal C++ static destructors inside __cxa_finalize_ranges
-                // can abort (SIGABRT) during exit(). After cleanly unloading Whisper & audio above,
-                // terminate with _exit(0) so macOS never shows an "unexpectedly quit" crash dialog.
-                #[cfg(target_os = "macos")]
-                {
-                    extern "C" {
-                        fn _exit(status: std::os::raw::c_int) -> !;
-                    }
-                    unsafe { _exit(0); }
                 }
             }
         });

@@ -1,6 +1,52 @@
 use std::path::Path;
 use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState, FullParams, SamplingStrategy};
 
+#[cfg(target_os = "macos")]
+extern "C" fn macos_fast_exit_handler() {
+    extern "C" {
+        fn _exit(status: std::os::raw::c_int) -> !;
+    }
+    unsafe {
+        _exit(0);
+    }
+}
+
+/// Registers a LIFO `atexit` guard in `setup()` so even if the app quits before
+/// loading a Whisper model, any `exit(0)` (including `NSApplication terminate:` or
+/// `tauri::process::restart`) skips `ggml-metal` C++ static destructors.
+pub fn register_base_fast_exit_guard() {
+    #[cfg(target_os = "macos")]
+    {
+        static BASE_EXIT_ONCE: std::sync::Once = std::sync::Once::new();
+        BASE_EXIT_ONCE.call_once(|| {
+            extern "C" {
+                fn atexit(func: extern "C" fn()) -> std::os::raw::c_int;
+            }
+            unsafe {
+                atexit(macos_fast_exit_handler);
+            }
+        });
+    }
+}
+
+/// Registers a LIFO `atexit` guard *after* `ggml-metal` initializes its
+/// function-local C++ statics so `_exit(0)` runs before `__cxa_finalize_ranges`
+/// reaches `ggml-metal` destructors on any `exit()` path.
+fn register_metal_fast_exit_guard() {
+    #[cfg(target_os = "macos")]
+    {
+        static METAL_EXIT_ONCE: std::sync::Once = std::sync::Once::new();
+        METAL_EXIT_ONCE.call_once(|| {
+            extern "C" {
+                fn atexit(func: extern "C" fn()) -> std::os::raw::c_int;
+            }
+            unsafe {
+                atexit(macos_fast_exit_handler);
+            }
+        });
+    }
+}
+
 /// Shared local ASR engine abstraction (P2) so multiple runtimes (whisper.cpp, sherpa-onnx, etc.)
 /// can plug into the same session, gate, and correction-learning pipeline.
 pub trait AsrEngine: Send {
@@ -77,6 +123,9 @@ impl WhisperEngine {
         let params = WhisperContextParameters::default();
         let ctx = WhisperContext::new_with_params(&p_str, params)
             .map_err(|e| format!("Whisper.cpp native model initialization failed: {:?}", e))?;
+
+        // Register after ggml-metal initializes so LIFO atexit runs before its C++ static destructors.
+        register_metal_fast_exit_guard();
 
         let state = ctx.create_state()
             .map_err(|e| format!("Whisper.cpp persistent state initialization failed: {:?}", e))?;
