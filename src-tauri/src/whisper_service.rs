@@ -213,56 +213,106 @@ impl WhisperEngine {
         };
 
         const LONG_THRESHOLD_SAMPLES: usize = 16000 * 28;
-        if audio_input.len() <= LONG_THRESHOLD_SAMPLES {
-            let out = Self::transcribe_chunk(state, audio_input, lang_code, initial_prompt, n_threads, false)?;
+        let out = if audio_input.len() <= LONG_THRESHOLD_SAMPLES {
+            let text = Self::transcribe_chunk(state, audio_input, lang_code, initial_prompt, n_threads, false, false)?;
             let infer_ms = t_infer_start.elapsed().as_millis();
             let rtf = if audio_secs > 0.0 { (infer_ms as f32 / 1000.0) / audio_secs } else { 0.0 };
             println!(
                 "[VoxQuest ASR] audio_s={:.2} chunks=1 lang={} model={} infer_ms={} rtf={:.2}",
                 audio_secs, lang_code, model_tag, infer_ms, rtf
             );
-            return Ok(out);
-        }
+            text
+        } else {
+            let chunks = split_audio_at_silence(audio_input, 16000 * 24, 16000 * 4);
+            let chunk_count = chunks.len();
+            let mut combined = String::new();
+            let mut rolling_prompt = initial_prompt.map(|p| p.to_string());
 
-        let chunks = split_audio_at_silence(audio_input, 16000 * 24, 16000 * 4);
-        let chunk_count = chunks.len();
-        let mut combined = String::new();
-        let mut rolling_prompt = initial_prompt.map(|p| p.to_string());
-
-        for chunk in chunks {
-            // The full recording already passed the strict speech gate and AGC.
-            // Use only a minimal silence floor per chunk so quiet tail words are never dropped.
-            let chunk_rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len().max(1) as f32).sqrt();
-            if chunk.len() < 1200 || chunk_rms < 0.0005 {
-                continue;
-            }
-            let text = Self::transcribe_chunk(
-                state,
-                chunk,
-                lang_code,
-                rolling_prompt.as_deref(),
-                n_threads,
-                true,
-            )?;
-            if !text.is_empty() {
-                if !combined.is_empty() && !combined.ends_with(' ') {
-                    combined.push(' ');
+            for chunk in chunks {
+                // The full recording already passed the strict speech gate and AGC.
+                // Use only a minimal silence floor per chunk so quiet tail words are never dropped.
+                let chunk_rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len().max(1) as f32).sqrt();
+                if chunk.len() < 1200 || chunk_rms < 0.0005 {
+                    continue;
                 }
-                combined.push_str(&text);
-                // Preserve bounded personal vocabulary/domain prompt alongside the last 6 words
-                // so later chunks in long dictations never lose custom names or technical terms.
-                rolling_prompt = merge_chunk_prompt(initial_prompt, &combined, 6, 260);
+                let text = Self::transcribe_chunk(
+                    state,
+                    chunk,
+                    lang_code,
+                    rolling_prompt.as_deref(),
+                    n_threads,
+                    true,
+                    false,
+                )?;
+                if !text.is_empty() {
+                    if !combined.is_empty() && !combined.ends_with(' ') {
+                        combined.push(' ');
+                    }
+                    combined.push_str(&text);
+                    // Preserve bounded personal vocabulary/domain prompt alongside the last 6 words
+                    // so later chunks in long dictations never lose custom names or technical terms.
+                    rolling_prompt = merge_chunk_prompt(initial_prompt, &combined, 6, 260);
+                }
+            }
+
+            let infer_ms = t_infer_start.elapsed().as_millis();
+            let rtf = if audio_secs > 0.0 { (infer_ms as f32 / 1000.0) / audio_secs } else { 0.0 };
+            println!(
+                "[VoxQuest ASR] audio_s={:.2} chunks={} lang={} model={} infer_ms={} rtf={:.2}",
+                audio_secs, chunk_count, lang_code, model_tag, infer_ms, rtf
+            );
+
+            combined.trim().to_string()
+        };
+
+        // Fast-speech / timestamp-skip recovery: if >= 2.5s of confirmed speech yielded <= 2 words
+        // (e.g., whisper.cpp hit `single timestamp ending - skip entire chunk`), reset decoder state
+        // and retry with Greedy + no_timestamps so fast continuous speech cannot be skipped.
+        if is_suspiciously_truncated(audio_secs, &out) {
+            if let Some(ctx) = self.context.as_ref() {
+                if let Ok(fresh_state) = ctx.create_state() {
+                    self.state = Some(fresh_state);
+                }
+            }
+            let retry_state = self.state.as_mut().unwrap();
+            let retry_chunks = split_audio_at_silence(audio_input, 16000 * 24, 16000 * 4);
+            let mut retry_combined = String::new();
+            let mut rolling_prompt = initial_prompt.map(|p| p.to_string());
+            for chunk in retry_chunks {
+                let chunk_rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len().max(1) as f32).sqrt();
+                if chunk.len() < 1200 || chunk_rms < 0.0005 {
+                    continue;
+                }
+                if let Ok(text) = Self::transcribe_chunk(
+                    retry_state,
+                    chunk,
+                    lang_code,
+                    rolling_prompt.as_deref(),
+                    n_threads,
+                    true,
+                    true,
+                ) {
+                    if !text.is_empty() {
+                        if !retry_combined.is_empty() && !retry_combined.ends_with(' ') {
+                            retry_combined.push(' ');
+                        }
+                        retry_combined.push_str(&text);
+                        rolling_prompt = merge_chunk_prompt(initial_prompt, &retry_combined, 6, 260);
+                    }
+                }
+            }
+            let retry_trimmed = retry_combined.trim().to_string();
+            if retry_trimmed.split_whitespace().count() > out.split_whitespace().count() {
+                println!(
+                    "[VoxQuest ASR] Recovered truncated fast-speech decode ({} -> {} words)",
+                    out.split_whitespace().count(),
+                    retry_trimmed.split_whitespace().count()
+                );
+                return Ok(retry_trimmed);
             }
         }
 
-        let infer_ms = t_infer_start.elapsed().as_millis();
-        let rtf = if audio_secs > 0.0 { (infer_ms as f32 / 1000.0) / audio_secs } else { 0.0 };
-        println!(
-            "[VoxQuest ASR] audio_s={:.2} chunks={} lang={} model={} infer_ms={} rtf={:.2}",
-            audio_secs, chunk_count, lang_code, model_tag, infer_ms, rtf
-        );
-
-        Ok(combined.trim().to_string())
+        Ok(out)
     }
 
     fn transcribe_chunk(
@@ -272,8 +322,11 @@ impl WhisperEngine {
         prompt: Option<&str>,
         n_threads: i32,
         is_chunked_long: bool,
+        no_timestamps: bool,
     ) -> Result<String, String> {
-        let strategy = if is_chunked_long {
+        let strategy = if no_timestamps {
+            SamplingStrategy::Greedy { best_of: 1 }
+        } else if is_chunked_long {
             // Greedy(best_of=2) keeps multi-chunk dictations fast while improving mid-sentence continuity
             SamplingStrategy::Greedy { best_of: 2 }
         } else {
@@ -287,9 +340,10 @@ impl WhisperEngine {
         params.set_print_special(false);
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
+        params.set_no_timestamps(no_timestamps);
         params.set_translate(false);
         params.set_no_context(true);
-        params.set_single_segment(false);
+        params.set_single_segment(no_timestamps);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
         // Permissive thresholds + temperature_inc=0.0 so slow, fast, or low-tone segments are never dropped or re-rolled.
@@ -340,6 +394,12 @@ impl WhisperEngine {
 
         Ok(transcript.trim().to_string())
     }
+}
+
+/// Returns true when a >= 2.5s confirmed-speech recording yields <= 2 words,
+/// indicating a truncated decode (e.g. whisper.cpp `single timestamp ending - skip entire chunk`).
+pub fn is_suspiciously_truncated(audio_secs: f32, transcript: &str) -> bool {
+    audio_secs >= 2.5 && transcript.split_whitespace().count() <= 2
 }
 
 /// Normalizes quiet speech (peak between 0.0025 and 0.45) up toward 0.65 peak
@@ -534,5 +594,14 @@ mod tests {
             "Quiet 0.005-peak speech must be boosted for Whisper (got peak={})",
             new_peak
         );
+    }
+
+    #[test]
+    fn test_is_suspiciously_truncated() {
+        assert!(is_suspiciously_truncated(14.89, "The"));
+        assert!(is_suspiciously_truncated(10.98, ""));
+        assert!(is_suspiciously_truncated(4.2, "Oh, right."));
+        assert!(!is_suspiciously_truncated(1.2, "Check it."));
+        assert!(!is_suspiciously_truncated(14.89, "I am planning to allow students to post blogs"));
     }
 }
