@@ -593,10 +593,21 @@ impl TextInsertionProvider for NativeTextInsertionProvider {
         {
             static HAS_PROMPTED_ACCESSIBILITY: std::sync::atomic::AtomicBool =
                 std::sync::atomic::AtomicBool::new(false);
-            if !is_accessibility_granted()
-                && !HAS_PROMPTED_ACCESSIBILITY.swap(true, std::sync::atomic::Ordering::SeqCst)
-            {
-                request_accessibility_permission();
+            if !is_accessibility_granted() {
+                if !HAS_PROMPTED_ACCESSIBILITY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    request_accessibility_permission();
+                }
+                if let Ok(mut cb) = Clipboard::new() {
+                    let _ = cb.set_text(text);
+                }
+                set_nspasteboard_text(text);
+                return InsertionResult {
+                    status: InsertionStatus::RecoveryRequired,
+                    message: Some(
+                        "Accessibility permission is not active for this VoxQuest build. Copied to clipboard — if VoxQuest is already ON in System Settings → Privacy & Security → Accessibility, remove it (-) and re-add /Applications/VoxQuest.app.".to_string()
+                    ),
+                    method_used: "accessibility_not_trusted".to_string(),
+                };
             }
 
             let target_name = anchor.platform_app_id.as_deref();
