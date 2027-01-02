@@ -402,11 +402,11 @@ pub fn is_suspiciously_truncated(audio_secs: f32, transcript: &str) -> bool {
     audio_secs >= 2.5 && transcript.split_whitespace().count() <= 2
 }
 
-/// Normalizes quiet speech (peak between 0.0025 and 0.45) up toward 0.65 peak
-/// so Whisper receives clear vocal energy from low-gain mics without amplifying silence.
+/// Normalizes quiet speech (peak between 0.0008 and 0.45) up toward 0.65 peak
+/// so Whisper receives clear vocal energy from low-gain mics or soft speech without amplifying silence.
 pub fn normalize_quiet_speech(audio_data: &[f32], gate_peak: f32) -> std::borrow::Cow<'_, [f32]> {
-    if gate_peak > 0.0025 && gate_peak < 0.45 {
-        let gain = (0.65 / gate_peak).min(16.0);
+    if gate_peak > 0.0008 && gate_peak < 0.45 {
+        let gain = (0.65 / gate_peak).min(24.0);
         let boosted: Vec<f32> = audio_data.iter().map(|&s| (s * gain).clamp(-1.0, 1.0)).collect();
         std::borrow::Cow::Owned(boosted)
     } else {

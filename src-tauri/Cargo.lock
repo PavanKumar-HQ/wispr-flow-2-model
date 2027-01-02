@@ -5059,7 +5059,7 @@ dependencies = [
 
 [[package]]
 name = "voxquest"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "arboard",
  "cocoa",

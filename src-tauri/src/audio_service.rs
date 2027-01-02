@@ -324,14 +324,14 @@ pub fn evaluate_speech_gate(samples: &[f32], sample_rate: u32) -> SpeechGateResu
     for chunk in samples.chunks_exact(frame_size) {
         let f_rms = (chunk.iter().map(|&s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
         let f_peak = chunk.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
-        if f_rms >= 0.0012 || f_peak >= 0.006 {
+        if f_rms >= 0.00045 || f_peak >= 0.0022 {
             active_frames += 1;
         }
     }
 
     // Require at least 3 active 20ms frames (60ms) to reject isolated clicks/hum
-    // while preserving soft speech and longer recordings containing natural pauses.
-    if active_frames < 3 || (rms < 0.0004 && peak < 0.006) {
+    // while preserving soft/lower-tone speech and longer recordings containing natural pauses.
+    if active_frames < 3 || (rms < 0.0002 && peak < 0.0022) {
         return SpeechGateResult {
             allowed: false,
             reason: "below_speech_floor",
@@ -383,8 +383,8 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
     let noise_floor_idx = (sorted_rms.len() as f32 * 0.25).floor() as usize;
     let noise_floor = sorted_rms.get(noise_floor_idx).copied().unwrap_or(0.001).min(0.003);
 
-    // Adaptive threshold for speech (at least 6% above noise floor, sensitive floor 0.0004 RMS to catch soft speech & low voices)
-    let speech_threshold = (noise_floor * 1.06).clamp(0.0004, 0.0035);
+    // Adaptive threshold for speech (at least 6% above noise floor, sensitive floor 0.00025 RMS to catch soft/low-voice speech)
+    let speech_threshold = (noise_floor * 1.06).clamp(0.00025, 0.0025);
 
     // Identify first and last frame containing genuine user speech
     let first_speech_frame = frame_rms.iter().position(|&r| r >= speech_threshold);
@@ -393,10 +393,10 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
     let (start_frame, end_frame) = match (first_speech_frame, last_speech_frame) {
         (Some(start), Some(end)) if end >= start => (start, end),
         _ => {
-            // Preserve low-gain speech above 0.0035 peak so downstream speech gate + AGC can recover it;
+            // Preserve low-gain speech above 0.0012 peak so downstream speech gate + AGC can recover it;
             // only reject true room silence/hum below that floor.
             let hp_peak = hp_samples.iter().copied().fold(0.0f32, |m, s| m.max(s.abs()));
-            if hp_peak >= 0.0035 {
+            if hp_peak >= 0.0012 {
                 return hp_samples;
             }
             return Vec::new();
@@ -439,7 +439,7 @@ pub fn isolate_voice_and_suppress_noise(samples: &[f32], sample_rate: u32) -> Ve
         .copied()
         .fold(0.0f32, |m, s| m.max(s.abs()))
         .max(1e-5);
-    let gain = (0.095 / ref_rms).min(0.88 / speech_peak).clamp(1.0, 18.0);
+    let gain = (0.095 / ref_rms).min(0.88 / speech_peak).clamp(1.0, 24.0);
     if gain > 1.05 {
         speech_samples
             .into_iter()
@@ -540,7 +540,7 @@ pub fn is_audio_silent_or_too_short(audio_samples: &[f32]) -> bool {
     let peak = audio_samples.iter().fold(0.0f32, |m, &s| m.max(s.abs()));
     let sum_sq: f32 = audio_samples.iter().map(|&s| s * s).sum();
     let rms = (sum_sq / audio_samples.len() as f32).sqrt();
-    peak < 0.0022 || (peak < 0.0040 && rms < 0.0012)
+    peak < 0.0008 || (peak < 0.0018 && rms < 0.0004)
 }
 
 /// Trims dead silence at the beginning and end of a 16kHz speech buffer to speed up Whisper processing and eliminate silence latency.

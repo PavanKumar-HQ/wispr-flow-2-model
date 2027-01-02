@@ -34,6 +34,13 @@ pub(crate) fn lock_or_recover<T>(mutex: &std::sync::Mutex<T>) -> std::sync::Mute
     })
 }
 
+static SESSION_STARTED_FROM_INTERNAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn is_internal_app_name(name: &str) -> bool {
+    let l = name.to_lowercase();
+    l.contains("voxquest") || l.contains("tauri")
+}
+
 pub fn clean_whisper_transcript(raw: &str) -> String {
     let lower = raw.trim().to_lowercase();
     let is_only_annotations = lower.is_empty()
@@ -459,6 +466,12 @@ pub fn start_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Ses
     }
 
     let session_id = Uuid::new_v4().to_string();
+    let frontmost_at_start = crate::safety_service::get_frontmost_app_name();
+    let started_from_internal = frontmost_at_start
+        .as_deref()
+        .map(is_internal_app_name)
+        .unwrap_or(false);
+    SESSION_STARTED_FROM_INTERNAL.store(started_from_internal, std::sync::atomic::Ordering::SeqCst);
     let snapshot = TargetSnapshot::capture_for_session(&session_id);
     let target_app_name = snapshot.platform_app_id.clone();
     let target_win_title = snapshot.window_title.clone();
@@ -1203,12 +1216,18 @@ pub fn stop_dictation_internal(state: &AppState, app: &AppHandle) -> Result<Sess
     }).unwrap_or(false);
 
     // Destination Anchor Selection:
-    // Respect user's configured insertion_policy ("original_destination" vs "active_at_stop")
-    let mut target_anchor: Option<TargetSnapshot> = if settings.insertion_policy == "active_at_stop" && curr_is_external && !current_snap.is_secure_input {
-        // Mode 2: Insert into active cursor at stop
+    // Respect user's configured insertion_policy ("original_destination" vs "active_at_stop").
+    // If dictation was started from a VoxQuest button/pill and the user moved to an external app
+    // before pressing the toggle/stop shortcut, follow the active external cursor at stop.
+    let started_from_internal = SESSION_STARTED_FROM_INTERNAL.load(std::sync::atomic::Ordering::SeqCst);
+    let mut target_anchor: Option<TargetSnapshot> = if (settings.insertion_policy == "active_at_stop" || started_from_internal)
+        && curr_is_external
+        && !current_snap.is_secure_input
+    {
+        // Insert into active cursor at stop
         Some(current_snap.clone())
     } else if orig_is_external {
-        // Mode 1 (Default): Original Destination strictly preserved even if user clicked or switched windows while speaking
+        // Original Destination preserved when started from an external app
         Some(target_snapshot.unwrap())
     } else if curr_is_external && !current_snap.is_secure_input {
         // Dictation started from VoxQuest UI, use current external app
@@ -1977,11 +1996,14 @@ pub fn dismiss_recovery_record(state: State<'_, AppState>, id: i64) -> Result<()
 }
 
 #[tauri::command]
-pub fn insert_into_selected_field(state: State<'_, AppState>, app: AppHandle, id: i64, text: Option<String>) -> Result<String, String> {
-    let record_opt = if id > 0 {
-        state.history.get_record(id)?
-    } else {
+pub fn insert_into_selected_field(state: State<'_, AppState>, app: AppHandle, id: Option<i64>, text: Option<String>) -> Result<String, String> {
+    let rec_id = id.unwrap_or(0);
+    let record_opt = if rec_id > 0 {
+        state.history.get_record(rec_id)?
+    } else if text.as_deref().map(|t| t.trim().is_empty()).unwrap_or(true) {
         state.history.list_records(1)?.into_iter().next()
+    } else {
+        None
     };
 
     let text_to_insert = match text {
@@ -2042,7 +2064,7 @@ pub fn insert_into_selected_field(state: State<'_, AppState>, app: AppHandle, id
             };
             if enable_sync {
                 if let Some(target_pid) = target.app_pid {
-                    let history_id = record_opt.as_ref().map(|r| r.id).unwrap_or(id);
+                    let history_id = record_opt.as_ref().map(|r| r.id).unwrap_or(rec_id);
                     let session_id_str = record_opt.as_ref().and_then(|r| r.session_id.clone())
                         .unwrap_or_else(|| format!("manual-insert-{}", history_id));
                     let original_str = record_opt.as_ref().map(|r| r.original_text.clone())
