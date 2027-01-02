@@ -517,6 +517,16 @@ export default function App() {
               JSON.stringify({ endAt: Date.now() + effectiveSecs * 1000, label: 'Timer' })
             );
             window.dispatchEvent(new Event('voxquest-timer-sync'));
+            safeInvoke('send_system_notification_cmd', {
+              title: 'Focus Timer Started',
+              message: effectiveSecs >= 60 ? `${Math.round(effectiveSecs / 60)}m timer running` : `${effectiveSecs}s timer running`,
+            });
+            setTimeout(() => {
+              safeInvoke('send_system_notification_cmd', {
+                title: 'Focus Timer Complete',
+                message: 'Your focus timer has finished.',
+              });
+            }, effectiveSecs * 1000);
           } else {
             localStorage.removeItem('voxquest_active_timer');
             window.dispatchEvent(new Event('voxquest-timer-sync'));

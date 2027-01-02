@@ -110,23 +110,20 @@ fn looks_like_prose_dictation(trimmed: &str, max_words: usize) -> bool {
         return true;
     }
     // Multi-sentence dictation (internal '.', '?', '!') is never a single command,
-    // but spoken time abbreviations like "p. m." / "a. m." are not sentence breaks.
-    let body = trimmed
+    // but spoken time abbreviations like "p. m." / "p. M." / "a. m." are not sentence breaks.
+    let body_lower = trimmed
+        .to_lowercase()
         .replace("p. m.", "pm")
         .replace("a. m.", "am")
-        .replace("P. M.", "PM")
-        .replace("A. M.", "AM")
         .replace("p. m", "pm")
         .replace("a. m", "am")
-        .replace("P. M", "PM")
-        .replace("A. M", "AM")
         .replace("p.m.", "pm")
         .replace("a.m.", "am");
-    let body = body.trim_end_matches(|c: char| c == '.' || c == '!' || c == '?');
+    let body = body_lower.trim_end_matches(|c: char| c == '.' || c == '!' || c == '?');
     if body.contains(". ") || body.contains("? ") || body.contains("! ") {
         return true;
     }
-    let lower = body.to_lowercase();
+    let lower = body;
     // Prose / narrative connectors indicate normal dictation, not a command
     const PROSE_MARKERS: &[&str] = &[
         " and then ",
@@ -513,6 +510,8 @@ fn try_parse_app_utility_command(trimmed: &str, lower_clean: &str) -> Option<Voi
             || lower_clean.starts_with("schedule ")
             || lower_clean.starts_with("run ")
             || lower_clean.starts_with("timer ")
+            || lower_clean.starts_with("focus timer ")
+            || lower_clean.starts_with("focus ")
             || lower_clean.starts_with("countdown ")
             || lower_clean.contains("set a timer")
             || lower_clean.contains("set timer")
@@ -1097,8 +1096,18 @@ fn try_parse_reminder_or_schedule(trimmed: &str, lower_clean: &str) -> Option<Vo
         "schedule my meeting ",
         "schedule my call ",
         "schedule my ",
+        "scheduled a meeting ",
+        "scheduled meeting ",
+        "scheduled a ",
+        "scheduled ",
         "schedule a meeting ",
         "schedule meeting ",
+        "schedule a task ",
+        "schedule task ",
+        "add a task ",
+        "add task ",
+        "create a task ",
+        "create task ",
         "schedule an appointment ",
         "schedule appointment ",
         "schedule a call ",
@@ -1520,5 +1529,28 @@ mod tests {
 
         let t4 = detect_voice_action("Timer 1h 25m").unwrap();
         assert_eq!(t4.utility_payload.unwrap().duration_sec, Some(85 * 60));
+    }
+
+    #[test]
+    fn test_voice_utility_mixed_case_pm_and_focus_timer() {
+        let m1 = detect_voice_action("Schedule a meeting with Satchik at 3 p. M.").expect("Should detect meeting with 'p. M.'");
+        assert!(m1.suppress_paste);
+        let p1 = m1.utility_payload.unwrap();
+        assert_eq!(p1.kind, "schedule");
+        assert_eq!(p1.time_str.as_deref(), Some("15:00"));
+
+        let m2 = detect_voice_action("Scheduled meeting with Satvika at 3 p. M.").expect("Should detect 'Scheduled meeting'");
+        assert!(m2.suppress_paste);
+        assert_eq!(m2.utility_payload.unwrap().kind, "schedule");
+
+        let t1 = detect_voice_action("Focus timer for 20 seconds.").expect("Should detect 'Focus timer for 20 seconds'");
+        assert!(t1.suppress_paste);
+        let tp1 = t1.utility_payload.unwrap();
+        assert_eq!(tp1.kind, "timer");
+        assert_eq!(tp1.duration_sec, Some(20));
+
+        let k1 = detect_voice_action("Schedule a task to review PR at 5 p. M.").expect("Should detect 'Schedule a task'");
+        assert!(k1.suppress_paste);
+        assert_eq!(k1.utility_payload.unwrap().kind, "schedule");
     }
 }
